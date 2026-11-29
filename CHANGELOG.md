@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.33.0] – 2026-11-29
+
+### Hinzugefügt
+- **Kontostand-Aufzeichnung** (`werkzeuge/Kontostand_aufzeichnen.bat`, Schritt 1 von „Gewinn je Fahrt“). Das kleine Python-Programm läuft neben dem Spiel und liest den Telemetrie-Strom von Star Citizen. Bei jeder Änderung schreibt es den aUEC-Kontostand mit Uhrzeit und Schiffsklasse nach `%USERPROFILE%\SC-Cockpit\kontostand.jsonl`. Spielername und Kennungen schreibt es nicht, und es sendet nichts nach außen. Einrichtung und Grenzen stehen in `werkzeuge/README.md`. Die Anzeige im Reiter „Sitzungen“ folgt als Schritt 2; an der Seite selbst ändert sich noch nichts.
+
 ## [1.32.0] – 2026-11-29
 
 ### Hinzugefügt
