@@ -3,7 +3,7 @@
 # Repository:     https://github.com/Jaegerfeld/StarCitizen-Handels-Planer
 # KI-Unterstützung: Erstellt mit Unterstützung von Claude (Anthropic)
 # Erstellt:       19.11.2026
-# Geändert:       25.11.2026
+# Geändert:       29.11.2026
 # Lizenz:         BSD-3-Clause (siehe LICENSE)
 #
 # Fachliche Funktion:
@@ -34,6 +34,12 @@
 #   Liegt im Ordner eine Sprachdatei (data\Localization\<Sprache>\global.ini),
 #   merkt sich das Modul nur den Verweis darauf; gelesen wird sie erst, wenn der
 #   Reiter „Ruf“ einen Missionstext anzeigen soll.
+#   Kontoverlauf: Optional liest der Reiter kontostand.jsonl aus
+#   werkzeuge/kontostand_aufzeichnen.py (eine Zeile je Änderung des aUEC-Stands
+#   aus der Spiel-Telemetrie) und ordnet die Zeilen über die Uhrzeit den
+#   Sitzungen zu: Stand am Anfang und Ende, Differenz, größere Sprünge; kleine
+#   Änderungen unter 1.000 aUEC werden zusammengefasst. Die Datei lässt sich
+#   (Chrome/Edge) merken, weil sie nicht unter C:\Programme liegt.
 # =============================================================================
 """HTML, CSS and JS fragments of the "Sitzungen" (sessions) tab, inserted by the page builder."""
 
@@ -49,11 +55,15 @@ SZ_HTML = r"""
       <button type="button" class="btn" id="sz-pick">📁 <span class="de">Log-Ordner laden …</span><span class="en">Load log folder …</span></button>
       <button type="button" class="btn" id="sz-reload" hidden>⟳ <span class="de">Neu einlesen</span><span class="en">Read again</span></button>
       <button type="button" class="btn" id="sz-remember" hidden>📌 <span class="de">Ordner merken …</span><span class="en">Remember folder …</span></button>
+      <button type="button" class="btn" id="sz-kpick">💰 <span class="de">Kontostand-Datei laden …</span><span class="en">Load balance file …</span></button>
       <input type="file" id="sz-input" webkitdirectory multiple hidden>
+      <input type="file" id="sz-kinput" accept=".jsonl,.json" hidden>
       <span class="sz-stat" id="sz-stat" role="status"></span>
+      <span class="sz-stat" id="sz-kstat" role="status"></span>
     </div>
     <div class="sz-hint" role="note"><span class="de"><b>Bei jedem Besuch neu laden:</b> Liegt Star Citizen unter <code>C:\Programme</code> (Standard), kann sich der Browser den Ordner nicht merken – Chrome sperrt dort den dauerhaften Zugriff. Wähle dann bei jedem Besuch einmal „Log-Ordner laden …“ und den Ordner <code>…\Roberts Space Industries\StarCitizen\LIVE</code> (oder <code>PTU</code>). Liegt Star Citizen woanders, verknüpft „Ordner merken …“ ihn dauerhaft.</span><span class="en"><b>Load again on every visit:</b> If Star Citizen is installed under <code>C:\Program Files</code> (the default), the browser cannot remember the folder – Chrome blocks lasting access there. Then choose “Load log folder …” once per visit and pick <code>…\Roberts Space Industries\StarCitizen\LIVE</code> (or <code>PTU</code>). If Star Citizen is elsewhere, “Remember folder …” links it for good.</span></div>
     <p class="sz-note"><span class="de">Chrome fragt beim Laden „Dateien hochladen?“: Die Dateien bleiben trotzdem auf deinem Rechner, die Seite liest nur <code>Game.log</code> und <code>logbackups</code> und sendet nichts. Die Logs enthalten deinen Spielernamen und Server-Adressen.</span><span class="en">Chrome asks “Upload files?” when loading: the files still stay on your computer, the page only reads <code>Game.log</code> and <code>logbackups</code> and sends nothing. The logs contain your player name and server addresses.</span></p>
+    <p class="sz-note" id="sz-khint"><span class="de"><b>Kontoverlauf je Sitzung:</b> <code>werkzeuge\Kontostand_aufzeichnen.bat</code> beim Spielen laufen lassen (<a href="https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/werkzeuge/README.md" target="_blank" rel="noopener">Anleitung</a>), dann „Kontostand-Datei laden …“ und <code>kontostand.jsonl</code> wählen.</span><span class="en"><b>Balance per session:</b> keep <code>werkzeuge\Kontostand_aufzeichnen.bat</code> running while you play (<a href="https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/werkzeuge/README.md" target="_blank" rel="noopener">how-to</a>), then “Load balance file …” and choose <code>kontostand.jsonl</code>.</span></p>
     <div id="sz-last"></div>
     <div id="sz-list"></div>
   </section>
@@ -95,6 +105,10 @@ SZ_CSS = r"""
   #view-sessions .sz-loss ul{margin:0;padding-left:18px} #view-sessions .sz-loss li{margin:3px 0}
   #view-sessions .sz-loss .sz-loc{font-size:14px;min-height:32px}
   #view-sessions .sz-lossn{display:block;margin-top:4px;color:var(--bad);font-size:12.5px}
+  #view-sessions .sz-acct{margin:12px 0 0;padding:8px 12px;border-left:4px solid var(--accent2);background:var(--panel);border-radius:0 8px 8px 0}
+  #view-sessions .sz-acct > small{color:var(--muted);margin-left:6px}
+  #view-sessions .sz-acct.sz-muted{color:var(--muted);border-left-color:var(--line)}
+  #view-sessions .sz-pos{color:var(--ok);font-weight:700} #view-sessions .sz-neg{color:var(--bad);font-weight:700}
 """
 
 #: Behaviour. Runs after the cargo ledger script (uses LB.places and LB.openLoc).
@@ -109,6 +123,9 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const MAXF=25, CKEY='scha_sessions_cache_v3';
 const DIR_OK=typeof window.showDirectoryPicker==='function';
 let DIR=null, PERM=false, SESS=[], BUSY=false, SRC='', INI=null;
+// Balance file (kontostand.jsonl): rows, the remembered handle (Chrome/Edge) and whether it may be read.
+const KOK=typeof window.showOpenFilePicker==='function';
+let KROWS=null, KFILE=null, KPERM=false;
 
 /* ---------- parsing ---------- */
 // One session per log file: start, end, how it ended, server joins, last place, ship, jurisdiction.
@@ -219,19 +236,50 @@ function loaded(){document.dispatchEvent(new CustomEvent('sz:loaded'));}
 
 /* ---------- remembered folder (Chrome/Edge) ---------- */
 function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('scha_sessions',1); r.onupgradeneeded=()=>r.result.createObjectStore('h'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error);});}
-async function idbSet(v){try{const db=await idb(); await new Promise(res=>{const tx=db.transaction('h','readwrite'); tx.objectStore('h').put(v,'dir'); tx.oncomplete=res; tx.onerror=res;});}catch(e){}}
-async function idbGet(){try{const db=await idb(); return await new Promise(res=>{const r=db.transaction('h').objectStore('h').get('dir'); r.onsuccess=()=>res(r.result||null); r.onerror=()=>res(null);});}catch(e){return null;}}
+async function idbSet(v,k='dir'){try{const db=await idb(); await new Promise(res=>{const tx=db.transaction('h','readwrite'); tx.objectStore('h').put(v,k); tx.oncomplete=res; tx.onerror=res;});}catch(e){}}
+async function idbGet(k='dir'){try{const db=await idb(); return await new Promise(res=>{const r=db.transaction('h').objectStore('h').get(k); r.onsuccess=()=>res(r.result||null); r.onerror=()=>res(null);});}catch(e){return null;}}
+
+/* ---------- balance file (werkzeuge/kontostand_aufzeichnen.py) ---------- */
+// One JSON object per line: {t, auec, schiff?} on each change, {t, verbunden} when the stream started.
+function parseK(text){const out=[]; for(const ln of String(text).split(/\r?\n/)){if(!ln.trim()) continue;
+    try{const o=JSON.parse(ln); if(o&&typeof o.t==='string'&&(Number.isFinite(o.auec)||o.verbunden)) out.push(o);}catch(e){}}
+  return out.sort((a,b)=>a.t.localeCompare(b.t));}
+function kstat(t){$z('kstat').textContent=t;}
+async function readK(file){try{KROWS=parseK(await file.text()); const n=KROWS.filter(x=>Number.isFinite(x.auec)), l=n[n.length-1];
+    kstat(n.length?T(`💰 ${file.name} · ${n.length} ${n.length===1?'Eintrag':'Einträge'} · letzter ${fmtT(l.t)}`,`💰 ${file.name} · ${n.length} ${n.length===1?'entry':'entries'} · last ${fmtT(l.t)}`)
+      :T(`💰 ${file.name} enthält noch keinen Kontostand.`,`💰 ${file.name} holds no balance yet.`));}
+  catch(e){KROWS=null; kstat(T('💰 Kontostand-Datei nicht lesbar.','💰 Balance file not readable.'));}
+  render();}
+// Chrome/Edge: pick and remember the file; elsewhere the plain file input. A remembered file asks for permission once.
+async function kpick(){
+  if(KFILE&&!KPERM){try{KPERM=(await KFILE.requestPermission({mode:'read'}))==='granted'; if(KPERM) return readK(await KFILE.getFile());}catch(e){} }
+  if(!KOK) return $z('kinput').click();
+  try{const [h]=await window.showOpenFilePicker({id:'sc-konto',types:[{description:'Kontostand (JSONL)',accept:{'application/json':['.jsonl','.json']}}]});
+    KFILE=h; KPERM=true; await idbSet(h,'kfile'); await readK(await h.getFile());}
+  catch(e){if(e&&e.name!=='AbortError') kstat(T('💰 Datei nicht geöffnet.','💰 File not opened.'));}}
+async function kinit(){if(!KOK) return; const h=await Promise.race([idbGet('kfile'),new Promise(r=>setTimeout(()=>r(null),1500))]); if(!h) return;
+  KFILE=h; try{KPERM=(await h.queryPermission({mode:'read'}))==='granted';}catch(e){KPERM=false;}
+  if(KPERM) await readK(await h.getFile()); else render();}
+// Balance rows inside one session (start −1 min to end +2 min; an open newest session runs on), with the jumps.
+function acct(s){if(!KROWS||!s.start) return null; const a=+new Date(s.start)-60000;
+  const b=s.end&&!(s===SESS[0]&&s.ended==='open')?+new Date(s.end)+120000:Infinity;
+  const r=KROWS.filter(x=>Number.isFinite(x.auec)&&+new Date(x.t)>=a&&+new Date(x.t)<=b); if(!r.length) return null;
+  const jumps=[], small={n:0,sum:0};
+  for(let i=1;i<r.length;i++){const d=r[i].auec-r[i-1].auec; if(!d) continue;
+    if(Math.abs(d)<1000){small.n++; small.sum+=d;} else jumps.push({t:r[i].t,d,ship:r[i].schiff||''});}
+  return {from:r[0].auec,to:r[r.length-1].auec,d:r[r.length-1].auec-r[0].auec,t0:r[0].t,t1:r[r.length-1].t,jumps,small};}
 // Main way: the folder input works everywhere, also under C:\Program Files.
 function pick(){$z('input').click();}
 // Optional: remember the folder (Chrome/Edge). Chrome refuses folders under C:\Program Files.
 async function remember(){
   try{const d=await window.showDirectoryPicker({id:'sc-logs',mode:'read'}); DIR=d; PERM=true; await idbSet(d); INI=await iniFromDir(d); await readFiles(await filesFromDir(d),d.name);}
   catch(e){stat(T('Nicht gemerkt. Liegt Star Citizen unter C:\\Programme, sperrt Chrome das Merken; nimm dann „Log-Ordner laden …“.','Not remembered. If Star Citizen is under C:\\Program Files, Chrome blocks remembering; use “Load log folder …” instead.'));}}
-async function reload(){if(!DIR) return pick();
+async function reload(){if(KFILE&&KPERM){try{await readK(await KFILE.getFile());}catch(e){}}
+  if(!DIR) return pick();
   try{if(!PERM) PERM=(await DIR.requestPermission({mode:'read'}))==='granted'; if(PERM){INI=await iniFromDir(DIR); await readFiles(await filesFromDir(DIR),DIR.name);}}
   catch(e){stat(T('Ordner nicht erreichbar.','Folder not reachable.'));}}
 // Draw the empty state at once; the remembered folder (IndexedDB) may answer late or not at all.
-async function init(){render(); const d=DIR_OK?await Promise.race([idbGet(),new Promise(r=>setTimeout(()=>r(null),1500))]):null; if(d){DIR=d; try{PERM=(await d.queryPermission({mode:'read'}))==='granted';}catch(e){PERM=false;}}
+async function init(){render(); kinit(); const d=DIR_OK?await Promise.race([idbGet(),new Promise(r=>setTimeout(()=>r(null),1500))]):null; if(d){DIR=d; try{PERM=(await d.queryPermission({mode:'read'}))==='granted';}catch(e){PERM=false;}}
   if(DIR&&PERM){INI=await iniFromDir(DIR); await readFiles(await filesFromDir(DIR),DIR.name);} else render();}
 
 /* ---------- rendering ---------- */
@@ -251,9 +299,18 @@ function lossHtml(s){if(!s.lost||!s.lost.length) return '';
       `<br><button type="button" class="sz-loc" data-loc="s:${esc(x.id)}">📦 ${T(`${x.scu} SCU laut Logbuch an Bord von „${esc(x.n)}“ – prüfen`,`${x.scu} SCU on board “${esc(x.n)}” per the ledger – check`)}</button>`).join('')}</li>`;}).join('');
   return `<div class="sz-loss"><h4>💥 ${T('Eigene Schiffe verloren','Own ships lost')}</h4><ul>${rows}</ul></div>`;}
 function lossCount(s){const n=(s.lost||[]).length; return n?`<span class="sz-lossn">💥 ${n} ${T(n===1?'Schiff verloren':'Schiffe verloren',n===1?'ship lost':'ships lost')}</span>`:'';}
+const nf=n=>Math.abs(n).toLocaleString(L()==='en'?'en-GB':'de-DE');
+// Signed amount: the sign is always written; colour only adds to it.
+const sgn=d=>`<span class="${d>0?'sz-pos':d<0?'sz-neg':''}">${d>0?'+':d<0?'−':'±'}${nf(d)}</span>`;
+function acctHtml(s){if(!KROWS) return ''; const k=acct(s);
+  if(!k) return `<div class="sz-acct sz-muted">💰 ${T('Für diese Sitzung gibt es keine Kontostand-Aufzeichnung.','No balance recording for this session.')}</div>`;
+  const n=k.jumps.length+k.small.n;
+  return `<div class="sz-acct"><b>💰 ${T('Konto','Balance')} ${nf(k.from)} → ${nf(k.to)} aUEC (${sgn(k.d)})</b><small>${T('aufgezeichnet','recorded')} ${tOnly(k.t0)}–${tOnly(k.t1)}</small>${n?`<details><summary>${T(n===1?'1 Änderung':`${n} Änderungen`,n===1?'1 change':`${n} changes`)}</summary><ol>${k.jumps.map(j=>
+    `<li>${tOnly(j.t)} · ${sgn(j.d)} aUEC${j.ship?` · ${esc(shipName(j.ship))}`:''}</li>`).join('')}${k.small.n?`<li>${T(k.small.n===1?'1 kleine Änderung unter 1.000':`${k.small.n} kleine Änderungen unter 1.000 zusammen`,k.small.n===1?'1 small change under 1,000':`${k.small.n} small changes under 1,000 together`)} ${sgn(k.small.sum)} aUEC</li>`:''}</ol></details>`:''}</div>`;}
 function locHtml(l){if(!l) return '–'; const p=placeOf(l.raw);
   return p?`<button type="button" class="sz-loc" data-loc="p:${esc(p.id)}" title="${T('Im Fracht-Logbuch öffnen','Open in the cargo ledger')}">${esc(p.n)}</button>`:`<span title="${esc(l.raw)}">${esc(prettyLoc(l.raw))}</span>`;}
-function render(){const last=$z('last'), list=$z('list'), has=!!SESS.length;
+function render(){const last=$z('last'), list=$z('list'), has=!!SESS.length; $z('khint').hidden=!!KROWS;
+  $z('kpick').innerHTML=KFILE&&!KPERM?`🔓 ${T('Kontostand-Datei: Zugriff erlauben','Balance file: allow access')}`:`💰 ${T(KROWS?'Andere Kontostand-Datei …':'Kontostand-Datei laden …',KROWS?'Other balance file …':'Load balance file …')}`;
   $z('pick').classList.toggle('pri',!has&&!(DIR&&!PERM)); $z('reload').hidden=!DIR; $z('remember').hidden=!DIR_OK||!!DIR;
   $z('reload').innerHTML=DIR&&!PERM?`🔓 ${T('Zugriff erlauben und einlesen','Allow access and read')}`:`⟳ ${T('Neu einlesen','Read again')}`;
   $z('reload').classList.toggle('pri',!!(DIR&&!PERM));
@@ -267,7 +324,7 @@ function render(){const last=$z('last'), list=$z('list'), has=!!SESS.length;
     <div class="sz-shard">${shardHtml(cj.shard,true)}<button type="button" class="sz-copy" data-copy="${esc(cj.shard)}">${T('kopieren','copy')}</button></div>
     <div class="sz-grid"><div><small>Region</small><b>${esc(region(cj.shard))}</b></div><div><small>Server</small><b class="sz-mono">${esc(cj.addr+':'+cj.port)}</b></div>
       <div><small>${T('Letzter Ort','Last place')}</small>${locHtml(c.loc)}${c.loc?`<small>${tOnly(c.loc.t)}</small>`:''}</div>
-      <div><small>${T('Letztes Schiff','Last ship')}</small><b>${c.ship?esc(shipName(c.ship.raw)):'–'}</b></div></div>${lossHtml(c)}</div>`:'';
+      <div><small>${T('Letztes Schiff','Last ship')}</small><b>${c.ship?esc(shipName(c.ship.raw)):'–'}</b></div></div>${acctHtml(c)}${lossHtml(c)}</div>`:'';
   last.innerHTML=crashCard+`<div class="sz-last${s.ended==='crash'?' crash':''}"><h3>${T('Zuletzt','Last time')} · ${fmtT(s.start)}</h3>
     ${j?`<div class="sz-shard">${shardHtml(j.shard,true)}<button type="button" class="sz-copy" data-copy="${esc(j.shard)}">${T('kopieren','copy')}</button></div>`:`<div>${T('Kein Server-Beitritt in dieser Sitzung.','No server join in this session.')}</div>`}
     <div class="sz-grid">
@@ -277,9 +334,9 @@ function render(){const last=$z('last'), list=$z('list'), has=!!SESS.length;
       <div><small>${T('Letztes Schiff','Last ship')}</small><b>${s.ship?esc(shipName(s.ship.raw)):'–'}</b>${s.ship?`<small>${tOnly(s.ship.t)}</small>`:''}</div>
       <div><small>${T('Rechtsgebiet','Jurisdiction')}</small><b>${s.jur?esc(s.jur.n):'–'}</b>${s.jur?`<small>${tOnly(s.jur.t)}</small>`:''}</div>
       <div><small>${T('Ende','End')}</small>${endTag(s)}</div>
-    </div>${lossHtml(s)}</div>`;
-  list.innerHTML=`<h2>${T('Letzte Sitzungen','Recent sessions')}</h2><div class="tablewrap"><table><thead><tr><th>${T('Beginn','Start')}</th><th>${T('Dauer','Duration')}</th><th>${T('Ende','End')}</th><th>${T('Letzter Shard','Last shard')}</th><th>${T('Letzter Ort','Last place')}</th><th>${T('Letztes Schiff','Last ship')}</th><th>${T('Server-Beitritte','Server joins')}</th></tr></thead><tbody>${SESS.map(x=>{const lj=x.joins[x.joins.length-1];
-    return `<tr><td>${fmtT(x.start)}</td><td>${dur(x.start,x.end)}</td><td>${endTag(x)}${lossCount(x)}</td><td>${lj?`${shardHtml(lj.shard)}<br><small>${esc(region(lj.shard))}</small>`:'–'}</td><td>${locHtml(x.loc)}</td><td>${x.ship?esc(shipName(x.ship.raw)):'–'}</td>
+    </div>${acctHtml(s)}${lossHtml(s)}</div>`;
+  list.innerHTML=`<h2>${T('Letzte Sitzungen','Recent sessions')}</h2><div class="tablewrap"><table><thead><tr><th>${T('Beginn','Start')}</th><th>${T('Dauer','Duration')}</th>${KROWS?`<th>${T('Konto','Balance')}</th>`:''}<th>${T('Ende','End')}</th><th>${T('Letzter Shard','Last shard')}</th><th>${T('Letzter Ort','Last place')}</th><th>${T('Letztes Schiff','Last ship')}</th><th>${T('Server-Beitritte','Server joins')}</th></tr></thead><tbody>${SESS.map(x=>{const lj=x.joins[x.joins.length-1];
+    return `<tr><td>${fmtT(x.start)}</td><td>${dur(x.start,x.end)}</td>${KROWS?`<td>${(k=>k?sgn(k.d)+' aUEC':'–')(acct(x))}</td>`:''}<td>${endTag(x)}${lossCount(x)}</td><td>${lj?`${shardHtml(lj.shard)}<br><small>${esc(region(lj.shard))}</small>`:'–'}</td><td>${locHtml(x.loc)}</td><td>${x.ship?esc(shipName(x.ship.raw)):'–'}</td>
       <td>${x.joins.length?`<details><summary>${x.joins.length}</summary><ol>${x.joins.map(k=>`<li>${tOnly(k.t)} · ${shardHtml(k.shard)}</li>`).join('')}</ol></details>`:'0'}</td></tr>`}).join('')}</tbody></table></div>
     <p class="sz-note">${T('Mehrere Beitritte in einer Sitzung entstehen meist über das Hauptmenü. Maßgeblich ist der letzte. Ob das Spiel dich gezielt auf denselben Shard zurücklässt, steht nicht im Log. Shard-Namen (wie im Spiel beim Beitritt) stammen aus einer Tabelle eigener Screenshots und gelten nur für den Spielstand, zu dem sie erfasst wurden; unbekannte Shards zeigen nur die ID.','Several joins in one session usually come from the main menu; the last one counts. Whether the game lets you back onto the same shard is not in the log. Shard names (as the game shows them when joining) come from a table of own screenshots and only hold for the game build they were recorded in; unknown shards show the id only.')}</p>`;}
 
@@ -287,12 +344,14 @@ function render(){const last=$z('last'), list=$z('list'), has=!!SESS.length;
 $z('pick').addEventListener('click',pick);
 $z('reload').addEventListener('click',reload);
 $z('remember').addEventListener('click',remember);
+$z('kpick').addEventListener('click',kpick);
+$z('kinput').addEventListener('change',e=>{const f=e.target.files[0]; if(f) readK(f); e.target.value='';});
 $z('input').addEventListener('change',e=>{INI=iniFromInput(e.target.files); const f=filesFromInput(e.target.files); const root=(e.target.files[0]?.webkitRelativePath||'').split('/')[0]; readFiles(f,root||'Logs',true); e.target.value='';});
 document.getElementById('view-sessions').addEventListener('click',async e=>{const c=e.target.closest('[data-copy]');
   if(c){try{await navigator.clipboard.writeText(c.dataset.copy); c.textContent=T('kopiert ✓','copied ✓');}catch(x){c.textContent=T('nicht möglich','not possible');} setTimeout(()=>{c.textContent=T('kopieren','copy');},1600); return;}
   const l=e.target.closest('[data-loc]'); if(l&&typeof LB!=='undefined'&&LB.openLoc) LB.openLoc(l.dataset.loc);});
 let started=false;
 return {render(){if(!started){started=true; init();} else render();}, start(){if(!started){started=true; init();}},
-  pick, sessions:()=>SESS, ini:()=>INI, _setIni:f=>{INI=f;}, status:()=>$z('stat').textContent, _parse:parse, _placeOf:placeOf, _fromInput:filesFromInput, _read:readFiles, _shipName:shipName, _load:(list)=>{SESS=list; render(); loaded();}};
+  pick, sessions:()=>SESS, ini:()=>INI, _setIni:f=>{INI=f;}, status:()=>$z('stat').textContent, _parse:parse, _placeOf:placeOf, _fromInput:filesFromInput, _read:readFiles, _shipName:shipName, _parseK:parseK, _acct:acct, _loadK:t=>{KROWS=parseK(t); render();}, _load:(list)=>{SESS=list; render(); loaded();}};
 })();
 """

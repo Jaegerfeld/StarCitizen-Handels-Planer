@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.34.0] – 2026-11-29
+
+### Hinzugefügt
+- **Sitzungen: Kontoverlauf.** Mit **💰 Kontostand-Datei laden …** liest der Reiter die `kontostand.jsonl` der Kontostand-Aufzeichnung (1.33.0). Die Karten „Zuletzt“ und „Letzter Absturz“ zeigen dann den Stand am Anfang und am Ende der Sitzung mit der Differenz, also den tatsächlichen Gewinn oder Verlust einschließlich Tanken, Reparatur und Prämien. Darunter stehen aufklappbar die größeren Änderungen mit Uhrzeit und Schiff. Änderungen unter 1.000 aUEC sind zu einer Zeile zusammengefasst. Die Tabelle der Sitzungen bekommt dazu die Spalte „Konto“. Chrome und Edge merken sich die Datei, „Neu einlesen“ liest sie mit ein.
+
 ## [1.33.0] – 2026-11-29
 
 ### Hinzugefügt
