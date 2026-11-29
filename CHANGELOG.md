@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.32.0] – 2026-11-29
+
+### Hinzugefügt
+- **Sitzungen: verlorene Schiffe.** Wird in einer Sitzung ein eigenes Schiff zerstört oder außer Gefecht gesetzt, steht es mit Grund (Kollision, Kampf, Selbstzerstörung …) und Uhrzeit bei „Zuletzt“ bzw. „Letzter Absturz“; die Liste der Sitzungen zählt die Verluste. Hat das Logbuch auf einem Schiff dieses Modells Fracht eingetragen, führt ein Knopf direkt dorthin („96 SCU laut Logbuch an Bord – prüfen“). Eigene Schiffe erkennt der Reiter an der Charakter-Kennung im Log; fremde Schiffe bleiben außen vor.
+
 ## [1.31.1] – 2026-11-27
 
 ### Behoben

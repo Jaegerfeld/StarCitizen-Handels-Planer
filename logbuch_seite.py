@@ -885,6 +885,7 @@ if(window.SCFleet) SCFleet.onChange(()=>{if(pullFleet()){save(); render();}});
 function openLoc(loc){S.sel=loc; save(); mode('cargo'); showView('ledger'); window.scrollTo({top:tabsTop(),behavior:'smooth'});}
 // Take over fleet changes made in this page by another module (cockpit: component planner).
 function sync(){if(pullFleet()) save();}
-return {render, openLoc, sync, mode, findItem, places:M.places, handyData, fromHandy, shopPlace, _state:()=>S, _sheets:ledgerSheets, _xlsx:xlsx, _pack:pack};
+// ships: ledger ships with model name and cargo on board (the sessions tab names them after a loss).
+return {render, openLoc, sync, mode, findItem, places:M.places, ships:()=>S.ships.map(s=>({id:s.id,n:s.n,m:SH[s.t]?.n||'',scu:used('s:'+s.id)})), handyData, fromHandy, shopPlace, _state:()=>S, _sheets:ledgerSheets, _xlsx:xlsx, _pack:pack};
 })();
 """
