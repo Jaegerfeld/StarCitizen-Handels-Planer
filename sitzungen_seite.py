@@ -90,6 +90,11 @@ SZ_CSS = r"""
   #view-sessions .sz-sn{font-family:ui-monospace,Consolas,monospace;font-size:13.5px}
   #view-sessions .sz-mono{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;word-break:break-all}
   #view-sessions .sz-empty{color:var(--muted);padding:12px 2px}
+  #view-sessions .sz-loss{margin:12px 0 0;padding:8px 12px;border-left:4px solid var(--bad);background:var(--panel);border-radius:0 8px 8px 0}
+  #view-sessions .sz-loss h4{margin:0 0 4px;font-family:var(--disp);font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--bad)}
+  #view-sessions .sz-loss ul{margin:0;padding-left:18px} #view-sessions .sz-loss li{margin:3px 0}
+  #view-sessions .sz-loss .sz-loc{font-size:14px;min-height:32px}
+  #view-sessions .sz-lossn{display:block;margin-top:4px;color:var(--bad);font-size:12.5px}
 """
 
 #: Behaviour. Runs after the cargo ledger script (uses LB.places and LB.openLoc).
@@ -101,7 +106,7 @@ const T=(de,en)=>L()==='en'?en:de;
 const $z=id=>document.getElementById('sz-'+id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // Cache key v2: sessions also carry the missions for the reputation tab.
-const MAXF=25, CKEY='scha_sessions_cache_v2';
+const MAXF=25, CKEY='scha_sessions_cache_v3';
 const DIR_OK=typeof window.showDirectoryPicker==='function';
 let DIR=null, PERM=false, SESS=[], BUSY=false, SRC='', INI=null;
 
@@ -112,6 +117,9 @@ const RE={join:/^<([^>]+)> \[Notice\] <Join PU> address\[([^\]]*)\] port\[(\d+)\
   ship:/^<([^>]+)> .*?<Local Route Guard[^>]*>.*?\| ([A-Z]{3,5}_[A-Za-z0-9_]+?)_\d{9,}\[/gm,
   jur:/^<([^>]+)> .*?notification "(?:Rechtsgebiet von ([^:"]+?) betreten|Entered ([^:"]+?) Jurisdiction)/gm,
   ts:/^<(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z)>/gm,
+  // Own ships destroyed: the character's geid from the login line, then <Vehicle Destroyed> with that owner.
+  geid:/<AccountLoginCharacterStatus_Character> Character: .*? - geid (\d+)/,
+  vdes:/^<([^>]+)> .*?<Vehicle Destroyed> Vehicle '([^']+)' \[\d+\] class '([^']+)' \(owner player \[(\d+)\][^)]*\) destroyed: reason \[(\w+)\] level \[\d\] -> \[(\d)\]/gm,
   // Missions (reputation tab): notifications with a MissionId carry the title; <EndMission> the result.
   mnote:/^<([^>]+)> \[Notice\] <SHUDEvent_OnNotification> Added notification "([^"]*)" \[\d+\] to queue\. New queue size: \d+, MissionId: \[([0-9a-f-]{36})\]/gm,
   mend:/^<([^>]+)> \[Notice\] <EndMission> Ending mission for player\. MissionId\[([0-9a-f-]{36})\].*?CompletionType\[(\w+)\]/gm,
@@ -126,7 +134,12 @@ function parse(text,name){
   const locs=all(RE.loc,text).filter(m=>m[2]!=='INVALID_LOCATION_ID'), ships=all(RE.ship,text), jurs=all(RE.jur,text);
   const last=a=>a.length?a[a.length-1]:null, lo=last(locs), sh=last(ships), ju=last(jurs);
   return {name,start:ts[0]?.[1]||'',end:tail.length?tail[tail.length-1][1]:'',ended:crash?'crash':normal?'ok':'open',joins,
-    loc:lo?{t:lo[1],raw:lo[2]}:null, ship:sh?{t:sh[1],raw:sh[2]}:null, jur:ju?{t:ju[1],n:ju[2]||ju[3]}:null, mis:missions(text)};}
+    loc:lo?{t:lo[1],raw:lo[2]}:null, ship:sh?{t:sh[1],raw:sh[2]}:null, jur:ju?{t:ju[1],n:ju[2]||ju[3]}:null, mis:missions(text), lost:losses(text)};}
+// Own vehicles destroyed (level 2) or disabled (level 1) in one log; per vehicle the highest level reached.
+function losses(text){const g=(RE.geid.exec(text)||[])[1]; if(!g) return []; const by={};
+  for(const m of all(RE.vdes,text)){if(m[4]!==g) continue; const lv=+m[6], o=by[m[2]];
+    if(!o||lv>o.lv) by[m[2]]={t:m[1],cls:m[3],why:m[5],lv};}
+  return Object.values(by).sort((a,b)=>a.t.localeCompare(b.t));}
 // Missions of one log: per MissionId the first time, the distinct notification texts (one is the title) and the
 // organisation; the ends with their result; "shared" notifications by title.
 function missions(text){const ids={}, Z='00000000-0000-0000-0000-000000000000';
@@ -227,6 +240,17 @@ const tOnly=s=>s?new Date(s).toLocaleTimeString(L()==='en'?'en-GB':'de-DE',{hour
 function dur(a,b){if(!a||!b) return '–'; const m=Math.max(0,Math.round((new Date(b)-new Date(a))/60000)); return m>=60?`${Math.floor(m/60)} h ${m%60} min`:`${m} min`;}
 function endTag(s){return s.ended==='crash'?`<span class="sz-end crash">⚠ ${T('abgestürzt','crashed')} ${tOnly(s.end)}</span>`
   :s.ended==='ok'?`<span class="sz-end ok">✓ ${T('beendet','closed')} ${tOnly(s.end)}</span>`:`<span class="sz-end">… ${T('läuft oder ohne Abschluss','running or no proper end')}</span>`;}
+const WHY={Collision:['Kollision','collision'],SelfDestruct:['Selbstzerstörung','self-destruct'],Combat:['Kampf','combat'],GameRules:['Spielregel','game rules']};
+// Ledger ships of the same model (all words of the log name in the model name, fewest extra words), with cargo on board.
+function ledgerShips(cls){const S=(typeof LB!=='undefined'&&LB.ships)?LB.ships():[], w=shipName(cls).toLowerCase().split(/\s+/);
+  const hit=S.map(s=>({s,m:String(s.m||'').toLowerCase().split(/\s+/)})).filter(x=>w.every(v=>x.m.includes(v)));
+  const best=Math.min(...hit.map(x=>x.m.length)); return hit.filter(x=>x.m.length===best).map(x=>x.s);}
+function lossHtml(s){if(!s.lost||!s.lost.length) return '';
+  const rows=s.lost.map(l=>{const why=WHY[l.why]?T(WHY[l.why][0],WHY[l.why][1]):l.why, on=ledgerShips(l.cls).filter(x=>x.scu>0);
+    return `<li><b>${esc(shipName(l.cls))}</b> ${l.lv>=2?T('zerstört','destroyed'):T('außer Gefecht','disabled')} · ${esc(why)} · ${tOnly(l.t)}${on.map(x=>
+      `<br><button type="button" class="sz-loc" data-loc="s:${esc(x.id)}">📦 ${T(`${x.scu} SCU laut Logbuch an Bord von „${esc(x.n)}“ – prüfen`,`${x.scu} SCU on board “${esc(x.n)}” per the ledger – check`)}</button>`).join('')}</li>`;}).join('');
+  return `<div class="sz-loss"><h4>💥 ${T('Eigene Schiffe verloren','Own ships lost')}</h4><ul>${rows}</ul></div>`;}
+function lossCount(s){const n=(s.lost||[]).length; return n?`<span class="sz-lossn">💥 ${n} ${T(n===1?'Schiff verloren':'Schiffe verloren',n===1?'ship lost':'ships lost')}</span>`:'';}
 function locHtml(l){if(!l) return '–'; const p=placeOf(l.raw);
   return p?`<button type="button" class="sz-loc" data-loc="p:${esc(p.id)}" title="${T('Im Fracht-Logbuch öffnen','Open in the cargo ledger')}">${esc(p.n)}</button>`:`<span title="${esc(l.raw)}">${esc(prettyLoc(l.raw))}</span>`;}
 function render(){const last=$z('last'), list=$z('list'), has=!!SESS.length;
@@ -243,7 +267,7 @@ function render(){const last=$z('last'), list=$z('list'), has=!!SESS.length;
     <div class="sz-shard">${shardHtml(cj.shard,true)}<button type="button" class="sz-copy" data-copy="${esc(cj.shard)}">${T('kopieren','copy')}</button></div>
     <div class="sz-grid"><div><small>Region</small><b>${esc(region(cj.shard))}</b></div><div><small>Server</small><b class="sz-mono">${esc(cj.addr+':'+cj.port)}</b></div>
       <div><small>${T('Letzter Ort','Last place')}</small>${locHtml(c.loc)}${c.loc?`<small>${tOnly(c.loc.t)}</small>`:''}</div>
-      <div><small>${T('Letztes Schiff','Last ship')}</small><b>${c.ship?esc(shipName(c.ship.raw)):'–'}</b></div></div></div>`:'';
+      <div><small>${T('Letztes Schiff','Last ship')}</small><b>${c.ship?esc(shipName(c.ship.raw)):'–'}</b></div></div>${lossHtml(c)}</div>`:'';
   last.innerHTML=crashCard+`<div class="sz-last${s.ended==='crash'?' crash':''}"><h3>${T('Zuletzt','Last time')} · ${fmtT(s.start)}</h3>
     ${j?`<div class="sz-shard">${shardHtml(j.shard,true)}<button type="button" class="sz-copy" data-copy="${esc(j.shard)}">${T('kopieren','copy')}</button></div>`:`<div>${T('Kein Server-Beitritt in dieser Sitzung.','No server join in this session.')}</div>`}
     <div class="sz-grid">
@@ -253,9 +277,9 @@ function render(){const last=$z('last'), list=$z('list'), has=!!SESS.length;
       <div><small>${T('Letztes Schiff','Last ship')}</small><b>${s.ship?esc(shipName(s.ship.raw)):'–'}</b>${s.ship?`<small>${tOnly(s.ship.t)}</small>`:''}</div>
       <div><small>${T('Rechtsgebiet','Jurisdiction')}</small><b>${s.jur?esc(s.jur.n):'–'}</b>${s.jur?`<small>${tOnly(s.jur.t)}</small>`:''}</div>
       <div><small>${T('Ende','End')}</small>${endTag(s)}</div>
-    </div></div>`;
+    </div>${lossHtml(s)}</div>`;
   list.innerHTML=`<h2>${T('Letzte Sitzungen','Recent sessions')}</h2><div class="tablewrap"><table><thead><tr><th>${T('Beginn','Start')}</th><th>${T('Dauer','Duration')}</th><th>${T('Ende','End')}</th><th>${T('Letzter Shard','Last shard')}</th><th>${T('Letzter Ort','Last place')}</th><th>${T('Letztes Schiff','Last ship')}</th><th>${T('Server-Beitritte','Server joins')}</th></tr></thead><tbody>${SESS.map(x=>{const lj=x.joins[x.joins.length-1];
-    return `<tr><td>${fmtT(x.start)}</td><td>${dur(x.start,x.end)}</td><td>${endTag(x)}</td><td>${lj?`${shardHtml(lj.shard)}<br><small>${esc(region(lj.shard))}</small>`:'–'}</td><td>${locHtml(x.loc)}</td><td>${x.ship?esc(shipName(x.ship.raw)):'–'}</td>
+    return `<tr><td>${fmtT(x.start)}</td><td>${dur(x.start,x.end)}</td><td>${endTag(x)}${lossCount(x)}</td><td>${lj?`${shardHtml(lj.shard)}<br><small>${esc(region(lj.shard))}</small>`:'–'}</td><td>${locHtml(x.loc)}</td><td>${x.ship?esc(shipName(x.ship.raw)):'–'}</td>
       <td>${x.joins.length?`<details><summary>${x.joins.length}</summary><ol>${x.joins.map(k=>`<li>${tOnly(k.t)} · ${shardHtml(k.shard)}</li>`).join('')}</ol></details>`:'0'}</td></tr>`}).join('')}</tbody></table></div>
     <p class="sz-note">${T('Mehrere Beitritte in einer Sitzung entstehen meist über das Hauptmenü. Maßgeblich ist der letzte. Ob das Spiel dich gezielt auf denselben Shard zurücklässt, steht nicht im Log. Shard-Namen (wie im Spiel beim Beitritt) stammen aus einer Tabelle eigener Screenshots und gelten nur für den Spielstand, zu dem sie erfasst wurden; unbekannte Shards zeigen nur die ID.','Several joins in one session usually come from the main menu; the last one counts. Whether the game lets you back onto the same shard is not in the log. Shard names (as the game shows them when joining) come from a table of own screenshots and only hold for the game build they were recorded in; unknown shards show the id only.')}</p>`;}
 
