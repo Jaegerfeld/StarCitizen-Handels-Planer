@@ -124,6 +124,15 @@ Ziel: Du siehst je Organisation, wie weit du vom nächsten Rang entfernt bist.
 
 Liegt Star Citizen unter `C:\Programme` (Standard), erlaubt Chrome keinen dauerhaften Zugriff. Liegt es woanders, verknüpft **Ordner merken …** den Ordner dauerhaft (nur Chrome und Edge). Der Reiter liest die neuesten 25 Log-Dateien.
 
+### Wie viel hat mir eine Sitzung wirklich gebracht?
+
+1. Richte einmal die Kontostand-Aufzeichnung ein. Wie das geht, steht in `werkzeuge/README.md`: `grpcio` installieren, die Telemetrie einschalten, den Launcher über das Infobereich-Symbol neu starten.
+2. Starte vor dem Spielen `werkzeuge\Kontostand_aufzeichnen.bat` und lass das Fenster offen.
+3. Klick im Reiter **Sitzungen** auf **💰 Kontostand-Datei laden …** und wähle `kontostand.jsonl` (liegt unter `C:\Users\<Name>\SC-Cockpit\`). Chrome und Edge merken sich die Datei.
+4. Die Karte **Zuletzt** zeigt dann zum Beispiel „Konto 10.302.000 → 10.350.221 aUEC (+48.221)“. Aufgeklappt stehen die größeren Änderungen mit Uhrzeit und Schiff. In der Tabelle steht der Betrag je Sitzung in der Spalte **Konto**.
+
+Gezählt wird alles, was das Konto bewegt hat, also auch Auftragsprämien, Tanken, Reparatur und Käufe.
+
 ### Warum sind die Preise anders als im Spiel?
 
 Die Preise sind von der Community gemeldet und teils Tage alt. Die Spalte **Stand** zeigt, wann. Prüf den Preis vor dem Kauf an der Konsole.

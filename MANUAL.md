@@ -124,6 +124,15 @@ Goal: you see per organisation how far you are from the next rank.
 
 If Star Citizen is installed under `C:\Program Files` (the default), Chrome does not allow lasting access. If it is elsewhere, **Remember folder …** links the folder for good (Chrome and Edge only). The tab reads the newest 25 log files.
 
+### How much did a session really earn me?
+
+1. Set up the balance recorder once (see `werkzeuge/README.md`): install `grpcio`, switch on the telemetry, then restart the launcher from its tray icon.
+2. Before playing, start `werkzeuge\Kontostand_aufzeichnen.bat` and keep its window open.
+3. In the **Sessions** tab, click **💰 Load balance file …** and choose `kontostand.jsonl` from `C:\Users\<name>\SC-Cockpit\`. Chrome and Edge remember the file.
+4. The **Last time** card then shows a line like "Balance 10,302,000 → 10,350,221 aUEC (+48,221)". Unfold it for the larger changes with their time and ship. In the table, the **Balance** column shows the amount for each session.
+
+The figures include everything that moved your balance: mission rewards, fuel, repairs and purchases as well as trading.
+
 ### Why do the prices differ from the game?
 
 The prices are reported by the community and may be days old. The **As of** column shows when. Check the price at the terminal before you buy.
