@@ -3,14 +3,14 @@
 # Repository:     https://github.com/Jaegerfeld/StarCitizen-Handels-Planer
 # KI-Unterstützung: Erstellt mit Unterstützung von Claude (Anthropic)
 # Erstellt:       30.11.2026
-# Geändert:       30.11.2026
+# Geändert:       30.11.2026 (1.39.0: TELEMETRIE.md/TELEMETRY.md)
 # Lizenz:         BSD-3-Clause (siehe LICENSE)
 #
 # Fachliche Funktion:
 #   Baut das Download-Paket der Kontostand-Aufzeichnung (SC_Kontostand_Rekorder.zip):
 #   alles, was ein Spieler ohne Repo braucht, um den Telemetrie-Strom von Star
 #   Citizen mitzuschreiben – Einrichtung, Aufzeichnung, Speicherort-Wahl,
-#   Programm, Anleitung und Lizenz in einem Ordner. Die Build-&-Deploy-Pipeline
+#   Programm, Anleitung, ausführliche Beschreibung (DE/EN) und Lizenz in einem Ordner. Die Build-&-Deploy-Pipeline
 #   legt das Paket auf GitHub Pages; die Reiter „Sitzungen“ im Handels-Planer
 #   und im SC Cockpit verlinken es.
 # =============================================================================
@@ -32,6 +32,8 @@ FILES = {
     "Kontostand_Speicherort_waehlen.bat": HERE / "Kontostand_Speicherort_waehlen.bat",
     "kontostand_aufzeichnen.py": HERE / "kontostand_aufzeichnen.py",
     "README.md": HERE / "README.md",
+    "TELEMETRIE.md": ROOT / "TELEMETRIE.md",
+    "TELEMETRY.md": ROOT / "TELEMETRY.md",
     "LICENSE.txt": ROOT / "LICENSE",
 }
 

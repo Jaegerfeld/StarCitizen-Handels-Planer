@@ -136,9 +136,9 @@ If Star Citizen is installed under `C:\Program Files` (the default), Chrome does
 
 ### How much did a session really earn me?
 
-1. Set up the balance recorder once: in the **Sessions** tab click **⬇ Balance recorder (Windows)**, unzip the folder and run `Telemetrie_einrichten.bat` in it once. Then quit the RSI Launcher from its tray icon and start it again. Python 3.10 or newer must be installed; details are in the `README.md` inside the package.
+1. Set up the balance recorder once: in the **Sessions** tab click **⬇ Balance recorder (Windows)**, unzip the folder and run `Telemetrie_einrichten.bat` in it once. Then quit the RSI Launcher from its tray icon and start it again. Python 3.10 or newer must be installed. Everything step by step, with settings and troubleshooting, is in [TELEMETRY.md](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/TELEMETRY.md), also in the package.
 2. Before playing, start `Kontostand_aufzeichnen.bat` from that folder and keep its window open.
-3. In the **Sessions** tab, click **💰 Load balance file …** and choose `kontostand.jsonl`. The recorder window shows where it is at start, usually next to the LIVE folder in `…\StarCitizen\SC-Cockpit\`. To use another folder, run `werkzeuge\Kontostand_Speicherort_waehlen.bat`. Chrome and Edge remember the file.
+3. In the **Sessions** tab, click **💰 Load balance file …** and choose `kontostand.jsonl`. The recorder window shows where it is at start, usually next to the LIVE folder in `…\StarCitizen\SC-Cockpit\`. To use another folder, run `Kontostand_Speicherort_waehlen.bat` from that folder. Chrome and Edge remember the file.
 4. The **Last time** card then shows a line like "Balance 10,302,000 → 10,350,221 aUEC (+48,221)". Unfold it for the larger changes with their time and ship. In the table, the **Balance** column shows the amount for each session.
 
 The figures include everything that moved your balance: mission rewards, fuel, repairs and purchases as well as trading.

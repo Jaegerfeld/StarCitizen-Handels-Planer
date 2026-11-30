@@ -2,6 +2,15 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.39.0] – 2026-11-30
+
+### Hinzugefügt
+- **Ausführliche Beschreibung der Telemetrie:** [TELEMETRIE.md](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/TELEMETRIE.md), englisch [TELEMETRY.md](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/TELEMETRY.md). Sie trennt die beiden Quellen (Live-Datenstrom des Spiels und Game.log) und sagt, welche Funktion welche braucht. Dazu kommen ein Tutorial in fünf Teilen (einrichten, aufzeichnen, Kontoverlauf, Fahrt messen, Handel ins Logbuch), alle Einstellungen mit ihrer Wirkung, eine Fehlerhilfe nach den Meldungen des Rekorders, Datenschutz, Ausschalten und Entfernen sowie die bekannten Grenzen. Gemessenes, Dokumentiertes und Vermutetes ist jeweils gekennzeichnet.
+- Beide Dateien liegen im Download-Paket `SC_Kontostand_Rekorder.zip`. Der Reiter **Sitzungen**, `werkzeuge/README.md` und die Anleitung verlinken darauf.
+
+### Behoben
+- Anleitung: `Kontostand_Speicherort_waehlen.bat` liegt im Paket direkt im Ordner, nicht unter `werkzeuge\`.
+
 ## [1.38.1] – 2026-11-30
 
 ### Behoben
