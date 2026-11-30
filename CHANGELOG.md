@@ -2,6 +2,16 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.40.0] – 2026-11-30
+
+### Geändert
+- **Nach dem Laden steht da, was geladen wurde.** Jede Stelle, an der du eine Datei oder einen Ordner lädst, zeigt direkt daneben eine bleibende Zeile mit ✓, Name und Inhalt (bei Fehlern ⚠ mit dem Namen):
+  - **Sitzungen**, Log-Ordner: „✓ Geladen: Ordner „LIVE“ – Game.log + 12 Dateien aus logbackups · 13 Sitzungen · 20:18“; sind es mehr als 25, steht „die neuesten 25 von …“ dabei.
+  - **Sitzungen**, Kontostand-Datei: „✓ Geladen: 💰 kontostand.jsonl · … Einträge · letzter …“.
+  - **Fracht-Logbuch**, JSON einlesen: unter den Knöpfen „Zuletzt eingelesen: „Datei“ am … (… Schiffe, … Posten)“, auch nach dem Neuladen der Seite. Die verknüpfte Speicherdatei stand dort schon.
+  - **Ruf**, Screenshots abgleichen: Quelle (Ordner oder Datei) in der Meldung, Dateiname je Zeile; Einzel-Screenshot nennt das Bild.
+- Einen vollständigen Pfad zeigt kein Browser an (Schutzregel der Browser); sichtbar sind Datei- und Ordnername.
+
 ## [1.39.0] – 2026-11-30
 
 ### Hinzugefügt
