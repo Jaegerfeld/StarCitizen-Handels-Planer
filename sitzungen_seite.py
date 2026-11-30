@@ -283,15 +283,18 @@ async function iniFromDir(dir){try{const loc=await (await dir.getDirectoryHandle
 function filesFromInput(list){return [...list].filter(f=>{const p=(f.webkitRelativePath||f.name).split('/');
   return (p.length===2&&p[1]==='Game.log')||(p.length===2&&p[0]==='logbackups'&&p[1].endsWith('.log'))||(p.length===3&&p[1]==='logbackups'&&p[2].endsWith('.log'));});}
 async function readFiles(files,label,once){if(BUSY) return; BUSY=true; SRC=label;
-  const pick=files.sort((a,b)=>b.lastModified-a.lastModified).slice(0,MAXF);
-  if(!pick.length){BUSY=false; stat(T('In diesem Ordner liegen keine Game.log und kein logbackups-Ordner. Bitte den Ordner LIVE (oder PTU) wählen.','No Game.log or logbackups folder here. Please choose the LIVE (or PTU) folder.')); render(); loaded(); return;}
+  const pick=files.sort((a,b)=>b.lastModified-a.lastModified).slice(0,MAXF), all=files.length;
+  if(!pick.length){BUSY=false; stat(T(`⚠ Im Ordner „${label}“ liegen keine Game.log und kein logbackups-Ordner. Bitte den Ordner LIVE (oder PTU) wählen.`,`⚠ No Game.log or logbackups folder in “${label}”. Please choose the LIVE (or PTU) folder.`)); render(); loaded(); return;}
   const cache=cacheGet(); SESS=[]; let i=0;
   for(const f of pick){i++; stat(T(`Lese ${i} von ${pick.length} Sitzungen …`,`Reading ${i} of ${pick.length} sessions …`));
     const key=f.name+'|'+f.size+'|'+f.lastModified; let s=cache[key];
     if(!s){s=parse(await f.text(),f.name); if(f.name!=='Game.log') cache[key]=s;}
     SESS.push(s); await new Promise(r=>setTimeout(r,0));}
   cacheSet(cache); SESS.sort((a,b)=>(b.start||'').localeCompare(a.start||'')); BUSY=false;
-  stat(T(`${label} · ${SESS.length} Sitzungen gelesen · ${new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}`,`${label} · ${SESS.length} sessions read · ${new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}`)+(once?T(' · beim nächsten Besuch erneut laden (Ordner wird nicht gemerkt)',' · load again on your next visit (folder is not remembered)'):'')); render(); loaded();}
+  // What was loaded: the folder (browsers give no full path), the files and when.
+  const nG=pick.filter(f=>f.name==='Game.log').length, nB=pick.length-nG, hm=l=>new Date().toLocaleTimeString(l,{hour:'2-digit',minute:'2-digit'});
+  const what=()=>[nG?'Game.log':'',nB?T(`${nB} ${nB===1?'Datei':'Dateien'} aus logbackups`,`${nB} ${nB===1?'file':'files'} from logbackups`):''].filter(Boolean).join(' + ')+(all>pick.length?T(` (die neuesten ${pick.length} von ${all})`,` (newest ${pick.length} of ${all})`):'');
+  stat(T(`✓ Geladen: Ordner „${label}“ – ${what()} · ${SESS.length} ${SESS.length===1?'Sitzung':'Sitzungen'} · ${hm('de-DE')}`,`✓ Loaded: folder “${label}” – ${what()} · ${SESS.length} ${SESS.length===1?'session':'sessions'} · ${hm('en-GB')}`)+(once?T(' · beim nächsten Besuch erneut laden (Ordner wird nicht gemerkt)',' · load again on your next visit (folder is not remembered)'):'')); render(); loaded();}
 function stat(t){$z('stat').textContent=t;}
 // Tell other tabs (reputation) that the sessions changed.
 function loaded(){publishTrades(); document.dispatchEvent(new CustomEvent('sz:loaded'));}
@@ -317,9 +320,9 @@ function parseK(text){const out=[]; for(const ln of String(text).split(/\r?\n/))
   return out.sort((a,b)=>a.t.localeCompare(b.t));}
 function kstat(t){$z('kstat').textContent=t;}
 async function readK(file){try{KROWS=parseK(await file.text()); const n=KROWS.filter(x=>Number.isFinite(x.auec)), l=n[n.length-1];
-    kstat(n.length?T(`💰 ${file.name} · ${n.length} ${n.length===1?'Eintrag':'Einträge'} · letzter ${fmtT(l.t)}`,`💰 ${file.name} · ${n.length} ${n.length===1?'entry':'entries'} · last ${fmtT(l.t)}`)
-      :T(`💰 ${file.name} enthält noch keinen Kontostand.`,`💰 ${file.name} holds no balance yet.`));}
-  catch(e){KROWS=null; kstat(T('💰 Kontostand-Datei nicht lesbar.','💰 Balance file not readable.'));}
+    kstat(n.length?T(`✓ Geladen: 💰 ${file.name} · ${n.length} ${n.length===1?'Eintrag':'Einträge'} · letzter ${fmtT(l.t)}`,`✓ Loaded: 💰 ${file.name} · ${n.length} ${n.length===1?'entry':'entries'} · last ${fmtT(l.t)}`)
+      :T(`✓ Geladen: 💰 ${file.name}, enthält aber noch keinen Kontostand.`,`✓ Loaded: 💰 ${file.name}, but it holds no balance yet.`));}
+  catch(e){KROWS=null; kstat(T(`⚠ 💰 ${file.name} nicht lesbar.`,`⚠ 💰 ${file.name} not readable.`));}
   render();}
 // Chrome/Edge: pick and remember the file; elsewhere the plain file input. A remembered file asks for permission once.
 async function kpick(){

@@ -187,6 +187,7 @@ LB_CSS = r"""
   #view-ledger .lb-col{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}
   #view-ledger h3{font-family:var(--disp);font-size:15px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin:0 0 8px}
   #view-ledger .lb-add{width:100%;margin-top:8px;min-height:44px;justify-content:center}
+  .lb-imp{display:block;margin-top:4px}
   .lb-ship,.lb-place{display:block;width:100%;text-align:left;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:0 0 6px;min-height:44px;cursor:pointer}
   .lb-ship:hover,.lb-place:hover,.lb-ship:focus-visible,.lb-place:focus-visible{border-color:var(--accent)}
   .lb-ship[aria-current="true"],.lb-place[aria-current="true"]{border:2px solid var(--accent)}
@@ -351,7 +352,12 @@ async function syncFile(){try{const {o,mod}=await readFile(FH); FLAST=mod;
     else await writeFile(true);
     FSTATE=''; storeInfo();}
   catch(e){FSTATE='err'; storeInfo();}}
-function storeInfo(){const box=$l('storeinfo'); if(!box) return; box.classList.toggle('warn',!!FSTATE||(FH&&!FPERM));
+// Last JSON import: shown under the buttons until the next one, also after reloading the page.
+const IMPKEY='scha_ledger_lastimp';
+function lastImp(){try{return JSON.parse(localStorage.getItem(IMPKEY)||'null');}catch(e){return null;}}
+function storeInfo(){storeBase(); const box=$l('storeinfo'), li=lastImp(); if(!box||!li||!li.n) return;
+  box.insertAdjacentHTML('beforeend',`<span class="lb-imp">✓ ${T(`Zuletzt eingelesen: „${esc(li.n)}“ am ${esc(dateTxt(li.t))}, ${esc(new Date(li.t).toLocaleTimeString(L()==='en'?'en-GB':'de-DE',{hour:'2-digit',minute:'2-digit'}))} (${li.s} Schiffe, ${li.p} Posten)`,`Last imported: “${esc(li.n)}” on ${esc(dateTxt(li.t))}, ${esc(new Date(li.t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}))} (${li.s} ships, ${li.p} posts)`)}</span>`);}
+function storeBase(){const box=$l('storeinfo'); if(!box) return; box.classList.toggle('warn',!!FSTATE||(FH&&!FPERM));
   if(!FH){box.innerHTML=T('Dein Logbuch wird in diesem Browser gespeichert. Unter „Speicherort …“ kannst du es zusätzlich in eine Datei legen, z. B. auf einen USB-Stick oder in einen geteilten Ordner.','Your ledger is stored in this browser. Under “Storage …” you can also keep it in a file, e.g. on a USB stick or in a shared folder.'); return;}
   const n=esc(FH.name);
   if(FSTATE==='conflict'){box.innerHTML=T(`Die Datei „${n}“ wurde inzwischen woanders geändert.`,`The file “${n}” was changed elsewhere in the meantime.`)+`<button type="button" class="btn" data-fs="load">${T('Aus Datei laden','Load from file')}</button><button type="button" class="btn" data-fs="over">${T('Datei überschreiben','Overwrite file')}</button>`; return;}
@@ -798,8 +804,9 @@ function importJson(file){const r=new FileReader(); r.onload=()=>{try{const o=JS
     if(o.app!=='sc-fracht-logbuch'||o.v!==1||!Array.isArray(o.ships)||!Array.isArray(o.stock)) throw new Error('format');
     if(!confirm(T(`Logbuch aus „${file.name}“ einlesen? Es ersetzt den Stand in diesem Browser (${S.ships.length} Schiffe, ${S.stock.length} Posten). Rückgängig ist möglich.`,`Import the ledger from “${file.name}”? It replaces the state in this browser (${S.ships.length} ships, ${S.stock.length} posts). Undo is possible.`))) return;
     snap(true); S.ships=o.ships; S.stock=o.stock.filter(p=>p&&p.l&&p.n>0); S.log=Array.isArray(o.log)?o.log:[]; if(o.notes) S.notes=cleanNotes(o.notes); if(Array.isArray(o.items)) S.items=cleanItems(o.items); if('home' in o) S.home=cleanHome(o.home); if('fav' in o) S.fav=cleanFav(o.fav); if('at' in o) S.at=cleanAt(o.at); S.sel=null;
+    try{localStorage.setItem(IMPKEY,JSON.stringify({n:file.name,t:new Date().toISOString(),s:S.ships.length,p:S.stock.length}));}catch(e){}
     commit(T(`Eingelesen: ${file.name} (${S.ships.length} Schiffe, ${S.stock.length} Posten)`,`Imported: ${file.name} (${S.ships.length} ships, ${S.stock.length} posts)`));}
-  catch(e){toast(T('Datei nicht lesbar: keine Logbuch-JSON dieses Tools.','File not readable: not a ledger JSON of this tool.'));}}; r.readAsText(file);}
+  catch(e){toast(T(`„${file.name}“ nicht lesbar: keine Logbuch-JSON dieses Tools.`,`“${file.name}” not readable: not a ledger JSON of this tool.`));}}; r.readAsText(file);}
 // Minimal XLSX writer: OOXML parts in an uncompressed ZIP (no external library, works offline).
 const CRC=(()=>{const t=new Uint32Array(256); for(let n=0;n<256;n++){let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0;} return t;})();
 function crc32(b){let c=0xFFFFFFFF; for(let i=0;i<b.length;i++) c=CRC[(c^b[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0;}

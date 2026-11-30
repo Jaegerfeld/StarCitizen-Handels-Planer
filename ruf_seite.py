@@ -265,6 +265,7 @@ RF_CSS = r"""
   #view-rep .rf-bpick p{flex-basis:100%;margin:0;font-size:13.5px}
   #view-rep .rf-bpick small{color:var(--muted)}
   #view-rep #rf-bstat{font-size:13.5px;margin:10px 0}
+  #view-rep .rf-fn{color:var(--muted);word-break:break-all}
   #view-rep #rf-bres{max-height:52vh;overflow:auto}
   #view-rep #rf-bres td{font-size:13px;vertical-align:middle}
   #view-rep #rf-bres tr.bad td:nth-child(3){color:var(--bad)}
@@ -450,7 +451,7 @@ async function shotCanvas(f){const url=URL.createObjectURL(f), bm=new Image(); b
   const cv=document.createElement('canvas'); cv.width=bm.naturalWidth; cv.height=bm.naturalHeight; cv.getContext('2d').drawImage(bm,0,0); return cv;}
 // Read a screenshot file into the open form: measure, show a preview with the measured bar marked, fill the fields.
 async function readShot(f,form){const res=form.querySelector('.rf-res'), o=form.dataset.form, l=ladder(o);
-  res.className='rf-res'; res.textContent=T('Lese Screenshot …','Reading screenshot …');
+  res.className='rf-res'; res.textContent=T(`Lese „${f.name}“ …`,`Reading “${f.name}” …`);
   try{const cv=await shotCanvas(f), m=measureShot(cv);
     if(m.err){res.className='rf-res bad'; res.textContent=m.err; return;}
     const r=interpret(o,m);
@@ -465,8 +466,8 @@ async function readShot(f,form){const res=form.querySelector('.rf-res'), o=form.
     res.textContent=(r.below?T(`Erkannt: „Nicht berechtigt“ ist hervorgehoben – gezählt als ${fmt(l[0][0])} XP.`,`Found: “Not eligible” is highlighted – counted as ${fmt(l[0][0])} XP.`)
       :r.next?T(`Erkannt: Rang ${r.reached[1]}, Weg zu ${r.next[1]} zu ${pctTxt(r.pct)} % gefüllt`,`Found: rank ${r.reached[1]}, way to ${r.next[1]} ${r.pct} % filled`)
       :T(`Erkannt: höchster Rang ${r.reached[1]}`,`Found: top rank ${r.reached[1]}`))
-      +T(` · Zeitpunkt ${fmtT(shotTime(f).toISOString())}. Rot markiert ist der gemessene Balken – bitte kurz prüfen und übernehmen.`,` · time ${fmtT(shotTime(f).toISOString())}. The measured bar is framed in red – please check and apply.`)+warn;}
-  catch(e){res.className='rf-res bad'; res.textContent=T('Bild konnte nicht gelesen werden.','Could not read the image.');}}
+      +T(` · Bild „${f.name}“ vom ${fmtT(shotTime(f).toISOString())}. Rot markiert ist der gemessene Balken – bitte kurz prüfen und übernehmen.`,` · image “${f.name}” from ${fmtT(shotTime(f).toISOString())}. The measured bar is framed in red – please check and apply.`)+warn;}
+  catch(e){res.className='rf-res bad'; res.textContent=T(`„${f.name}“ konnte nicht gelesen werden.`,`Could not read “${f.name}”.`);}}
 
 /* ---------- several screenshots at once ---------- */
 const OCRLIB={src:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',sri:'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F'};
@@ -496,8 +497,9 @@ function markBatch(){const st=load(), seen=new Set();
     const cals=(st.orgs&&st.orgs[b.org]&&st.orgs[b.org].cals)||[];
     b.dup=cals.some(c=>Math.abs(new Date(c.t)-b.t)<60000); b.old=seen.has(b.org); seen.add(b.org);
     b.ok=!b.old&&!b.dup&&!interpret(b.org,b.m).err;}}
-async function batchRead(files){const st=$r('bstat');
-  files=[...files].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|webp|bmp)$/i.test(f.name)).sort((p,q)=>shotTime(q)-shotTime(p));
+async function batchRead(files){const st=$r('bstat'), raw=[...files], dir=(raw[0]?.webkitRelativePath||'').split('/')[0];
+  BSRC=dir?T(`Ordner „${dir}“`,`folder “${dir}”`):raw.length===1?`„${raw[0].name}“`:T(`${raw.length} Dateien`,`${raw.length} files`);
+  files=raw.filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|webp|bmp)$/i.test(f.name)).sort((p,q)=>shotTime(q)-shotTime(p));
   BATCH=[]; BSTOP=false; $r('bres').innerHTML=''; $r('bok').disabled=true;
   if(!files.length){st.textContent=T('Keine Bilder gefunden.','No images found.'); return;}
   let worker=null, skipped=0;
@@ -521,13 +523,13 @@ function batchRow(b,i){const orgs=known().sort((p,q)=>p.localeCompare(q));
       +(b.old?' · '+T('älteres Bild, nicht übernommen','older image, not applied'):'')+(b.dup?' · '+T('schon übernommen','applied before'):'')
       +(b.m.weak?' · '+T('Kachel nur knapp erkannt (heller Hintergrund?)','tile barely visible (bright background?)'):'');}
   return `<tr class="${bad?'bad':''}"><td><input type="checkbox" data-bi="${i}"${b.ok?' checked':''}${b.org?'':' disabled'} aria-label="${T('übernehmen','apply')}"></td>
-    <td><span class="rf-dot" style="--gc:${b.org?gCol(b.org):'transparent'}" aria-hidden="true"></span><select data-bo="${i}" aria-label="${T('Organisation','Organisation')}">${opts}</select></td><td>${info}</td><td>${fmtT(b.t.toISOString())}</td></tr>`;}
-let BSKIP=0, BNOOCR=false;
+    <td><span class="rf-dot" style="--gc:${b.org?gCol(b.org):'transparent'}" aria-hidden="true"></span><select data-bo="${i}" aria-label="${T('Organisation','Organisation')}">${opts}</select></td><td>${info}</td><td>${fmtT(b.t.toISOString())}<br><small class="rf-fn">${esc(b.f.name)}</small></td></tr>`;}
+let BSKIP=0, BNOOCR=false, BSRC='';
 function renderBatch(skipped,noOcr){if(skipped!=null){BSKIP=skipped; BNOOCR=noOcr;} const n=BATCH.length;
   $r('bres').innerHTML=n?`<div class="tablewrap"><table><thead><tr><th>✓</th><th>${T('Organisation','Organisation')}</th><th>${T('Erkannt','Found')}</th><th>${T('Zeitpunkt','Time')}</th></tr></thead><tbody>${BATCH.map(batchRow).join('')}</tbody></table></div>`:'';
   bCount();}
 function bCount(){const n=BATCH.length, k=BATCH.filter(b=>b.ok).length;
-  $r('bstat').textContent=(n?T(`${n} Ruf-Screenshots gelesen`,`${n} reputation screenshots read`):T('Kein Ruf-Screenshot gefunden','No reputation screenshot found'))
+  $r('bstat').textContent=(n?T(`✓ ${n} Ruf-Screenshots gelesen aus ${BSRC}`,`✓ ${n} reputation screenshots read from ${BSRC}`):T(`⚠ Kein Ruf-Screenshot gefunden in ${BSRC}`,`⚠ No reputation screenshot found in ${BSRC}`))
     +(BSKIP?T(`, ${BSKIP} andere Bilder übersprungen`,`, ${BSKIP} other images skipped`):'')+'. '
     +(n?T(`${k} zum Übernehmen ausgewählt – bitte prüfen; die Organisation lässt sich je Zeile ändern.`,`${k} selected to apply – please check; the organisation can be changed per row.`):'')
     +(BNOOCR?' '+T('Texterkennung nicht verfügbar (offline?) – bitte die Organisation je Zeile wählen.','Text recognition not available (offline?) – please choose the organisation per row.'):'');
