@@ -289,7 +289,7 @@ def main(argv: list[str]) -> int:
     print(f"Kontostand-Aufzeichnung → {target}")
     print(f"  ({why}; ändern mit Kontostand_Speicherort_waehlen.bat)")
     print("Beenden mit Strg+C. Das Fenster darf offen bleiben, während du spielst.")
-    print("Warte auf das Spiel … (Telemetrie eingeschaltet? Siehe werkzeuge/README.md)")
+    print("Warte auf das Spiel … (Telemetrie eingeschaltet? Siehe README.md neben diesem Programm)")
     while True:
         try:
             record(target, grpc)

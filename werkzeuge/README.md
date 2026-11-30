@@ -4,18 +4,16 @@
 
 Schreibt deinen aUEC-Kontostand mit, während du spielst: eine Zeile je Änderung in `kontostand.jsonl`, mit Uhrzeit, Stand und Schiffsklasse. Daraus zeigt der Reiter **Sitzungen**, wie sich dein Konto in jeder Sitzung tatsächlich entwickelt hat, also mit Verkauf, Tanken, Reparatur, Strafen und Prämien.
 
+**Herunterladen:** [SC_Kontostand_Rekorder.zip](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/SC_Kontostand_Rekorder.zip) (Windows) enthält alles in einem Ordner: `Telemetrie_einrichten.bat`, `Kontostand_aufzeichnen.bat`, `Kontostand_Speicherort_waehlen.bat`, das Programm `kontostand_aufzeichnen.py`, diese Anleitung und die Lizenz. Den Link gibt es auch im Reiter **Sitzungen** (Handels-Planer und SC Cockpit, Bereich Pilot). Entpack den Ordner an einen festen Platz, zum Beispiel unter Dokumente.
+
 **Einmal einrichten**
 
-1. Python 3.10 oder neuer installieren, danach `grpcio`:
-   ```
-   py -m pip install grpcio
-   ```
-2. Telemetrie des Spiels einschalten (bis 4.10):
-   ```
-   setx GRPC_CLIENT_SERVER_ENABLED true
-   ```
-   Danach den RSI Launcher **über das Symbol im Infobereich** der Taskleiste beenden und neu starten. Den Launcher nur zu schließen oder bloß das Spiel neu zu starten reicht nicht.
-   Ab 5.0 kommt laut GameGlass-Doku stattdessen `server.game.telemetry.enabled = 1` in die `user.cfg`; das ist noch nicht geprüft.
+1. Python 3.10 oder neuer muss installiert sein ([python.org](https://www.python.org/downloads/), dabei „Add python.exe to PATH“ anhaken, oder in PowerShell `winget install Python.Python.3.12`).
+2. `Telemetrie_einrichten.bat` doppelklicken. Es legt eine eigene Python-Umgebung unter `%USERPROFILE%\.venvs\sc-telemetrie` an, installiert dort `grpcio` und schaltet die Telemetrie des Spiels ein (`setx GRPC_CLIENT_SERVER_ENABLED true`, gilt bis 4.10). Ein zweiter Lauf schadet nicht, er aktualisiert nur `grpcio`.
+3. Danach den RSI Launcher **über das Symbol im Infobereich** der Taskleiste beenden und neu starten. Den Launcher nur zu schließen oder bloß das Spiel neu zu starten reicht nicht.
+
+Von Hand geht es auch: `py -m pip install grpcio` und `setx GRPC_CLIENT_SERVER_ENABLED true`.
+Ab 5.0 kommt laut GameGlass-Doku stattdessen `server.game.telemetry.enabled = 1` in die `user.cfg`; das ist noch nicht geprüft.
 
 **Jedes Mal**
 
@@ -39,9 +37,11 @@ Bis 1.35.0 lag die Datei unter `%USERPROFILE%\SC-Cockpit\`. Beim ersten Start ko
 
 Records your aUEC balance while you play: one line per change in `kontostand.jsonl` (time, balance, ship class). The **Sessions** tab uses it to show how your balance actually changed in each session.
 
+Download: [SC_Kontostand_Rekorder.zip](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/SC_Kontostand_Rekorder.zip) (Windows) has everything in one folder; the **Sessions** tab links it too.
+
 Setup:
-1. Run `py -m pip install grpcio`.
-2. Run `setx GRPC_CLIENT_SERVER_ENABLED true`.
+1. Install Python 3.10 or newer (python.org, tick "Add python.exe to PATH", or `winget install Python.Python.3.12`).
+2. Double-click `Telemetrie_einrichten.bat`. It creates a Python environment in `%USERPROFILE%\.venvs\sc-telemetrie`, installs `grpcio` there and turns the game's telemetry on (`setx GRPC_CLIENT_SERVER_ENABLED true`).
 3. Fully quit the RSI Launcher from the tray icon and start it again.
 
 Then double-click the .bat before playing and keep the window open.
