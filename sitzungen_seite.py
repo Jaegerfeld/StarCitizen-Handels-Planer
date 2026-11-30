@@ -3,7 +3,7 @@
 # Repository:     https://github.com/Jaegerfeld/StarCitizen-Handels-Planer
 # KI-Unterstützung: Erstellt mit Unterstützung von Claude (Anthropic)
 # Erstellt:       19.11.2026
-# Geändert:       29.11.2026
+# Geändert:       30.11.2026
 # Lizenz:         BSD-3-Clause (siehe LICENSE)
 #
 # Fachliche Funktion:
@@ -40,6 +40,14 @@
 #   Sitzungen zu: Stand am Anfang und Ende, Differenz, größere Sprünge; kleine
 #   Änderungen unter 1.000 aUEC werden zusammengefasst. Die Datei lässt sich
 #   (Chrome/Edge) merken, weil sie nicht unter C:\Programme liegt.
+#   Handel: Käufe/Verkäufe am Warenterminal (<…SendCommodityBuyRequest> price/
+#   quantity in cSCU, <…SendCommoditySellRequest> amount/quantity) werden den
+#   Kontoänderungen zugeordnet (gleicher Betrag ±1 aUEC, höchstens 90 s Abstand)
+#   und beschriftet. Die Kaufzeile nennt nur eine GUID; der Name kommt aus der
+#   Warenliste des Terminals direkt davor oder aus GUIDS (von Hand geprüft).
+#   Messung: Beginn bei einer gewählten Kontoänderung oder „jetzt“, Ende per
+#   Knopf; gezeigt werden alle Änderungen dazwischen und das Delta. Der Zustand
+#   liegt im localStorage (scha_messung_v1).
 # =============================================================================
 """HTML, CSS and JS fragments of the "Sitzungen" (sessions) tab, inserted by the page builder."""
 
@@ -64,6 +72,7 @@ SZ_HTML = r"""
     <div class="sz-hint" role="note"><span class="de"><b>Bei jedem Besuch neu laden:</b> Liegt Star Citizen unter <code>C:\Programme</code> (Standard), kann sich der Browser den Ordner nicht merken – Chrome sperrt dort den dauerhaften Zugriff. Wähle dann bei jedem Besuch einmal „Log-Ordner laden …“ und den Ordner <code>…\Roberts Space Industries\StarCitizen\LIVE</code> (oder <code>PTU</code>). Liegt Star Citizen woanders, verknüpft „Ordner merken …“ ihn dauerhaft.</span><span class="en"><b>Load again on every visit:</b> If Star Citizen is installed under <code>C:\Program Files</code> (the default), the browser cannot remember the folder – Chrome blocks lasting access there. Then choose “Load log folder …” once per visit and pick <code>…\Roberts Space Industries\StarCitizen\LIVE</code> (or <code>PTU</code>). If Star Citizen is elsewhere, “Remember folder …” links it for good.</span></div>
     <p class="sz-note"><span class="de">Chrome fragt beim Laden „Dateien hochladen?“: Die Dateien bleiben trotzdem auf deinem Rechner, die Seite liest nur <code>Game.log</code> und <code>logbackups</code> und sendet nichts. Die Logs enthalten deinen Spielernamen und Server-Adressen.</span><span class="en">Chrome asks “Upload files?” when loading: the files still stay on your computer, the page only reads <code>Game.log</code> and <code>logbackups</code> and sends nothing. The logs contain your player name and server addresses.</span></p>
     <p class="sz-note" id="sz-khint"><span class="de"><b>Kontoverlauf je Sitzung:</b> <code>werkzeuge\Kontostand_aufzeichnen.bat</code> beim Spielen laufen lassen (<a href="https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/werkzeuge/README.md" target="_blank" rel="noopener">Anleitung</a>), dann „Kontostand-Datei laden …“ und <code>kontostand.jsonl</code> wählen.</span><span class="en"><b>Balance per session:</b> keep <code>werkzeuge\Kontostand_aufzeichnen.bat</code> running while you play (<a href="https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/werkzeuge/README.md" target="_blank" rel="noopener">how-to</a>), then “Load balance file …” and choose <code>kontostand.jsonl</code>.</span></p>
+    <div id="sz-mess" hidden></div>
     <div id="sz-last"></div>
     <div id="sz-list"></div>
   </section>
@@ -109,6 +118,18 @@ SZ_CSS = r"""
   #view-sessions .sz-acct > small{color:var(--muted);margin-left:6px}
   #view-sessions .sz-acct.sz-muted{color:var(--muted);border-left-color:var(--line)}
   #view-sessions .sz-pos{color:var(--ok);font-weight:700} #view-sessions .sz-neg{color:var(--bad);font-weight:700}
+  #view-sessions .sz-trd{color:var(--ink)}
+  #view-sessions .sz-from{font:inherit;font-size:12px;min-height:32px;margin-left:6px;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--accent);cursor:pointer}
+  #view-sessions .sz-mess{border:2px solid var(--accent2);border-radius:12px;padding:12px 16px;margin:0 0 18px;background:var(--panel2)}
+  #view-sessions .sz-mess h3{font-family:var(--disp);font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent2);margin:0 0 6px}
+  #view-sessions .sz-mess p{margin:4px 0}
+  #view-sessions .sz-mess ol{margin:6px 0;padding-left:20px;font-size:13.5px} #view-sessions .sz-mess li{margin:2px 0}
+  #view-sessions .sz-mess .sz-mdelta{font-family:var(--disp);font-size:18px;margin:8px 0}
+  #view-sessions .sz-mess .sz-mbar{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}
+  #view-sessions .sz-mess .btn{min-height:44px}
+  #view-sessions .sz-mess .btn.pri{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+  #view-sessions .sz-mess .sz-quiet{background:none;border-color:transparent;color:var(--muted);text-decoration:underline}
+  #view-sessions .sz-mess small{color:var(--muted)}
 """
 
 #: Behaviour. Runs after the cargo ledger script (uses LB.places and LB.openLoc).
@@ -120,7 +141,8 @@ const T=(de,en)=>L()==='en'?en:de;
 const $z=id=>document.getElementById('sz-'+id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // Cache key v2: sessions also carry the missions for the reputation tab.
-const MAXF=25, CKEY='scha_sessions_cache_v3';
+// v4: sessions also carry the commodity trades (labels for the balance changes).
+const MAXF=25, CKEY='scha_sessions_cache_v4', MKEY='scha_messung_v1';
 const DIR_OK=typeof window.showDirectoryPicker==='function';
 let DIR=null, PERM=false, SESS=[], BUSY=false, SRC='', INI=null;
 // Balance file (kontostand.jsonl): rows, the remembered handle (Chrome/Edge) and whether it may be read.
@@ -141,7 +163,9 @@ const RE={join:/^<([^>]+)> \[Notice\] <Join PU> address\[([^\]]*)\] port\[(\d+)\
   mnote:/^<([^>]+)> \[Notice\] <SHUDEvent_OnNotification> Added notification "([^"]*)" \[\d+\] to queue\. New queue size: \d+, MissionId: \[([0-9a-f-]{36})\]/gm,
   mend:/^<([^>]+)> \[Notice\] <EndMission> Ending mission for player\. MissionId\[([0-9a-f-]{36})\].*?CompletionType\[(\w+)\]/gm,
   morg:/SendCommsNotification \+?Missions\.Organization\.([A-Za-z]+)[^\n]*? - Mission: \[([0-9a-f-]{36})\]/g,
-  mshare:/^<([^>]+)> \[Notice\] <SHUDEvent_OnNotification> Added notification "(?:Auftrag geteilt|Contract Shared|Mission Shared): ([^"]*)"/gm};
+  mshare:/^<([^>]+)> \[Notice\] <SHUDEvent_OnNotification> Added notification "(?:Auftrag geteilt|Contract Shared|Mission Shared): ([^"]*)"/gm,
+  // Commodity terminal: the shop's commodity list, buy (price, quantity in cSCU) and sell (amount, quantity).
+  trd:/^<([^>]+)> [^\n]*?<CEntityComponentCommodityUIProvider::(LoadShopInventoryData|SendCommodityBuyRequest|SendCommoditySellRequest)[^\n]*/gm};
 function all(re,text){re.lastIndex=0; const out=[]; let m; while((m=re.exec(text))) out.push(m); return out;}
 function parse(text,name){
   const ts=all(RE.ts,text.slice(0,20000)), tail=all(RE.ts,text.slice(-60000));
@@ -151,7 +175,20 @@ function parse(text,name){
   const locs=all(RE.loc,text).filter(m=>m[2]!=='INVALID_LOCATION_ID'), ships=all(RE.ship,text), jurs=all(RE.jur,text);
   const last=a=>a.length?a[a.length-1]:null, lo=last(locs), sh=last(ships), ju=last(jurs);
   return {name,start:ts[0]?.[1]||'',end:tail.length?tail[tail.length-1][1]:'',ended:crash?'crash':normal?'ok':'open',joins,
-    loc:lo?{t:lo[1],raw:lo[2]}:null, ship:sh?{t:sh[1],raw:sh[2]}:null, jur:ju?{t:ju[1],n:ju[2]||ju[3]}:null, mis:missions(text), lost:losses(text)};}
+    loc:lo?{t:lo[1],raw:lo[2]}:null, ship:sh?{t:sh[1],raw:sh[2]}:null, jur:ju?{t:ju[1],n:ju[2]||ju[3]}:null, mis:missions(text), lost:losses(text), tr:trades(text,locs)};}
+// Commodity buys and sells of one log. The buy/sell line only has a resource GUID; the name comes from the shop's
+// commodity list shown just before (one second's block of LoadShopInventoryData lines): one entry = that commodity,
+// several = candidates. Place = last RequestLocationInventory before the trade.
+function trades(text,locs){const out=[], blk={}; let li=-1;
+  for(const m of all(RE.trd,text)){const t=m[1], k=m[2], ln=m[0], sid=(/shopId\[(\d+)\]/.exec(ln)||[])[1]||'';
+    if(k==='LoadShopInventoryData'){const n=(/commodityName\[ResourceType\.([^\]]+)\]/.exec(ln)||[])[1]; if(!n) continue;
+      const b=blk[sid], s=t.slice(0,19); if(!b||b.s!==s) blk[sid]={s,n:[n]}; else if(!b.n.includes(n)) b.n.push(n); continue;}
+    const buy=k==='SendCommodityBuyRequest', v=+((buy?/price\[([\d.]+)\]/:/amount\[([\d.]+)\]/).exec(ln)||[])[1];
+    const q=/quantity\[([\d.]+)( cSCU)?\]/.exec(ln)||[], g=(/resourceGUID\[([0-9a-f-]+)\]/.exec(ln)||[])[1]||'';
+    if(!Number.isFinite(v)||!v) continue;
+    while(li+1<locs.length&&locs[li+1][1]<=t) li++;
+    out.push({t,buy,v:Math.round(v),scu:q[2]?(+q[1])/100:+q[1]||0,g,cand:blk[sid]?blk[sid].n.slice(0,20):[],loc:li>=0?locs[li][2]:''});}
+  return out;}
 // Own vehicles destroyed (level 2) or disabled (level 1) in one log; per vehicle the highest level reached.
 function losses(text){const g=(RE.geid.exec(text)||[])[1]; if(!g) return []; const by={};
   for(const m of all(RE.vdes,text)){if(m[4]!==g) continue; const lv=+m[6], o=by[m[2]];
@@ -266,8 +303,65 @@ function acct(s){if(!KROWS||!s.start) return null; const a=+new Date(s.start)-60
   const r=KROWS.filter(x=>Number.isFinite(x.auec)&&+new Date(x.t)>=a&&+new Date(x.t)<=b); if(!r.length) return null;
   const jumps=[], small={n:0,sum:0};
   for(let i=1;i<r.length;i++){const d=r[i].auec-r[i-1].auec; if(!d) continue;
-    if(Math.abs(d)<1000){small.n++; small.sum+=d;} else jumps.push({t:r[i].t,d,ship:r[i].schiff||''});}
+    if(Math.abs(d)<1000){small.n++; small.sum+=d;} else jumps.push({t:r[i].t,d,auec:r[i].auec,ship:r[i].schiff||''});}
   return {from:r[0].auec,to:r[r.length-1].auec,d:r[r.length-1].auec-r[0].auec,t0:r[0].t,t1:r[r.length-1].t,jumps,small};}
+
+/* ---------- labels: which balance change was a commodity trade ---------- */
+// Resource GUIDs checked by hand (Robert, 30.11.2026, 4.10.3): bought at a shop that lists several commodities.
+const GUIDS={'06cafea0-49fe-4dce-b0f0-dc583316c66d':'Taranite','5cc98bf3-8edd-4184-9e47-2ff40e4c556b':'RantaDung','21825507-7923-4683-9bf3-9cfe316940e3':'Gold'};
+const COM={RantaDung:['Ranta-Dung','Ranta dung'],Taranite:['Taranit','Taranite'],FreshFood:['Frische Lebensmittel','Fresh food'],CompBoard:['Comp-Boards','Comp boards'],OrganiMass:['Organimasse','OrganiMass'],ConstructionMaterials:['Baumaterial','Construction materials'],QuantumFuel:['Quantentreibstoff','Quantum fuel'],Iron:['Eisen','Iron'],Copper:['Kupfer','Copper'],Tungsten:['Wolfram','Tungsten'],Waste:['Abfall','Waste']};
+const comName=n=>COM[n]?T(COM[n][0],COM[n][1]):String(n).replace(/([a-z])([A-Z])/g,'$1 $2');
+// Name per GUID: the hand-checked table, else what all shop lists before buys/sells of that GUID have in common.
+function guidNames(){const c={};
+  for(const s of SESS) for(const x of s.tr||[]){if(!x.g||!x.cand.length) continue; c[x.g]=c[x.g]?c[x.g].filter(n=>x.cand.includes(n)):x.cand.slice();}
+  const out={}; for(const g in c) if(c[g].length===1) out[g]=c[g][0]; return Object.assign(out,GUIDS);}
+// Pair balance changes with trades: same direction, amount within 1 aUEC, at most 90 s apart; each trade once.
+// Key of a change = time + new balance. Result: Map key -> trade.
+let LAB=new Map(), LABSIG='';
+function labels(){const sig=(KROWS?KROWS.length:0)+'|'+SESS.reduce((n,s)=>n+1+(s.tr||[]).length,0); if(sig===LABSIG) return LAB; LABSIG=sig; LAB=new Map();
+  if(!KROWS) return LAB; const names=guidNames(), used=new Set(), TR=[];
+  for(const s of SESS) for(const x of s.tr||[]) TR.push(x);
+  const R=KROWS.filter(x=>Number.isFinite(x.auec));
+  for(let i=1;i<R.length;i++){const d=R[i].auec-R[i-1].auec; if(!d) continue; const tt=+new Date(R[i].t); let best=null, bd=90001;
+    for(const x of TR){if(used.has(x)||x.buy!==(d<0)||Math.abs(Math.abs(d)-x.v)>1) continue; const dt=Math.abs(+new Date(x.t)-tt); if(dt<bd){bd=dt; best=x;}}
+    if(best){used.add(best); LAB.set(R[i].t+'|'+R[i].auec,Object.assign({name:names[best.g]||''},best));}}
+  return LAB;}
+function tradeHtml(x){if(!x) return ''; const p=x.loc?placeOf(x.loc):null, where=p?p.n:x.loc?prettyLoc(x.loc):'';
+  const what=x.name?comName(x.name):T('Ware','commodity'), amt=x.scu?`${nf(x.scu)} SCU `:'';
+  return ` · <span class="sz-trd">${x.buy?'🛒 '+T('Kauf','Buy'):'📦 '+T('Verkauf','Sale')} ${esc(amt+what)}${where?' · '+esc(where):''}</span>`;}
+function labelOf(t,auec){return labels().get(t+'|'+auec);}
+
+/* ---------- measurement: balance from a chosen reading (or now) to an end the player sets ---------- */
+let MESS=(()=>{try{return JSON.parse(localStorage.getItem(MKEY)||'null');}catch(e){return null;}})();
+function messSave(){try{if(MESS) localStorage.setItem(MKEY,JSON.stringify(MESS)); else localStorage.removeItem(MKEY);}catch(e){}}
+// Start reading = last balance at or before the start; changes = every later reading up to the end.
+function messData(){if(!MESS||!KROWS) return null; const R=KROWS.filter(x=>Number.isFinite(x.auec)), a=+new Date(MESS.a), b=MESS.b?+new Date(MESS.b):Infinity;
+  let base=null; const ins=[]; for(const r of R){const x=+new Date(r.t); if(x<=a) base=r; else if(x<=b) ins.push(r);}
+  if(!base&&ins.length) base=ins.shift(); if(!base) return {base:null,ch:[],d:0};
+  const ch=[]; let prev=base; for(const r of ins){const d=r.auec-prev.auec; if(d) ch.push({t:r.t,d,auec:r.auec,ship:r.schiff||''}); prev=r;}
+  return {base,ch,d:prev.auec-base.auec,last:prev};}
+function messHtml(){const m=messData(), run=MESS&&!MESS.b;
+  if(!MESS) return `<h3>⏱ ${T('Messung','Measurement')}</h3><p>${T('Miss, was eine Fahrt bringt: Starte jetzt, oder bei einer Kontoänderung unten mit „ab hier messen“. Beenden setzt das Ende.','Measure what a run earns: start now, or at a balance change below with “measure from here”. Stop sets the end.')}</p>
+    <div class="sz-mbar"><button type="button" class="btn pri" data-mess="start">▶ ${T('Messung ab jetzt','Measure from now')}</button></div>`;
+  const head=`<h3>⏱ ${run?T('Messung läuft','Measuring'):T('Messung beendet','Measurement done')}</h3><p>${T('Beginn','Start')} ${fmtT(MESS.a)}${m&&m.base?` · ${T('Stand','balance')} <b>${nf(m.base.auec)}</b> aUEC`:''}${MESS.b?` · ${T('Ende','End')} ${fmtT(MESS.b)}`:''}</p>`;
+  if(!m||!m.base) return head+`<p>${T('In der Kontostand-Datei gibt es für diesen Zeitraum noch keinen Stand.','The balance file has no reading for this period yet.')}</p>`+messBar(run);
+  const list=m.ch.length?`<ol>${m.ch.map(c=>`<li>${tOnly(c.t)} · ${sgn(c.d)} aUEC${tradeHtml(labelOf(c.t,c.auec))}${!labelOf(c.t,c.auec)&&c.ship?` · ${esc(shipName(c.ship))}`:''} → ${nf(c.auec)}</li>`).join('')}</ol>`
+    :`<p>${T('Noch keine Änderung.','No change yet.')}</p>`;
+  return head+list+`<p class="sz-mdelta">Delta ${sgn(m.d)} aUEC <small>${m.ch.length} ${T(m.ch.length===1?'Änderung':'Änderungen',m.ch.length===1?'change':'changes')}${run?' · '+(KFILE&&KPERM?T('liest alle 15 s nach','refreshes every 15 s'):T('neue Zeilen mit „Neu einlesen“ oder Datei neu laden','new rows: “Read again” or load the file again')):''}</small></p>`
+    +(m.ch.some(c=>!labelOf(c.t,c.auec))?`<p><small>${SESS.length?T('Ohne Beschriftung: kein passender Kauf oder Verkauf im geladenen Log (z. B. Versicherung, Tanken, Prämie). Nach der Fahrt den Log-Ordner neu laden, damit neue Käufe dazukommen.','Unlabelled: no matching buy or sale in the loaded log (e.g. insurance, fuel, reward). Reload the log folder after the run to add new trades.')
+      :T('Käufe und Verkäufe werden beschriftet, sobald der Log-Ordner geladen ist.','Buys and sales get labelled once the log folder is loaded.')}</small></p>`:'')+messBar(run);}
+function messBar(run){return `<div class="sz-mbar">${run?`<button type="button" class="btn pri" data-mess="stop">■ ${T('Messung beenden','Stop measuring')}</button>`
+  :`<button type="button" class="btn pri" data-mess="start">▶ ${T('Neue Messung ab jetzt','New measurement from now')}</button>`}<button type="button" class="btn sz-quiet" data-mess="clear">${T('Messung verwerfen','Discard measurement')}</button></div>`;}
+function messRender(){const el=$z('mess'); el.hidden=!KROWS; el.className='sz-mess'; if(KROWS) el.innerHTML=messHtml();}
+async function messAct(k,from){
+  if(k==='start'){MESS={a:new Date().toISOString(),b:null};}
+  else if(k==='from'){MESS={a:from,b:null};}
+  else if(k==='stop'&&MESS){if(KFILE&&KPERM){try{KROWS=parseK(await (await KFILE.getFile()).text());}catch(e){}} MESS.b=new Date().toISOString();}
+  else if(k==='clear'){MESS=null;}
+  messSave(); render(); if(k==='from') $z('mess').scrollIntoView({behavior:'smooth',block:'start'});}
+// A running measurement re-reads the remembered file every 15 s and redraws only its own box.
+setInterval(async()=>{if(!MESS||MESS.b||!KFILE||!KPERM||document.hidden||!$z('mess').offsetParent) return;
+  try{const r=parseK(await (await KFILE.getFile()).text()); if(r.length!==(KROWS||[]).length){KROWS=r; messRender();}}catch(e){}},15000);
 // Main way: the folder input works everywhere, also under C:\Program Files.
 function pick(){$z('input').click();}
 // Optional: remember the folder (Chrome/Edge). Chrome refuses folders under C:\Program Files.
@@ -306,10 +400,10 @@ function acctHtml(s){if(!KROWS) return ''; const k=acct(s);
   if(!k) return `<div class="sz-acct sz-muted">💰 ${T('Für diese Sitzung gibt es keine Kontostand-Aufzeichnung.','No balance recording for this session.')}</div>`;
   const n=k.jumps.length+k.small.n;
   return `<div class="sz-acct"><b>💰 ${T('Konto','Balance')} ${nf(k.from)} → ${nf(k.to)} aUEC (${sgn(k.d)})</b><small>${T('aufgezeichnet','recorded')} ${tOnly(k.t0)}–${tOnly(k.t1)}</small>${n?`<details><summary>${T(n===1?'1 Änderung':`${n} Änderungen`,n===1?'1 change':`${n} changes`)}</summary><ol>${k.jumps.map(j=>
-    `<li>${tOnly(j.t)} · ${sgn(j.d)} aUEC${j.ship?` · ${esc(shipName(j.ship))}`:''}</li>`).join('')}${k.small.n?`<li>${T(k.small.n===1?'1 kleine Änderung unter 1.000':`${k.small.n} kleine Änderungen unter 1.000 zusammen`,k.small.n===1?'1 small change under 1,000':`${k.small.n} small changes under 1,000 together`)} ${sgn(k.small.sum)} aUEC</li>`:''}</ol></details>`:''}</div>`;}
+    `<li>${tOnly(j.t)} · ${sgn(j.d)} aUEC${tradeHtml(labelOf(j.t,j.auec))||(j.ship?` · ${esc(shipName(j.ship))}`:'')}<button type="button" class="sz-from" data-from="${esc(j.t)}">⏱ ${T('ab hier messen','measure from here')}</button></li>`).join('')}${k.small.n?`<li>${T(k.small.n===1?'1 kleine Änderung unter 1.000':`${k.small.n} kleine Änderungen unter 1.000 zusammen`,k.small.n===1?'1 small change under 1,000':`${k.small.n} small changes under 1,000 together`)} ${sgn(k.small.sum)} aUEC</li>`:''}</ol></details>`:''}</div>`;}
 function locHtml(l){if(!l) return '–'; const p=placeOf(l.raw);
   return p?`<button type="button" class="sz-loc" data-loc="p:${esc(p.id)}" title="${T('Im Fracht-Logbuch öffnen','Open in the cargo ledger')}">${esc(p.n)}</button>`:`<span title="${esc(l.raw)}">${esc(prettyLoc(l.raw))}</span>`;}
-function render(){const last=$z('last'), list=$z('list'), has=!!SESS.length; $z('khint').hidden=!!KROWS;
+function render(){const last=$z('last'), list=$z('list'), has=!!SESS.length; $z('khint').hidden=!!KROWS; messRender();
   $z('kpick').innerHTML=KFILE&&!KPERM?`🔓 ${T('Kontostand-Datei: Zugriff erlauben','Balance file: allow access')}`:`💰 ${T(KROWS?'Andere Kontostand-Datei …':'Kontostand-Datei laden …',KROWS?'Other balance file …':'Load balance file …')}`;
   $z('pick').classList.toggle('pri',!has&&!(DIR&&!PERM)); $z('reload').hidden=!DIR; $z('remember').hidden=!DIR_OK||!!DIR;
   $z('reload').innerHTML=DIR&&!PERM?`🔓 ${T('Zugriff erlauben und einlesen','Allow access and read')}`:`⟳ ${T('Neu einlesen','Read again')}`;
@@ -349,9 +443,11 @@ $z('kinput').addEventListener('change',e=>{const f=e.target.files[0]; if(f) read
 $z('input').addEventListener('change',e=>{INI=iniFromInput(e.target.files); const f=filesFromInput(e.target.files); const root=(e.target.files[0]?.webkitRelativePath||'').split('/')[0]; readFiles(f,root||'Logs',true); e.target.value='';});
 document.getElementById('view-sessions').addEventListener('click',async e=>{const c=e.target.closest('[data-copy]');
   if(c){try{await navigator.clipboard.writeText(c.dataset.copy); c.textContent=T('kopiert ✓','copied ✓');}catch(x){c.textContent=T('nicht möglich','not possible');} setTimeout(()=>{c.textContent=T('kopieren','copy');},1600); return;}
+  const ms=e.target.closest('[data-mess]'); if(ms) return messAct(ms.dataset.mess);
+  const fr=e.target.closest('[data-from]'); if(fr) return messAct('from',fr.dataset.from);
   const l=e.target.closest('[data-loc]'); if(l&&typeof LB!=='undefined'&&LB.openLoc) LB.openLoc(l.dataset.loc);});
 let started=false;
 return {render(){if(!started){started=true; init();} else render();}, start(){if(!started){started=true; init();}},
-  pick, sessions:()=>SESS, ini:()=>INI, _setIni:f=>{INI=f;}, status:()=>$z('stat').textContent, _parse:parse, _placeOf:placeOf, _fromInput:filesFromInput, _read:readFiles, _shipName:shipName, _parseK:parseK, _acct:acct, _loadK:t=>{KROWS=parseK(t); render();}, _load:(list)=>{SESS=list; render(); loaded();}};
+  pick, sessions:()=>SESS, ini:()=>INI, _setIni:f=>{INI=f;}, status:()=>$z('stat').textContent, _parse:parse, _placeOf:placeOf, _fromInput:filesFromInput, _read:readFiles, _shipName:shipName, _parseK:parseK, _acct:acct, _loadK:t=>{KROWS=parseK(t); render();}, _labels:()=>labels(), _mess:()=>messData(), _load:(list)=>{SESS=list; render(); loaded();}};
 })();
 """

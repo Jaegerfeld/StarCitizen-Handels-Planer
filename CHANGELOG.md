@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.35.0] – 2026-11-30
+
+### Hinzugefügt
+- **Sitzungen: Käufe und Verkäufe beschriftet.** Ist neben der Kontostand-Datei auch der Log-Ordner geladen, steht an jeder Kontoänderung, die zu einem Kauf oder Verkauf am Warenterminal passt, was es war: „🛒 Kauf 28 SCU Ranta-Dung · HDMS-Norgaard“. Zugeordnet wird über den Betrag (±1 aUEC) und die Uhrzeit (höchstens 90 s Abstand). Die Kaufzeile im Log nennt die Ware nur als Kennung. Den Namen nimmt der Reiter aus der Warenliste des Terminals direkt vor dem Kauf. Stehen dort mehrere Waren, hilft eine kleine, von Hand geprüfte Tabelle (Taranit, Ranta-Dung, Gold). Bleibt die Ware unklar, steht „Ware“.
+- **Sitzungen: Messung.** Neues Feld **⏱ Messung** über den Sitzungen. Du startest mit **Messung ab jetzt** oder an einer Kontoänderung mit **ab hier messen** und beendest selbst. Angezeigt werden alle Änderungen dazwischen mit Beschriftung und neuem Stand, am Ende das Delta. Chrome und Edge lesen die gemerkte Kontostand-Datei während der Messung alle 15 Sekunden nach. Die Messung bleibt über einen Neustart der Seite erhalten.
+
 ## [1.34.0] – 2026-11-29
 
 ### Hinzugefügt

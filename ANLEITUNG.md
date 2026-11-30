@@ -133,6 +133,13 @@ Liegt Star Citizen unter `C:\Programme` (Standard), erlaubt Chrome keinen dauerh
 
 Gezählt wird alles, was das Konto bewegt hat, also auch Auftragsprämien, Tanken, Reparatur und Käufe.
 
+### Was hat eine Fahrt gebracht, und wofür ging das Geld?
+
+1. Lade im Reiter **Sitzungen** die Kontostand-Datei und den Log-Ordner (siehe oben).
+2. Klick vor der Fahrt im Feld **⏱ Messung** auf **Messung ab jetzt**. Willst du ab einer früheren Kontoänderung messen, klapp bei **Zuletzt** die Änderungen auf und klick dort **ab hier messen**.
+3. Nach der Fahrt lade den Log-Ordner neu und klick auf **Messung beenden**.
+4. Die Messung zeigt jede Kontoänderung mit neuem Stand und am Ende das **Delta**. Käufe und Verkäufe am Warenterminal sind beschriftet, zum Beispiel „🛒 Kauf 24 SCU Taranit · Samson & Son's Salvage Center“. Was ohne Beschriftung bleibt, war kein Warenhandel, zum Beispiel Versicherung, Tanken oder eine Prämie.
+
 ### Warum sind die Preise anders als im Spiel?
 
 Die Preise sind von der Community gemeldet und teils Tage alt. Die Spalte **Stand** zeigt, wann. Prüf den Preis vor dem Kauf an der Konsole.
