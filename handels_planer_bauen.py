@@ -219,6 +219,7 @@ def main(argv):
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     try:
         lb_data = lb.build(use_cache)
+        lb_data["px"] = lb.price_index(lb_data["places"], data)
     except Exception as e:  # noqa: BLE001 - the page must still build without the ledger data
         print(f"WARNUNG: Logbuch-Stammdaten (UEX) nicht verfügbar: {e}", file=sys.stderr)
         lb_data = None

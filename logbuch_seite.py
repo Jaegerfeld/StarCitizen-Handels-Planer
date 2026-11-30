@@ -161,6 +161,7 @@ LB_CSS = r"""
   #view-ledger .lb-tr select,#view-ledger .lb-tr input{font:inherit;font-size:14px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:40px;max-width:100%}
   #view-ledger .lb-tr .btn{min-height:40px;padding:4px 14px}
   #view-ledger .lb-need{flex-basis:100%;color:var(--bad);font-size:13px}
+  #view-ledger .lb-guess{flex-basis:100%;color:var(--muted);font-size:13px}
   #view-ledger .lb-quiet{background:none;border:none;color:var(--muted);text-decoration:underline;cursor:pointer;min-height:40px;padding:0 6px;font:inherit;font-size:13px}
   #view-ledger .lb-auto{display:inline-flex;gap:6px;align-items:center;min-height:44px;cursor:pointer}
   #view-ledger .lb-auto input{width:20px;height:20px}
@@ -862,6 +863,20 @@ function wareOf(name){if(!name) return null; if(!WNORM){WNORM={}; for(const w of
 const boxSum=b=>b.reduce((a,[z,n])=>a+z*n,0);
 const fmtBox=b=>b.map(([z,n])=>`${n} × ${z} SCU`).join(' + ');
 // Containers as players type them: "3 × 8", "3x8, 1x4", "3*8" = count × size; sizes must be real ones.
+// Commodity ids of the game (resourceGUID in the log) learned from confirmed takeovers: guid -> {n, s, t}.
+// The sessions tab reads the same map, so balance labels name the commodity too.
+const GKEY='scha_guidmap_v1';
+function gmap(){try{return JSON.parse(localStorage.getItem(GKEY)||'{}')||{};}catch(e){return {};}}
+function gLearn(g,n,s){if(!g||!n) return; const m=gmap(); if(m[g]&&m[g].n===n) return; m[g]={n,s,t:new Date().toISOString()}; try{localStorage.setItem(GKEY,JSON.stringify(m));}catch(e){}}
+const gOf=x=>x.g||String(x.k||'').split('|')[2]||'';
+// Price guess: the one commodity the price data lists at this place for this price per SCU. First the exact
+// price (±1 aUEC); only if none matches, ±0.5 % (prices drift). Two or more commodities in range: no guess.
+function priceGuess(x){const px=M.px; if(!px||!x.pl||!x.scu) return null; const rows=(px.p||{})[x.pl]; if(!rows) return null;
+  const u=x.v/x.scu, kind=x.buy?0:1, cand=new Set((x.cand||[]).map(wareOf).filter(v=>v!=null));
+  for(const tol of [1,Math.max(1,u*0.005)]){const hits=new Map();
+    for(const [ni,k,p,d] of rows){if(k!==kind||Math.abs(p-u)>tol) continue; const w=wareOf(px.n[ni]); if(w==null||(cand.size&&!cand.has(w))) continue; hits.set(w,d);}
+    if(hits.size===1) return {w:[...hits.keys()][0],d:[...hits.values()][0]}; if(hits.size>1) return null;}
+  return null;}
 function parseBoxes(s){const out=[], re=/(\d+)\s*[x×*]\s*(\d+)/gi; let m;
   while((m=re.exec(String(s||'')))){const n=+m[1], z=+m[2]; if(!n||!M.sizes.includes(z)) return null; out.push([z,n]);}
   return out.length?out:null;}
@@ -869,14 +884,19 @@ function parseBoxes(s){const out=[], re=/(\d+)\s*[x×*]\s*(\d+)/gi; let m;
 function lgState(x){const e=ED[x.k]||{}, need=[];
   let w=e.w!=null?e.w:wareOf(x.name);
   if(w==null&&!x.name){const ids=[...new Set((x.cand||[]).map(wareOf).filter(v=>v!=null))]; if(ids.length===1) w=ids[0];}
+  let src='', guess=null;
+  if(w==null){const l=gmap()[gOf(x)]; if(l){w=wareOf(l.n); if(w!=null) src='learned';}}
+  if(w==null){guess=priceGuess(x); if(guess){w=guess.w; src='price';}}
   if(w==null) need.push('w');
   const place=x.pl&&PL[x.pl]?'p:'+x.pl:null, loc=e.loc||(x.auto?null:place);
   if(!loc) need.push(x.auto?'to':'loc');
   let box=null;
   if(x.buy){box=e.box!=null?parseBoxes(e.box):(Array.isArray(x.box)&&x.box.length?x.box:null); if(!box||boxSum(box)!==x.scu){box=null; need.push('box');}}
-  return {w,loc,place,box,need};}
+  return {w,loc,place,box,need,guess,src};}
 // Book one trade; returns a hint when a sale finds less in the ledger than was sold (L5: never below zero).
 function lgApply(x,st){const w=WA[st.w], at=locName(st.loc);
+  // Learn the commodity of this game id once a takeover confirms it (not for names the log already gave).
+  if(w&&!x.name&&st.src!=='learned') gLearn(gOf(x),w.n,st.guess?'preis':'wahl');
   if(x.buy){const bp=Math.round(x.v/x.scu); for(const [z,n] of st.box) put(st.loc,st.w,z,n,bp);
     log(T(`Aus dem Log: Kauf ${w?.n} ${nf(x.scu)} SCU (${fmtBox(st.box)}) → ${at} zu ${nf(bp)} aUEC/SCU`,`From the log: bought ${w?.n} ${nf(x.scu)} SCU (${fmtBox(st.box)}) → ${at} at ${nf(bp)} aUEC/SCU`));
     S.lg.done[x.k]='u'; return '';}
@@ -887,7 +907,8 @@ function lgApply(x,st){const w=WA[st.w], at=locName(st.loc);
     :T(` · laut Logbuch nur ${nf(x.scu-rest)} von ${nf(x.scu)} SCU dort, Rest vielleicht auf einem Schiff`,` · the ledger had only ${nf(x.scu-rest)} of ${nf(x.scu)} SCU there, the rest may be on a ship`);
   log(T(`Aus dem Log: Verkauf ${w?.n} ${nf(x.scu)} SCU ← ${at} für ${nf(x.v)} aUEC${hint}`,`From the log: sold ${w?.n} ${nf(x.scu)} SCU ← ${at} for ${nf(x.v)} aUEC${hint}`));
   S.lg.done[x.k]='u'; return hint;}
-function lgTake(list,auto){const go=list.map(x=>[x,lgState(x)]).filter(([,st])=>!st.need.length); if(!go.length) return false;
+// A commodity guessed from the price is taken only row by row (one), never by "all" or the automatic mode.
+function lgTake(list,auto,one){const go=list.map(x=>[x,lgState(x)]).filter(([,st])=>!st.need.length&&(one||!st.guess)); if(!go.length) return false;
   snap(); const hints=go.map(([x,st])=>lgApply(x,st)).filter(Boolean); for(const [x] of go) delete ED[x.k];
   save(); render();
   const n=go.length, head=auto?T(`Automatisch aus dem Log übernommen: ${n} ${n===1?'Buchung':'Buchungen'}`,`Taken over from the log automatically: ${n} ${n===1?'entry':'entries'}`)
@@ -907,7 +928,7 @@ function lgRow(x,st){const e=ED[x.k]||{}, w=st.w!=null?WA[st.w]:null, k=esc(x.k)
   const where=st.loc?(x.buy?' → ':' ← ')+esc(locName(st.loc)):st.place?' · '+esc(locName(st.place)):'';
   const detail=[x.buy&&st.box?fmtBox(st.box):'',x.buy?`${nf(Math.round(x.v/x.scu))} aUEC/SCU`:`${nf(x.v)} aUEC`,x.auto?T('direkt am Schiff gehandelt','traded straight at the ship'):''].filter(Boolean).join(' · ');
   let inputs='';
-  if(st.need.includes('w')||e.w!=null) inputs+=`<label>${T('Ware','Commodity')}<select data-lgw="${k}"><option value="">${T('bitte wählen','please choose')}</option>${wareOpts(x,st.w)}</select></label>`;
+  if(st.need.includes('w')||e.w!=null||st.src) inputs+=`<label>${T('Ware','Commodity')}<select data-lgw="${k}"><option value="">${T('bitte wählen','please choose')}</option>${wareOpts(x,st.w)}</select></label>`;
   if(x.auto){const sh=S.ships.map(s=>`<option value="s:${s.id}"${'s:'+s.id===e.loc?' selected':''}>${esc(s.n)}</option>`).join('');
     inputs+=`<label>${x.buy?T('Geladen auf','Loaded onto'):T('Verkauft aus','Sold from')}<select data-lgl="${k}"><option value="">${T('bitte wählen','please choose')}</option>${sh?`<optgroup label="${T('Meine Schiffe','My ships')}">${sh}</optgroup>`:''}${st.place?`<optgroup label="${T('Handelsort','Trading place')}"><option value="${esc(st.place)}"${st.place===e.loc?' selected':''}>${esc(locName(st.place))}</option></optgroup>`:''}${placeOptions(e.loc)}</select></label>`;}
   else if(st.need.includes('loc')||e.loc) inputs+=`<label>${T('Ort','Place')}<select data-lgl="${k}"><option value="">${T('bitte wählen','please choose')}</option>${placeOptions(e.loc||st.loc)}</select></label>`;
@@ -916,6 +937,8 @@ function lgRow(x,st){const e=ED[x.k]||{}, w=st.w!=null?WA[st.w]:null, k=esc(x.k)
     box:e.box?T(`Kisten, die zusammen ${nf(x.scu)} SCU ergeben`,`containers adding up to ${nf(x.scu)} SCU`):T('die Kisten','the containers')};
   return `<li class="lb-tr"><div class="lb-trx"><small>${lgTime(x.t)}</small> <b>${what}</b>${where}<br><small>${detail}</small></div>${inputs}
     <button type="button" class="btn" data-lgt="${k}"${st.need.length?' disabled':''}>${T('Übernehmen','Take over')}</button><button type="button" class="lb-quiet" data-lgx="${k}">${T('Verwerfen','Drop')}</button>
+    ${st.guess&&e.w==null?`<div class="lb-guess">💡 ${T(`Ware nach dem Preis erkannt: ${esc(WA[st.w]?.n||'')} (Preisdaten vom ${esc(dateTxt(st.guess.d))}). Bitte prüfen und einzeln übernehmen.`,`Commodity recognised from the price: ${esc(WA[st.w]?.n||'')} (price data of ${esc(dateTxt(st.guess.d))}). Please check and take it over on its own.`)}</div>`
+      :st.src==='learned'&&e.w==null?`<div class="lb-guess">✓ ${T('Ware von einer früheren Übernahme gemerkt.','Commodity remembered from an earlier takeover.')}</div>`:''}
     ${st.need.length?`<div class="lb-need">⚠ ${T('Bitte wählen','Please choose')}: ${st.need.map(n=>NT[n]).join(', ')}</div>`:''}</li>`;}
 function renderInbox(){const box=$l('inbox'); if(!box) return; const o=logTrades();
   if(!S.lg.on){box.hidden=!(o&&o.tr.length); box.className='lb-inbox quiet';
@@ -924,19 +947,23 @@ function renderInbox(){const box=$l('inbox'); if(!box) return; const o=logTrades
   const auto=`<label class="lb-auto"><input type="checkbox" data-lga${S.lg.auto?' checked':''}> ${T('automatisch übernehmen','take over automatically')}</label>`;
   const off=`<button type="button" class="lb-quiet" data-lg="off">${T('Abgleich ausschalten','Turn off')}</button>`;
   if(!list.length){box.className='lb-inbox quiet';
-    box.innerHTML=`<div class="lb-ibh"><span>📒 ${T(`Abgleich mit dem Game.log an seit ${hm(S.lg.on)}. Nichts Neues${o?` (zuletzt gelesen ${hm(o.at)})`:''}. Neue Käufe und Verkäufe erscheinen hier, sobald du im Reiter „Sitzungen“ den Log-Ordner neu einliest.`,`Log matching on since ${hm(S.lg.on)}. Nothing new${o?` (last read ${hm(o.at)})`:''}. New buys and sales appear here once you read the log folder again in the “Sessions” tab.`)}</span>${auto}${off}</div>`; return;}
-  const st=list.map(lgState), ready=st.filter(s=>!s.need.length).length; box.className='lb-inbox';
+    box.innerHTML=`<div class="lb-ibh"><span>📒 ${T(`Abgleich mit dem Game.log an seit ${hm(S.lg.on)}. Nichts Neues${o?` (zuletzt gelesen ${hm(o.at)})`:''}. Neue Käufe und Verkäufe erscheinen hier, sobald du im Reiter „Sitzungen“ den Log-Ordner neu einliest.`,`Log matching on since ${hm(S.lg.on)}. Nothing new${o?` (last read ${hm(o.at)})`:''}. New buys and sales appear here once you read the log folder again in the “Sessions” tab.`)}</span>${auto}${off}${gCopyBtn()}</div>`; return;}
+  const st=list.map(lgState), ready=st.filter(s=>!s.need.length&&!s.guess).length; box.className='lb-inbox';
   box.innerHTML=`<div class="lb-ibh"><h3>📒 ${T('Aus dem Log erkannt','Recognised in the log')} (${list.length})</h3>${auto}<button type="button" class="btn pri" data-lg="all"${ready?'':' disabled'}>${T(`Alle übernehmen (${ready})`,`Take over all (${ready})`)}</button></div>
-    <ol>${list.map((x,i)=>lgRow(x,st[i])).join('')}</ol><div class="lb-ibf">${off}<button type="button" class="lb-quiet" data-lg="drop">${T('alle verwerfen','drop all')}</button></div>`;}
+    <ol>${list.map((x,i)=>lgRow(x,st[i])).join('')}</ol><div class="lb-ibf">${off}<button type="button" class="lb-quiet" data-lg="drop">${T('alle verwerfen','drop all')}</button>${gCopyBtn()}</div>`;}
+function gCopyBtn(){const n=Object.keys(gmap()).length; return n?`<button type="button" class="lb-quiet" data-lg="gcopy" title="${T('Im Format von waren_kennnummern.json kopieren: dort eingefügt, kennt der nächste Bau diese Waren von Anfang an','Copy in the format of waren_kennnummern.json: pasted there, the next build knows these commodities from the start')}">${T(`gemerkte Waren-Kennnummern kopieren (${n})`,`copy remembered commodity ids (${n})`)}</button>`:'';}
 const lgBox=()=>$l('inbox');
 lgBox().addEventListener('click',e=>{const b=e.target.closest('button'); if(!b||b.disabled) return;
-  if(b.dataset.lgt){const x=pending().find(y=>y.k===b.dataset.lgt); if(x) lgTake([x],false); return;}
+  if(b.dataset.lgt){const x=pending().find(y=>y.k===b.dataset.lgt); if(x) lgTake([x],false,true); return;}
   if(b.dataset.lgx){const x=pending().find(y=>y.k===b.dataset.lgx); if(!x) return; const wn=WA[lgState(x).w]?.n||x.name||''; snap(); S.lg.done[x.k]='x'; delete ED[x.k];
     commit(T(`Aus dem Log verworfen: ${x.buy?'Kauf':'Verkauf'} ${nf(x.scu)} SCU ${wn}`,`Dropped from the log: ${x.buy?'buy':'sale'} ${nf(x.scu)} SCU ${wn}`)); return;}
   const a=b.dataset.lg;
   if(a==='on'){snap(); S.lg.on=new Date().toISOString(); commit(T('Abgleich mit dem Game.log eingeschaltet: Käufe und Verkäufe ab jetzt','Log matching turned on: buys and sales from now on'));}
   else if(a==='off'){snap(); S.lg.on=null; S.lg.auto=false; commit(T('Abgleich mit dem Game.log ausgeschaltet','Log matching turned off'));}
   else if(a==='all') lgTake(pending(),false);
+  else if(a==='gcopy'){const m=gmap(), o={}; for(const g of Object.keys(m).sort()) o[g]={n:m[g].n,s:m[g].s||'wahl',t:String(m[g].t||'').slice(0,10)};
+    // Format of waren_kennnummern.json ("kennnummern"): paste the lines there and the next build knows them.
+    navigator.clipboard?.writeText(Object.keys(o).map(g=>`  ${JSON.stringify(g)}: ${JSON.stringify(o[g])},`).join('\n')+'\n').then(()=>toast(T(`${Object.keys(o).length} Kennnummern kopiert.`,`${Object.keys(o).length} ids copied.`)),()=>toast(T('Kopieren nicht möglich.','Copying not possible.')));}
   else if(a==='drop'){const list=pending(); if(!list.length) return; snap(); for(const x of list){S.lg.done[x.k]='x'; delete ED[x.k];}
     commit(T(`Aus dem Log verworfen: ${list.length} ${list.length===1?'Vorschlag':'Vorschläge'}`,`Dropped from the log: ${list.length} ${list.length===1?'suggestion':'suggestions'}`));}});
 lgBox().addEventListener('change',e=>{const t=e.target;

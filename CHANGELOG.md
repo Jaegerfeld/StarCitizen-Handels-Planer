@@ -2,6 +2,16 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.41.0] – 2026-11-30
+
+### Hinzugefügt
+- **Ware aus dem Log: nach dem Preis erkannt und gemerkt.** Das Game.log nennt beim Kauf und Verkauf nur eine Kennnummer der Ware (`resourceGUID`), keinen Namen. Bisher kannte das Logbuch drei Waren fest und den Rest nur, wenn der Laden wenige Waren anbot.
+  - **Preis:** Passt der Preis je SCU an diesem Ort zu genau einer Ware in den Preisdaten (erst genau auf ±1 aUEC, sonst ±0,5 %), wählt die Zeile sie vor und sagt „Ware nach dem Preis erkannt: … (Preisdaten vom …)“. Solche Zeilen übernimmst du einzeln; **Alle übernehmen** und die Automatik lassen sie stehen, weil Community-Preise Tage alt sein können.
+  - **Merken:** Jede Übernahme merkt sich, welche Ware zu welcher Kennnummer gehört (im Browser, `scha_guidmap_v1`). Ab dann erkennt das Logbuch diese Ware sofort, und der Reiter **Sitzungen** beschriftet Kontoänderungen damit. Die Ware bleibt in der Zeile änderbar.
+  - **Feste Tabelle `waren_kennnummern.json`:** Jeder Bau (Handels-Planer und SC Cockpit) nimmt sie mit, so kennen Käufe und Verkäufe diese Waren von Anfang an. Bisher standen die drei geprüften Kennnummern (Taranit, Gold, Ranta-Dung) im Code; jetzt stehen sie dort, mit Quelle, Datum und Spielversion.
+  - **gemerkte Waren-Kennnummern kopieren** unten im Feld kopiert die gemerkten Einträge genau im Format dieser Datei. Direkt unter `"kennnummern": {` eingefügt, gelten sie ab dem nächsten Bau für alle; ein Komma am Ende stört nicht, bei doppelten gilt der untere Eintrag. So füllt sich die Tabelle nach und nach.
+- Die Preisdaten je Ort kommen in die Logbuch-Daten (`px`), damit das auch im SC Cockpit geht.
+
 ## [1.40.0] – 2026-11-30
 
 ### Geändert

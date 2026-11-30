@@ -1,6 +1,6 @@
 # Telemetry and Game.log – what we read, how to use it
 
-As of: Star Citizen LIVE 4.10.3, Trade Planner 1.39.0, 30 Nov 2026.
+As of: Star Citizen LIVE 4.10.3, Trade Planner 1.41.0, 30 Nov 2026.
 [Deutsche Fassung](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/TELEMETRIE.md)
 
 This guide explains which data the Trade Planner and the [SC Cockpit](https://jaegerfeld.github.io/sc-cockpit/) read from your game. It shows step by step how to set everything up and what each setting does. It keeps apart what we measured, what others document and what is only assumed.
@@ -57,9 +57,14 @@ The Game.log is detailed. We only use certain lines:
 - **Place and ship**: where you were and which ship you flew last. Shard names as the game shows them when joining come from a table of our own screenshots. They only hold for the game build they were recorded in.
 - **Losses**: own ships destroyed.
 - **Commodity trading**:
-  - Buy (`SendCommodityBuyRequest`): price, amount, commodity and shop.
+  - Buy (`SendCommodityBuyRequest`): price, amount, shop and an **id of the commodity** (`resourceGUID`). The line holds no commodity name.
   - Sale (`SendCommoditySellRequest`): sum and amount.
   - After each buy the game lists your own containers at the place (`AddPlayerCommodityItem`). The difference before/after gives the containers bought. We only use this when exactly one commodity matches the amount bought.
+  - **Which commodity it was** comes from four sources, in this order:
+    1. the table [`waren_kennnummern.json`](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/waren_kennnummern.json) that every build brings along (as of 30 Nov 2026: Taranite, Gold, Ranta dung, checked by hand);
+    2. ids your ledger remembered from earlier takeovers (in the browser);
+    3. the commodity list the game writes into the log when you open the terminal, if it leaves only one commodity, also across several shops;
+    4. a **suggestion from the price**: if the price per SCU at this place matches exactly one commodity in our price data (first exactly to ±1 aUEC, otherwise ±0.5 %), the ledger preselects it. This is an assumption, because community prices can be days old; you confirm it row by row.
 - **Reputation**: completed missions with their contractor.
 
 The Game.log also contains your player name, your account and server addresses. The page reads the files only in your browser and sends nothing anywhere. Chrome still asks "Upload files?" when loading; that is its dialog for any folder choice.
@@ -125,6 +130,9 @@ This part only needs the Game.log, no recorder.
 3. After trading, read the log folder again in the **Sessions** tab.
 4. The ledger shows **📒 Recognised in the log** with every buy and sale: commodity, amount, place, containers and price. Click **Take over all** or **Take over** per row. Anything that does not fit you remove with **Drop**.
 5. If something is missing, the row says "⚠ Please choose" with the matching field next to it. This can be the commodity, the place, the containers ("3 × 8, 1 × 4") or, for trades made straight at the ship, whether the goods went onto a ship or came from one.
+   - If it says "💡 Commodity recognised from the price: …", the commodity is preselected. Check it and click **Take over** in that row. **Take over all** and the automatic mode leave such rows alone.
+   - With every takeover the ledger remembers which commodity belongs to this id. The next time you buy the same commodity the row says "✓ Commodity remembered from an earlier takeover.", and the **Sessions** tab labels the balance change with the name.
+   - **copy remembered commodity ids** at the bottom of the box copies your remembered entries in the format of [`waren_kennnummern.json`](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/waren_kennnummern.json). Pasted right below the line `"kennnummern": {`, the next build knows these commodities for everyone from the start. That is how the table fills up step by step.
 6. One rule applies: **bought goods then sit in the station inventory, and sold goods come from there.** If you load goods into a ship, you move them in the ledger yourself, by drag or click.
 
 ## Settings and what they do
@@ -220,6 +228,7 @@ We have not walked through these steps ourselves. They undo exactly what the set
 - **The balance does not say why.** We only know why money came or went for commodity trades at a terminal, because those are in the log.
 - **Field numbers can change.** CIG calls the stream "in active development". After a patch the balance may sit elsewhere. The recorder reports that instead of writing wrong numbers.
 - **Trading straight at the ship:** buy and sale lines carry a flag `autoLoading`. That `1` means "straight into or out of the ship" rests on a single sale so far. That is why the ledger always asks for such trades.
+- **Commodity ids:** we do not know whether CIG changes the ids with a patch. The table therefore gives a date and game version for every entry. After a major patch we should spot-check it.
 - **Containers on sale:** the container list in the sale line is not the amount sold. We do not use it. Sales book out large containers first in the ledger.
 - **Combined charges:** repair, ammunition, quantum and hydrogen fuel came as one single charge in our test. We assume it is a sum; it is not confirmed.
 - **From 5.0** we want to check again whether the location arrives in the stream. Then the cockpit could record where your ship is parked by itself. The tracked mission, shard name and universe time are PTU fields so far as well.
