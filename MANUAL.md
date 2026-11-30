@@ -133,6 +133,13 @@ If Star Citizen is installed under `C:\Program Files` (the default), Chrome does
 
 The figures include everything that moved your balance: mission rewards, fuel, repairs and purchases as well as trading.
 
+### What did a run earn, and where did the money go?
+
+1. In the **Sessions** tab, load the balance file and the log folder (see above).
+2. Before the run, click **Measure from now** in the **⏱ Measurement** box. To start at an earlier balance change instead, unfold the changes under **Last time** and click **measure from here** on that change.
+3. After the run, load the log folder again and click **Stop measuring**.
+4. The measurement lists every balance change with the new balance, then the **delta** at the end. Buys and sales at a commodity terminal are labelled, e.g. "🛒 Buy 24 SCU Taranite · Samson & Son's Salvage Center". Changes without a label were not commodity trades, e.g. insurance, fuel or a reward.
+
 ### Why do the prices differ from the game?
 
 The prices are reported by the community and may be days old. The **As of** column shows when. Check the price at the terminal before you buy.
