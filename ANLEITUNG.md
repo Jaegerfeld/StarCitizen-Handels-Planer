@@ -74,6 +74,16 @@ Ziel: Du trägst dein Frachtschiff ein, buchst gekaufte Ware ein und verschiebst
 12. Unten in der Mitte steht das Feld **Notizen**. Es gehört zum gewählten Ort oder Schiff, zum Beispiel „hier kaufen: 2 × Kühler“. Ist nichts gewählt, schreibst du **Allgemeine Notizen**. Der Text wird beim Tippen gespeichert; Orte und Schiffe mit Notiz tragen in den Listen das Zeichen „📝 Notiz“, und der Filter **nur mit Fracht oder Notiz** zeigt sie mit an. Die Notizen stehen auch in den Exporten und in der Speicherdatei.
 13. Im [SC Cockpit](https://jaegerfeld.github.io/sc-cockpit/) läuft dasselbe Logbuch im Bereich **Fracht**. Dort zeigt es zusätzlich die **Merker** am Ort, zum Beispiel Kaufmerker aus dem Komponenten-Planer. Ist das Logbuch in zwei Tabs offen, übernimmt jeder den Stand des anderen, sobald der speichert.
 
+### Käufe und Verkäufe aus dem Spiel übernehmen
+
+1. Lade im Reiter **Sitzungen** einmal den Log-Ordner von Star Citizen.
+2. Im **Fracht-Logbuch** steht oben eine Zeile mit **Abgleich einschalten**. Klick darauf. Ab jetzt zählen deine Käufe und Verkäufe, ältere bleiben außen vor.
+3. Nach dem Handeln lies im Reiter **Sitzungen** den Log-Ordner neu ein (**⟳ Neu einlesen**).
+4. Im Logbuch erscheint **📒 Aus dem Log erkannt** mit jedem Kauf und Verkauf: Ware, Menge, Ort, Kisten und Preis. Klick **Alle übernehmen** oder **Übernehmen** je Zeile. Was nicht passt, nimmst du mit **Verwerfen** heraus.
+5. Fehlt eine Angabe, steht in der Zeile „⚠ Bitte wählen“, und daneben ist das Feld dafür: Ware, Ort, Kisten („3 × 8, 1 × 4“) oder, wenn direkt am Schiff gehandelt, ob die Ware auf ein Schiff ging oder aus einem kam.
+6. Gekaufte Ware liegt danach am Ort, also im Inventar der Station. Lädst du sie ins Schiff, verschiebst du sie wie gewohnt per Ziehen oder Klick.
+7. Mit **automatisch übernehmen** bucht das Logbuch alles ohne offene Frage sofort beim Einlesen. Rückgängig geht mit Strg+Z oder dem Knopf oben.
+
 ### Tipps
 
 - **Ware im Logbuch suchen** zeigt, wo eine Ware überall liegt. Ein Klick auf einen Treffer öffnet den Ort.

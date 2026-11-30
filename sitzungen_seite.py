@@ -48,6 +48,10 @@
 #   Messung: Beginn bei einer gewählten Kontoänderung oder „jetzt“, Ende per
 #   Knopf; gezeigt werden alle Änderungen dazwischen und das Delta. Der Zustand
 #   liegt im localStorage (scha_messung_v1).
+#   Fürs Fracht-Logbuch (1.37.0): Die erkannten Käufe und Verkäufe gehen mit
+#   Ware, Ort, Kisten und autoLoading nach scha_logtrades_v1; das Logbuch bietet
+#   sie zum Übernehmen an. Kisten eines Kaufs = Differenz der Kistenlisten
+#   (<AddPlayerCommodityItem>) vor und nach dem Kauf, nur wenn eindeutig.
 # =============================================================================
 """HTML, CSS and JS fragments of the "Sitzungen" (sessions) tab, inserted by the page builder."""
 
@@ -142,7 +146,9 @@ const $z=id=>document.getElementById('sz-'+id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // Cache key v2: sessions also carry the missions for the reputation tab.
 // v4: sessions also carry the commodity trades (labels for the balance changes).
-const MAXF=25, CKEY='scha_sessions_cache_v4', MKEY='scha_messung_v1';
+// v5: trades also carry shop, autoLoading and container sizes (cargo ledger takes them over).
+// TKEY: the recognised trades for the cargo ledger (also in the cockpit, where the ledger runs in another area).
+const MAXF=25, CKEY='scha_sessions_cache_v5', MKEY='scha_messung_v1', TKEY='scha_logtrades_v1';
 const DIR_OK=typeof window.showDirectoryPicker==='function';
 let DIR=null, PERM=false, SESS=[], BUSY=false, SRC='', INI=null;
 // Balance file (kontostand.jsonl): rows, the remembered handle (Chrome/Edge) and whether it may be read.
@@ -165,7 +171,7 @@ const RE={join:/^<([^>]+)> \[Notice\] <Join PU> address\[([^\]]*)\] port\[(\d+)\
   morg:/SendCommsNotification \+?Missions\.Organization\.([A-Za-z]+)[^\n]*? - Mission: \[([0-9a-f-]{36})\]/g,
   mshare:/^<([^>]+)> \[Notice\] <SHUDEvent_OnNotification> Added notification "(?:Auftrag geteilt|Contract Shared|Mission Shared): ([^"]*)"/gm,
   // Commodity terminal: the shop's commodity list, buy (price, quantity in cSCU) and sell (amount, quantity).
-  trd:/^<([^>]+)> [^\n]*?<CEntityComponentCommodityUIProvider::(LoadShopInventoryData|SendCommodityBuyRequest|SendCommoditySellRequest)[^\n]*/gm};
+  trd:/^<([^>]+)> [^\n]*?<CEntityComponentCommodityUIProvider::(LoadShopInventoryData|SendCommodityBuyRequest|SendCommoditySellRequest|AddPlayerCommodityItem)[^\n]*/gm};
 function all(re,text){re.lastIndex=0; const out=[]; let m; while((m=re.exec(text))) out.push(m); return out;}
 function parse(text,name){
   const ts=all(RE.ts,text.slice(0,20000)), tail=all(RE.ts,text.slice(-60000));
@@ -179,15 +185,33 @@ function parse(text,name){
 // Commodity buys and sells of one log. The buy/sell line only has a resource GUID; the name comes from the shop's
 // commodity list shown just before (one second's block of LoadShopInventoryData lines): one entry = that commodity,
 // several = candidates. Place = last RequestLocationInventory before the trade.
-function trades(text,locs){const out=[], blk={}; let li=-1;
+// Containers: after each buy the game lists the player's boxes of one commodity per line (AddPlayerCommodityItem,
+// without the commodity name), all lines of one refresh with the same time stamp. Boxes bought = the list after the
+// buy minus the matching list before it; kept only if exactly one difference fits the bought amount.
+// The box list in a sell line is not what was sold (30.11.: 49 SCU sold, line says 19 × 2), so sells carry none.
+// autoLoading[1] = straight into/out of the ship (Robert, 30.11.2026: one sale).
+const boxesOf=ln=>{const out=[], re=/boxSize\[(\d+)\] \| unitAmount\[(\d+)\]/g; let m; while((m=re.exec(ln))) out.push([+m[1],+m[2]]); return out;};
+function boxDiff(before,after,scu){const res=new Set();
+  for(const A of after) for(const B of [[]].concat(before)){const bm={}; for(const [z,n] of B) bm[z]=(bm[z]||0)+n;
+    const am={}; for(const [z,n] of A) am[z]=(am[z]||0)+n; let ok=true, sum=0; const d=[];
+    for(const z of new Set(Object.keys(am).concat(Object.keys(bm)))){const k=(am[z]||0)-(bm[z]||0); if(k<0){ok=false; break;} if(k){d.push([+z,k]); sum+=z*k;}}
+    if(ok&&d.length&&sum===scu) res.add(JSON.stringify(d.sort((a,b)=>b[0]-a[0])));}
+  return res.size===1?JSON.parse([...res][0]):null;}
+function trades(text,locs){const out=[], blk={}, grp={}; let li=-1;
   for(const m of all(RE.trd,text)){const t=m[1], k=m[2], ln=m[0], sid=(/shopId\[(\d+)\]/.exec(ln)||[])[1]||'';
+    if(k==='AddPlayerCommodityItem'){const g=grp[sid]||(grp[sid]=[]), b=boxesOf(ln), last=g[g.length-1];
+      if(last&&last.t===t) last.l.push(b); else g.push({t,l:[b]}); continue;}
     if(k==='LoadShopInventoryData'){const n=(/commodityName\[ResourceType\.([^\]]+)\]/.exec(ln)||[])[1]; if(!n) continue;
       const b=blk[sid], s=t.slice(0,19); if(!b||b.s!==s) blk[sid]={s,n:[n]}; else if(!b.n.includes(n)) b.n.push(n); continue;}
     const buy=k==='SendCommodityBuyRequest', v=+((buy?/price\[([\d.]+)\]/:/amount\[([\d.]+)\]/).exec(ln)||[])[1];
     const q=/quantity\[([\d.]+)( cSCU)?\]/.exec(ln)||[], g=(/resourceGUID\[([0-9a-f-]+)\]/.exec(ln)||[])[1]||'';
     if(!Number.isFinite(v)||!v) continue;
     while(li+1<locs.length&&locs[li+1][1]<=t) li++;
-    out.push({t,buy,v:Math.round(v),scu:q[2]?(+q[1])/100:+q[1]||0,g,cand:blk[sid]?blk[sid].n.slice(0,20):[],loc:li>=0?locs[li][2]:''});}
+    const auto=(/autoLoading\[(\d)\]/.exec(ln)||[])[1]==='1', scu=q[2]?(+q[1])/100:+q[1]||0;
+    out.push({t,buy,v:Math.round(v),scu,g,cand:blk[sid]?blk[sid].n.slice(0,20):[],loc:li>=0?locs[li][2]:'',sid,auto});}
+  for(const x of out){if(!x.buy) continue; const g=grp[x.sid]||[], tt=+new Date(x.t);
+    let before=null, after=null; for(const e of g){const et=+new Date(e.t); if(et<tt) before=e; else if(!after&&et-tt<=15000) after=e;}
+    if(after) x.box=boxDiff(before?before.l:[],after.l,x.scu);}
   return out;}
 // Own vehicles destroyed (level 2) or disabled (level 1) in one log; per vehicle the highest level reached.
 function losses(text){const g=(RE.geid.exec(text)||[])[1]; if(!g) return []; const by={};
@@ -269,7 +293,16 @@ async function readFiles(files,label,once){if(BUSY) return; BUSY=true; SRC=label
   stat(T(`${label} · ${SESS.length} Sitzungen gelesen · ${new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}`,`${label} · ${SESS.length} sessions read · ${new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}`)+(once?T(' · beim nächsten Besuch erneut laden (Ordner wird nicht gemerkt)',' · load again on your next visit (folder is not remembered)'):'')); render(); loaded();}
 function stat(t){$z('stat').textContent=t;}
 // Tell other tabs (reputation) that the sessions changed.
-function loaded(){document.dispatchEvent(new CustomEvent('sz:loaded'));}
+function loaded(){publishTrades(); document.dispatchEvent(new CustomEvent('sz:loaded'));}
+// Hand the recognised trades to the cargo ledger: name and place resolved here, where the log is known.
+// Key = time, shop, commodity, amount; the ledger remembers which keys it took over or dropped.
+function publishTrades(){const names=guidNames(), tr=[];
+  for(const s of SESS) for(const x of s.tr||[]){if(!x.scu) continue; const p=x.loc?placeOf(x.loc):null, n=names[x.g]||'';
+    tr.push({k:`${x.t}|${x.sid||''}|${x.g}|${x.scu}`,t:x.t,buy:x.buy,v:x.v,scu:x.scu,name:n,cand:n?[]:(x.cand||[]).slice(0,8),
+      loc:x.loc||'',pl:p?p.id:'',auto:!!x.auto,box:Array.isArray(x.box)?x.box:null});}
+  tr.sort((a,b)=>a.t.localeCompare(b.t));
+  try{localStorage.setItem(TKEY,JSON.stringify({at:new Date().toISOString(),tr}));}catch(e){}
+  document.dispatchEvent(new CustomEvent('sc:logtrades'));}
 
 /* ---------- remembered folder (Chrome/Edge) ---------- */
 function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('scha_sessions',1); r.onupgradeneeded=()=>r.result.createObjectStore('h'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error);});}
@@ -448,6 +481,6 @@ document.getElementById('view-sessions').addEventListener('click',async e=>{cons
   const l=e.target.closest('[data-loc]'); if(l&&typeof LB!=='undefined'&&LB.openLoc) LB.openLoc(l.dataset.loc);});
 let started=false;
 return {render(){if(!started){started=true; init();} else render();}, start(){if(!started){started=true; init();}},
-  pick, sessions:()=>SESS, ini:()=>INI, _setIni:f=>{INI=f;}, status:()=>$z('stat').textContent, _parse:parse, _placeOf:placeOf, _fromInput:filesFromInput, _read:readFiles, _shipName:shipName, _parseK:parseK, _acct:acct, _loadK:t=>{KROWS=parseK(t); render();}, _labels:()=>labels(), _mess:()=>messData(), _load:(list)=>{SESS=list; render(); loaded();}};
+  pick, sessions:()=>SESS, ini:()=>INI, _setIni:f=>{INI=f;}, status:()=>$z('stat').textContent, _parse:parse, _placeOf:placeOf, _fromInput:filesFromInput, _read:readFiles, _shipName:shipName, _parseK:parseK, _acct:acct, _loadK:t=>{KROWS=parseK(t); render();}, _labels:()=>labels(), _publish:publishTrades, _boxDiff:boxDiff, _mess:()=>messData(), _load:(list)=>{SESS=list; render(); loaded();}};
 })();
 """
