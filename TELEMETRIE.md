@@ -1,6 +1,6 @@
 # Telemetrie und Game.log – was wir lesen, wie du es nutzt
 
-Stand: Star Citizen LIVE 4.10.3, Handels-Planer 1.39.0, 30.11.2026.
+Stand: Star Citizen LIVE 4.10.3, Handels-Planer 1.41.0, 30.11.2026.
 [English version](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/TELEMETRY.md)
 
 Diese Beschreibung erklärt, welche Daten der Handels-Planer und das [SC Cockpit](https://jaegerfeld.github.io/sc-cockpit/) aus deinem Spiel lesen. Sie zeigt Schritt für Schritt, wie du alles einrichtest, und was jede Einstellung bewirkt. Sie trennt dabei, was wir gemessen haben, was andere dokumentieren und was nur vermutet ist.
@@ -57,9 +57,14 @@ Das Game.log ist ausführlich. Wir werten nur bestimmte Zeilen aus:
 - **Ort und Schiff**: wo du warst und welches Schiff du zuletzt geflogen hast. Shard-Namen, wie das Spiel sie beim Beitritt zeigt, kommen aus einer Tabelle eigener Screenshots. Sie gelten nur für den Spielstand, zu dem sie erfasst wurden.
 - **Verluste**: zerstörte eigene Schiffe.
 - **Warenhandel**:
-  - Kauf (`SendCommodityBuyRequest`): Preis, Menge, Ware und Laden.
+  - Kauf (`SendCommodityBuyRequest`): Preis, Menge, Laden und eine **Kennnummer der Ware** (`resourceGUID`). Einen Warennamen enthält die Zeile nicht.
   - Verkauf (`SendCommoditySellRequest`): Betrag und Menge.
   - Nach jedem Kauf listet das Spiel die eigenen Kisten am Ort (`AddPlayerCommodityItem`). Aus dem Unterschied vorher/nachher ergeben sich die gekauften Kisten. Das übernehmen wir nur, wenn genau eine Ware zur gekauften Menge passt.
+  - **Welche Ware es war**, ergibt sich auf vier Wegen, in dieser Reihenfolge:
+    1. aus der Tabelle [`waren_kennnummern.json`](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/waren_kennnummern.json), die jeder Bau mitbringt (Stand 30.11.2026: Taranit, Gold, Ranta-Dung, von Hand geprüft);
+    2. aus Kennnummern, die dein Logbuch bei früheren Übernahmen gemerkt hat (im Browser);
+    3. aus der Warenliste, die das Spiel beim Öffnen des Terminals ins Log schreibt, wenn sie nur eine Ware zulässt, auch über mehrere Läden hinweg;
+    4. als **Vorschlag nach dem Preis**: Passt der Preis je SCU an diesem Ort zu genau einer Ware in unseren Preisdaten (erst genau auf ±1 aUEC, sonst ±0,5 %), wählt das Logbuch sie vor. Das ist eine Vermutung, weil Community-Preise Tage alt sein können; du bestätigst sie einzeln.
 - **Ruf**: abgeschlossene Aufträge mit Auftraggeber.
 
 Das Game.log enthält auch deinen Spielernamen, deinen Account und Serveradressen. Die Seite liest die Dateien nur in deinem Browser und schickt nichts weg. Chrome fragt beim Laden trotzdem „Dateien hochladen?“, so heißt sein Dialog für jede Ordnerauswahl.
@@ -125,6 +130,9 @@ Dieser Teil braucht nur das Game.log, keinen Rekorder.
 3. Nach dem Handeln lies im Reiter **Sitzungen** den Log-Ordner neu ein.
 4. Im Logbuch erscheint **📒 Aus dem Log erkannt** mit jedem Kauf und Verkauf: Ware, Menge, Ort, Kisten und Preis. Klick **Alle übernehmen** oder je Zeile **Übernehmen**. Was nicht passt, nimmst du mit **Verwerfen** heraus.
 5. Fehlt eine Angabe, steht in der Zeile „⚠ Bitte wählen“ und daneben das passende Feld. Möglich sind die Ware, der Ort, die Kisten („3 × 8, 1 × 4“) und bei Handel direkt am Schiff, ob die Ware auf ein Schiff ging oder aus einem kam.
+   - Steht dort „💡 Ware nach dem Preis erkannt: …“, ist die Ware vorgewählt. Prüf sie und klick in dieser Zeile **Übernehmen**. **Alle übernehmen** und die Automatik lassen solche Zeilen stehen.
+   - Mit jeder Übernahme merkt sich das Logbuch, welche Ware zu dieser Kennnummer gehört. Beim nächsten Kauf derselben Ware steht „✓ Ware von einer früheren Übernahme gemerkt.“, und der Reiter **Sitzungen** beschriftet die Kontoänderung mit dem Namen.
+   - **gemerkte Waren-Kennnummern kopieren** unten im Feld kopiert deine gemerkten Einträge im Format von [`waren_kennnummern.json`](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/waren_kennnummern.json). Direkt unter der Zeile `"kennnummern": {` eingefügt, kennt der nächste Bau diese Waren für alle von Anfang an. So füllt sich die Tabelle nach und nach.
 6. Dabei gilt eine Regel: **Gekaufte Ware liegt danach im Inventar der Station, verkaufte kommt von dort.** Lädst du Ware ins Schiff, verschiebst du sie im Logbuch selbst, per Ziehen oder Klick.
 
 ## Einstellungen und was sie bewirken
@@ -220,6 +228,7 @@ Diese Schritte haben wir nicht selbst durchgespielt. Sie kehren aber genau um, w
 - **Der Kontostand sagt nicht, wofür.** Warum Geld kam oder ging, wissen wir nur bei Warenhandel am Terminal, weil der im Log steht.
 - **Feldnummern können sich ändern.** CIG nennt den Strom „in active development“. Nach einem Patch kann der Kontostand an anderer Stelle stehen. Der Rekorder meldet das, statt falsche Zahlen zu schreiben.
 - **Handel direkt am Schiff:** Kauf- und Verkaufszeilen haben ein Merkmal `autoLoading`. Dass `1` „direkt ins oder aus dem Schiff“ bedeutet, stützt bisher ein einzelner Verkauf. Deshalb fragt das Logbuch bei solchen Handeln immer nach.
+- **Waren-Kennnummern:** Ob CIG die Kennnummern bei einem Patch ändert, wissen wir nicht. Die Tabelle nennt deshalb zu jedem Eintrag Datum und Spielversion. Nach einem großen Patch sollten wir sie stichprobenartig prüfen.
 - **Kisten beim Verkauf:** Die Kistenliste in der Verkaufszeile ist nicht die verkaufte Menge. Wir nutzen sie nicht. Verkäufe buchen im Logbuch große Kisten zuerst aus.
 - **Sammelbuchungen:** Reparatur, Munition, Quantum- und Wasserstofftreibstoff kamen im Probelauf als eine einzige Abbuchung. Dass das eine Summe ist, vermuten wir, belegt ist es nicht.
 - **Ab 5.0** wollen wir neu prüfen, ob der Ort im Strom ankommt. Dann könnte das Cockpit den Standort deines Schiffs von selbst eintragen. Auch der verfolgte Auftrag, der Shard-Name und die Universumszeit sind bisher PTU-Felder.

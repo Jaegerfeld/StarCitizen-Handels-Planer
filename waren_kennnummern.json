@@ -1,0 +1,8 @@
+{
+ "_info": "Kennnummern der Waren (resourceGUID) aus dem Game.log von Star Citizen. Jeder Bau des Handels-Planers und des SC Cockpits nimmt diese Tabelle mit, damit Käufe und Verkäufe die Ware von Anfang an kennen. Neue Einträge: im Fracht-Logbuch unten auf „gemerkte Waren-Kennnummern kopieren“ klicken und die Zeilen direkt unter der Zeile \"kennnummern\": { einfügen (ein Komma am Ende stört nicht; steht eine Kennnummer doppelt, gilt der untere Eintrag). Felder: n = Warenname (UEX-Name oder ResourceType aus dem Log), s = Quelle (bestätigt = von Hand geprüft, wahl = im Logbuch gewählt, preis = nach Preis erkannt und übernommen), t = Datum, p = Spielversion. Bei einem neuen Patch prüfen, ob die Kennnummern noch stimmen.",
+ "kennnummern": {
+  "06cafea0-49fe-4dce-b0f0-dc583316c66d": {"n": "Taranite", "s": "bestätigt", "t": "2026-11-30", "p": "4.10.3"},
+  "21825507-7923-4683-9bf3-9cfe316940e3": {"n": "Gold", "s": "bestätigt", "t": "2026-11-30", "p": "4.10.3"},
+  "5cc98bf3-8edd-4184-9e47-2ff40e4c556b": {"n": "RantaDung", "s": "bestätigt", "t": "2026-11-30", "p": "4.10.3"}
+ }
+}

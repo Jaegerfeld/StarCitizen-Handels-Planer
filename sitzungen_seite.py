@@ -44,7 +44,8 @@
 #   quantity in cSCU, <…SendCommoditySellRequest> amount/quantity) werden den
 #   Kontoänderungen zugeordnet (gleicher Betrag ±1 aUEC, höchstens 90 s Abstand)
 #   und beschriftet. Die Kaufzeile nennt nur eine GUID; der Name kommt aus der
-#   Warenliste des Terminals direkt davor oder aus GUIDS (von Hand geprüft).
+#   Warenliste des Terminals direkt davor, aus der Tabelle waren_kennnummern.json
+#   (jeder Bau nimmt sie mit) oder aus den im Logbuch gemerkten Kennnummern.
 #   Messung: Beginn bei einer gewählten Kontoänderung oder „jetzt“, Ende per
 #   Knopf; gezeigt werden alle Änderungen dazwischen und das Delta. Der Zustand
 #   liegt im localStorage (scha_messung_v1).
@@ -54,6 +55,25 @@
 #   (<AddPlayerCommodityItem>) vor und nach dem Kauf, nur wenn eindeutig.
 # =============================================================================
 """HTML, CSS and JS fragments of the "Sitzungen" (sessions) tab, inserted by the page builder."""
+import json
+import re
+from pathlib import Path
+
+#: Table of the game's commodity ids (resourceGUID -> name), next to this file; every build bakes it in.
+GUID_FILE = Path(__file__).resolve().parent / "waren_kennnummern.json"
+
+
+def guid_table(path: Path | None = None) -> dict[str, str]:
+    """Read the id table: resourceGUID -> commodity name. A missing file gives an empty table."""
+    path = path or GUID_FILE
+    if not path.exists():
+        return {}
+    # Pasted lines end in a comma; a trailing comma before } is accepted.
+    text = re.sub(r",(\s*[}\]])", r"\1", path.read_text(encoding="utf-8"))
+    rows = json.loads(text).get("kennnummern", {})
+    return {g: (v.get("n") if isinstance(v, dict) else v) for g, v in sorted(rows.items())
+            if (v.get("n") if isinstance(v, dict) else v)}
+
 
 #: Tab button, placed after the cargo ledger tab.
 SZ_TAB = ('    <button class="tab" role="tab" data-view="sessions" aria-selected="false">'
@@ -302,7 +322,7 @@ function loaded(){publishTrades(); document.dispatchEvent(new CustomEvent('sz:lo
 // Key = time, shop, commodity, amount; the ledger remembers which keys it took over or dropped.
 function publishTrades(){const names=guidNames(), tr=[];
   for(const s of SESS) for(const x of s.tr||[]){if(!x.scu) continue; const p=x.loc?placeOf(x.loc):null, n=names[x.g]||'';
-    tr.push({k:`${x.t}|${x.sid||''}|${x.g}|${x.scu}`,t:x.t,buy:x.buy,v:x.v,scu:x.scu,name:n,cand:n?[]:(x.cand||[]).slice(0,8),
+    tr.push({k:`${x.t}|${x.sid||''}|${x.g}|${x.scu}`,g:x.g||'',t:x.t,buy:x.buy,v:x.v,scu:x.scu,name:n,cand:n?[]:(x.cand||[]).slice(0,8),
       loc:x.loc||'',pl:p?p.id:'',auto:!!x.auto,box:Array.isArray(x.box)?x.box:null});}
   tr.sort((a,b)=>a.t.localeCompare(b.t));
   try{localStorage.setItem(TKEY,JSON.stringify({at:new Date().toISOString(),tr}));}catch(e){}
@@ -344,18 +364,22 @@ function acct(s){if(!KROWS||!s.start) return null; const a=+new Date(s.start)-60
   return {from:r[0].auec,to:r[r.length-1].auec,d:r[r.length-1].auec-r[0].auec,t0:r[0].t,t1:r[r.length-1].t,jumps,small};}
 
 /* ---------- labels: which balance change was a commodity trade ---------- */
-// Resource GUIDs checked by hand (Robert, 30.11.2026, 4.10.3): bought at a shop that lists several commodities.
-const GUIDS={'06cafea0-49fe-4dce-b0f0-dc583316c66d':'Taranite','5cc98bf3-8edd-4184-9e47-2ff40e4c556b':'RantaDung','21825507-7923-4683-9bf3-9cfe316940e3':'Gold'};
+// Commodity ids of the game: the table waren_kennnummern.json, baked in by the build (checked or learned ids).
+const GUIDS=/*__GUIDS__*/{};
 const COM={RantaDung:['Ranta-Dung','Ranta dung'],Taranite:['Taranit','Taranite'],FreshFood:['Frische Lebensmittel','Fresh food'],CompBoard:['Comp-Boards','Comp boards'],OrganiMass:['Organimasse','OrganiMass'],ConstructionMaterials:['Baumaterial','Construction materials'],QuantumFuel:['Quantentreibstoff','Quantum fuel'],Iron:['Eisen','Iron'],Copper:['Kupfer','Copper'],Tungsten:['Wolfram','Tungsten'],Waste:['Abfall','Waste']};
 const comName=n=>COM[n]?T(COM[n][0],COM[n][1]):String(n).replace(/([a-z])([A-Z])/g,'$1 $2');
 // Name per GUID: the hand-checked table, else what all shop lists before buys/sells of that GUID have in common.
 function guidNames(){const c={};
   for(const s of SESS) for(const x of s.tr||[]){if(!x.g||!x.cand.length) continue; c[x.g]=c[x.g]?c[x.g].filter(n=>x.cand.includes(n)):x.cand.slice();}
-  const out={}; for(const g in c) if(c[g].length===1) out[g]=c[g][0]; return Object.assign(out,GUIDS);}
+  const out={}; for(const g in c) if(c[g].length===1) out[g]=c[g][0];
+  // Ids the cargo ledger learned from confirmed takeovers (scha_guidmap_v1); the checked table wins.
+  let learned={}; try{const m=JSON.parse(localStorage.getItem('scha_guidmap_v1')||'{}')||{}; for(const g in m) if(m[g]&&m[g].n) learned[g]=m[g].n;}catch(e){}
+  return Object.assign(out,learned,GUIDS);}
 // Pair balance changes with trades: same direction, amount within 1 aUEC, at most 90 s apart; each trade once.
 // Key of a change = time + new balance. Result: Map key -> trade.
 let LAB=new Map(), LABSIG='';
-function labels(){const sig=(KROWS?KROWS.length:0)+'|'+SESS.reduce((n,s)=>n+1+(s.tr||[]).length,0); if(sig===LABSIG) return LAB; LABSIG=sig; LAB=new Map();
+function labels(){let gl=''; try{gl=localStorage.getItem('scha_guidmap_v1')||'';}catch(e){}
+  const sig=(KROWS?KROWS.length:0)+'|'+SESS.reduce((n,s)=>n+1+(s.tr||[]).length,0)+'|'+gl.length; if(sig===LABSIG) return LAB; LABSIG=sig; LAB=new Map();
   if(!KROWS) return LAB; const names=guidNames(), used=new Set(), TR=[];
   for(const s of SESS) for(const x of s.tr||[]) TR.push(x);
   const R=KROWS.filter(x=>Number.isFinite(x.auec));
@@ -488,3 +512,8 @@ return {render(){if(!started){started=true; init();} else render();}, start(){if
   pick, sessions:()=>SESS, ini:()=>INI, _setIni:f=>{INI=f;}, status:()=>$z('stat').textContent, _parse:parse, _placeOf:placeOf, _fromInput:filesFromInput, _read:readFiles, _shipName:shipName, _parseK:parseK, _acct:acct, _loadK:t=>{KROWS=parseK(t); render();}, _labels:()=>labels(), _publish:publishTrades, _boxDiff:boxDiff, _mess:()=>messData(), _load:(list)=>{SESS=list; render(); loaded();}};
 })();
 """
+
+# Bake the id table into the script (one place, also used by the SC Cockpit build).
+if SZ_JS.count("/*__GUIDS__*/{}") != 1:
+    raise ValueError("Platzhalter /*__GUIDS__*/{} fehlt oder ist doppelt")
+SZ_JS = SZ_JS.replace("/*__GUIDS__*/{}", json.dumps(guid_table(), ensure_ascii=False))
