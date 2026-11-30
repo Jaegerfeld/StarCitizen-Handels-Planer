@@ -1,0 +1,233 @@
+# Telemetry and Game.log – what we read, how to use it
+
+As of: Star Citizen LIVE 4.10.3, Trade Planner 1.39.0, 30 Nov 2026.
+[Deutsche Fassung](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/TELEMETRIE.md)
+
+This guide explains which data the Trade Planner and the [SC Cockpit](https://jaegerfeld.github.io/sc-cockpit/) read from your game. It shows step by step how to set everything up and what each setting does. It keeps apart what we measured, what others document and what is only assumed.
+
+## At a glance
+
+We read from **two sources**. Both stay on your computer.
+
+1. **The telemetry** is a live data stream that Star Citizen itself provides. A browser cannot read it directly. A small helper program, the **balance recorder**, writes values from it into a file.
+2. **The Game.log** is a text file that the game creates anew on every start (plus older logs in the `logbackups` folder). The web page reads it directly when you load the log folder in the **Sessions** tab. You do not need to install anything for this.
+
+| What you see | Source | Do you need the recorder? |
+|---|---|---|
+| Last shard, server, last place, last ship, last crash | Game.log | no |
+| Own ships lost per session | Game.log | no |
+| Buys and sales at commodity terminals (commodity, amount, price, place) | Game.log | no |
+| **Recognised in the log** in the cargo ledger | Game.log | no |
+| Reputation: completed missions per organisation | Game.log | no |
+| Balance per session (column **Balance**, card **Last time**) | Telemetry | **yes** |
+| **⏱ Measurement**: what a run earned | Telemetry + Game.log | **yes** |
+| Labels on balance changes as buy or sale | Telemetry + Game.log | **yes** |
+
+So the Game.log alone already gets you a lot. You only need the recorder if you want to know how your balance actually changed.
+
+## What the telemetry is
+
+- Star Citizen offers a data stream on `127.0.0.1:2942`. Only your own computer can reach this address, not the network. Technically it is gRPC, service `sc.game.telemetry.v1.GameTelemetryService`, method `TelemetryStream`.
+- It comes from CIG. GameGlass documented it ([gameglass.gg/games/star-citizen/data](https://gameglass.gg/games/star-citizen/data)) and explicitly invites others to use it for their own tools. The documentation lists about 150 fields: vitals, location, ship status, weapons, game state, events. According to it, many of them are PTU-only so far.
+- The stream runs only while the game runs, and it is off until you turn it on (see the tutorial).
+- **There is no published schema.** In the stream, fields only have numbers. We worked out which number means what in our own test run with 4.10.3.
+
+### What arrives in LIVE 4.10.3 (measured on 29 and 30 Nov 2026)
+
+- About 17 messages per second, each a full snapshot of all values.
+- **aUEC balance**: field 6.2.4. The value matched the in-game display exactly, down to the aUEC on buys and sales.
+- **Ship**: class name in field 3.2.2, for example `ARGO_MOLE_Teach`.
+- Vitals, stance and seat, fuel, weapons and countermeasures arrive as well. We inferred these meanings from the values; they are not confirmed. We do not use them.
+
+### What does not arrive in 4.10.3
+
+- **The location.** The documentation does not list it as a PTU field, yet it was missing in our test, on foot and in the ship. So the location still comes from the Game.log.
+- **Cargo.** Neither with an empty nor with a loaded ship did any field appear that looks like cargo. Cargo is only in the Game.log.
+- All fields the documentation lists as PTU fields: tracked mission, shard, universe time, shields, hull, CrimeStat.
+
+### What we use from it
+
+Only two fields: **balance** and **ship class**. The recorder writes nothing else into its file.
+
+## What we read from the Game.log
+
+The Game.log is detailed. We only use certain lines:
+
+- **Session**: joining a shard, region, server, end of game and crash.
+- **Place and ship**: where you were and which ship you flew last. Shard names as the game shows them when joining come from a table of our own screenshots. They only hold for the game build they were recorded in.
+- **Losses**: own ships destroyed.
+- **Commodity trading**:
+  - Buy (`SendCommodityBuyRequest`): price, amount, commodity and shop.
+  - Sale (`SendCommoditySellRequest`): sum and amount.
+  - After each buy the game lists your own containers at the place (`AddPlayerCommodityItem`). The difference before/after gives the containers bought. We only use this when exactly one commodity matches the amount bought.
+- **Reputation**: completed missions with their contractor.
+
+The Game.log also contains your player name, your account and server addresses. The page reads the files only in your browser and sends nothing anywhere. Chrome still asks "Upload files?" when loading; that is its dialog for any folder choice.
+
+## Tutorial
+
+### Part 1: Set up once (about 10 minutes)
+
+You need Windows and Python 3.10 or newer.
+
+1. **Check Python.** Open PowerShell and type `py --version`. If it shows 3.10 or higher, go on with step 2. Otherwise install Python from [python.org](https://www.python.org/downloads/) and tick "Add python.exe to PATH", or type `winget install Python.Python.3.12` in PowerShell.
+2. **Get the package.** Open the [Trade Planner](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/) or the [SC Cockpit](https://jaegerfeld.github.io/sc-cockpit/) (area **Pilot**), then the **Sessions** tab, and click **⬇ Balance recorder (Windows)**. Or download [SC_Kontostand_Rekorder.zip](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/SC_Kontostand_Rekorder.zip) directly.
+3. **Unzip.** Unzip the folder `SC-Kontostand-Rekorder` to a fixed place, for example under Documents. It holds three start files, the program, this guide and the licence.
+4. **Set up.** Double-click `Telemetrie_einrichten.bat`. The window works through three steps and reports each (in German):
+   - `[1/3]` creates a separate Python environment in `%USERPROFILE%\.venvs\sc-telemetrie`. The rest of your Python stays untouched.
+   - `[2/3]` installs the package `grpcio` there, which can read the data stream. This needs internet.
+   - `[3/3]` turns the telemetry on: it sets the variable `GRPC_CLIENT_SERVER_ENABLED=true` for your Windows account.
+5. **Restart the launcher.** This is the step where it most often goes wrong. Only programs started afterwards see a new Windows variable. But the RSI Launcher keeps running in the background even when you close its window, and it is what starts the game. So: right-click the RSI icon in the notification area of the taskbar (bottom right, maybe behind the arrow), **Quit**, then start the launcher again. Restarting only the game is not enough.
+
+Running `Telemetrie_einrichten.bat` a second time does no harm. It reports the environment as "vorhanden" (present) and only updates `grpcio`.
+
+### Part 2: Record every time you play
+
+1. Double-click `Kontostand_aufzeichnen.bat` **before or while** you play. The window first shows where it writes, for example:
+   ```
+   Kontostand-Aufzeichnung → C:\Program Files\Roberts Space Industries\StarCitizen\SC-Cockpit\kontostand.jsonl
+     (neben dem LIVE-Ordner von Star Citizen; ändern mit Kontostand_Speicherort_waehlen.bat)
+   Beenden mit Strg+C. Das Fenster darf offen bleiben, während du spielst.
+   Warte auf das Spiel … (Telemetrie eingeschaltet? Siehe README.md neben diesem Programm)
+   ```
+   The program speaks German: "neben dem LIVE-Ordner" means next to the LIVE folder, "Warte auf das Spiel" means waiting for the game. If the brackets say "Ausweichordner" (fallback folder), the program did not find Star Citizen or was not allowed to write there.
+2. As soon as the game runs, "Verbunden – warte auf den Kontostand …" (connected, waiting for the balance) appears. In the universe a line follows for every change, for example:
+   ```
+   19:42:10  1.250.000 aUEC
+   19:48:31  1.170.000 aUEC  (-80.000 aUEC)
+   ```
+3. Keep the window open. If you quit the game or it crashes, the program simply waits for the next start and retries every 10 seconds. To stop it, press Ctrl+C or close the window.
+
+### Part 3: See your balance history
+
+1. Open the **Sessions** tab and click **📁 Load log folder …**. Pick `…\Roberts Space Industries\StarCitizen\LIVE` (or `PTU`).
+2. Click **💰 Load balance file …** and pick `kontostand.jsonl`. The recorder window showed its location at start. Chrome and Edge remember the file for your next visit.
+3. The card **Last time** now shows the balance at the start and the end of the session and the difference. Expanded, it lists the larger changes with time and ship. Changes under 1,000 aUEC are summed up in one line. In the table, the amount per session is in the column **Balance**.
+
+Everything that moves your balance counts: commodity trading, mission rewards, refuelling, repairs, insurance, fines, ship and component purchases.
+
+### Part 4: Measure a run
+
+1. Load the log folder and the balance file as in part 3.
+2. Before the run, click **Measure from now** in the **⏱ Measurement** box. If you missed the start, expand the changes under **Last time** and click **measure from here** at the right one.
+3. Do your route: buy, fly, sell.
+4. Afterwards load the log folder again (**⟳ Read again** or **📁 Load log folder …**) so the new buys and sales come in. Then click **Stop measuring**.
+5. The measurement lists every balance change with the new balance and the delta at the end. Changes that match a buy or sale in the log are labelled, for example "🛒 Buy 24 SCU Taranite · Samson & Son's Salvage Center". Anything left without a label was no commodity trade at a terminal, for example insurance, fuel or a reward.
+
+**How a label is assigned:** a balance change gets a trade from the log if the direction matches (buy = money out), the amount is equal to within 1 aUEC and the two are at most 90 seconds apart. If several match, the closest in time wins. In our measurements the balance change and the log line were 0 to 3 seconds apart.
+
+### Part 5: Take buys and sales into the cargo ledger
+
+This part only needs the Game.log, no recorder.
+
+1. Load the log folder in the **Sessions** tab.
+2. Open the **Cargo ledger** (in the cockpit: **Cargo → Ledger**). At the top there is a line with **Turn on**. Click it. From this moment your buys and sales count; older ones stay out.
+3. After trading, read the log folder again in the **Sessions** tab.
+4. The ledger shows **📒 Recognised in the log** with every buy and sale: commodity, amount, place, containers and price. Click **Take over all** or **Take over** per row. Anything that does not fit you remove with **Drop**.
+5. If something is missing, the row says "⚠ Please choose" with the matching field next to it. This can be the commodity, the place, the containers ("3 × 8, 1 × 4") or, for trades made straight at the ship, whether the goods went onto a ship or came from one.
+6. One rule applies: **bought goods then sit in the station inventory, and sold goods come from there.** If you load goods into a ship, you move them in the ledger yourself, by drag or click.
+
+## Settings and what they do
+
+### In the game and in Windows
+
+| Setting | Effect | Undo |
+|---|---|---|
+| `GRPC_CLIENT_SERVER_ENABLED=true` (set by `Telemetrie_einrichten.bat`, valid up to 4.10) | The game opens the data stream on `127.0.0.1:2942`, for your own computer only. Programs on your computer can read it while the game runs. We have not measured whether the stream costs noticeable game performance; we noticed nothing in our test. | See [Turning it off and removing it](#turning-it-off-and-removing-it). |
+| `server.game.telemetry.enabled = 1` in `user.cfg` (from 5.0, according to the GameGlass documentation) | Meant to replace the variable from 5.0. **Not checked by us**; 5.0 was not LIVE yet on 30 Nov 2026. | Delete the line. |
+
+### Recorder
+
+| Setting | Effect |
+|---|---|
+| Default location | A folder `SC-Cockpit` next to the LIVE folder, for example `C:\Program Files\Roberts Space Industries\StarCitizen\SC-Cockpit\`. The program looks for Star Citizen in the usual places on all drives. If it finds nothing or may not write there, it uses `%LOCALAPPDATA%\SC-Cockpit\`. |
+| `Kontostand_Speicherort_waehlen.bat` | Opens a folder picker. The choice is remembered (in `%APPDATA%\SC-Cockpit\rekorder.json`) and beats the default. If a file already exists at the old place, it is copied along. |
+| `Kontostand_aufzeichnen.bat --datei D:\path\kontostand.jsonl` | Another location for this one run only, without changing the remembered choice. |
+| Old file in `%USERPROFILE%\SC-Cockpit\` (up to version 1.35.0) | Copied once to the new place on first start. The old one stays. |
+
+The order is: `--datei`, then the chosen folder, then next to LIVE, then `%LOCALAPPDATA%`.
+
+### The file `kontostand.jsonl`
+
+Each line is a JSON object, times in UTC (example values):
+
+```
+{"t": "2026-11-30T18:41:55Z", "verbunden": true}
+{"t": "2026-11-30T18:42:10Z", "auec": 1250000, "schiff": "DRAK_Cutlass_Black"}
+{"t": "2026-11-30T18:48:31Z", "auec": 1170000, "schiff": "DRAK_Cutlass_Black"}
+```
+
+- `verbunden` (connected) marks the start of a stream, usually a game start.
+- A new line appears when the balance **or** the ship class changes. If you only switch ships, the same number appears with another ship.
+- The file grows slowly, by one line per change. You can delete it at any time. The history then starts anew, and older sessions show "No balance recording for this session.".
+
+### In the Sessions tab
+
+| Button | Effect |
+|---|---|
+| **📁 Load log folder …** | Reads Game.log and the newest logs from `logbackups`, at most 25 files in all. |
+| **📌 Remember folder …** | Remembers the folder for good (Chrome and Edge). If Star Citizen is under `C:\Program Files`, Chrome does not allow this; then you load again on every visit. |
+| **💰 Load balance file …** | Reads `kontostand.jsonl`. Chrome and Edge remember the file. |
+| **Measure from now**, **measure from here**, **Stop measuring**, **Discard measurement** | Set start and end of a measurement. The measurement stays saved in the browser until you discard it or start a new one. |
+
+### In the cargo ledger
+
+| Button | Effect |
+|---|---|
+| **Turn on** / **Turn off** | Starts or ends taking trades over from the log. Counting starts when you turn it on. |
+| **take over automatically** | Books everything without an open question right when the log is read. Trades with an open question stay. Default: off. |
+| **Take over**, **Take over all** | Books one or all trades that are ready. |
+| **Drop** | Removes a trade without booking it. |
+| **Undo** (or Ctrl+Z) | Takes back any booking, including automatic ones. |
+
+The ledger remembers what was taken over or dropped. Reading the same log again books nothing twice.
+
+## If something does not work
+
+| Message or sign | Meaning | Fix |
+|---|---|---|
+| The recorder keeps showing "Warte auf das Spiel …" although the game runs | The data stream is not on. | Quit the launcher from the notification area icon and start it again (tutorial part 1, step 5). Check that the variable is set: in PowerShell `[Environment]::GetEnvironmentVariable('GRPC_CLIENT_SERVER_ENABLED','User')` must show `true`. |
+| "Kontostand nicht gefunden (seit 60 s)" (balance not found) | Normal in the menu or a loading screen. In the universe it means: a patch moved the field. | Wait in the menu. If it stays in the universe, the program deliberately writes nothing. Then the field number in the program has to be updated. |
+| "grpcio fehlt" (grpcio missing) | The program runs without the environment set up. | Run `Telemetrie_einrichten.bat` again. |
+| "Python fehlt" (Python missing) during setup | Neither `py` nor `python` was found. | Install Python (part 1, step 1), then run `Telemetrie_einrichten.bat` again. We have not walked through this path ourselves. |
+| "Einrichtung abgebrochen" (setup aborted) | A step failed. The message above it gives the reason. | Usually there is no internet for `grpcio`. |
+| Balance change without a label | No matching buy or sale in the loaded log. | Load the log folder again after the run. Insurance, fuel and rewards always stay unlabelled. |
+| "No balance recording for this session." | The recorder did not run in this session, or the loaded file is another one. | Let the recorder run next time and load the right file. |
+
+## Privacy
+
+- The data stream only goes over `127.0.0.1`, that is, within your computer.
+- The recorder only writes **time, balance and ship class**. It does not write the player name and IDs that the stream also contains. It sends nothing to the internet. Only during setup does `pip` download the `grpcio` package.
+- The web page reads Game.log and `kontostand.jsonl` only in your browser. Data is stored in the browser (ledger, measurement, session cache), not on a server.
+- If you share screenshots or files, keep in mind: the Game.log contains player name, account and server addresses.
+
+## Turning it off and removing it
+
+We have not walked through these steps ourselves. They undo exactly what the setup did.
+
+1. **Telemetry off:** in PowerShell
+   ```
+   reg delete "HKCU\Environment" /v GRPC_CLIENT_SERVER_ENABLED /f
+   ```
+   Then quit the launcher from the notification area icon again and restart it. We have not checked whether setting the variable to `false` is enough.
+2. **Remove the Python environment:** delete the folder `%USERPROFILE%\.venvs\sc-telemetrie`.
+3. **Remove the remembered location:** delete `%APPDATA%\SC-Cockpit\rekorder.json`.
+4. **Remove the recording:** delete `kontostand.jsonl` (location as above).
+5. **In the browser:** in the cargo ledger, **Turn off**. Discard a measurement with **Discard measurement**.
+
+## Limits and outlook
+
+- **The balance does not say why.** We only know why money came or went for commodity trades at a terminal, because those are in the log.
+- **Field numbers can change.** CIG calls the stream "in active development". After a patch the balance may sit elsewhere. The recorder reports that instead of writing wrong numbers.
+- **Trading straight at the ship:** buy and sale lines carry a flag `autoLoading`. That `1` means "straight into or out of the ship" rests on a single sale so far. That is why the ledger always asks for such trades.
+- **Containers on sale:** the container list in the sale line is not the amount sold. We do not use it. Sales book out large containers first in the ledger.
+- **Combined charges:** repair, ammunition, quantum and hydrogen fuel came as one single charge in our test. We assume it is a sum; it is not confirmed.
+- **From 5.0** we want to check again whether the location arrives in the stream. Then the cockpit could record where your ship is parked by itself. The tracked mission, shard name and universe time are PTU fields so far as well.
+- Tested on Windows 11 with an installation under `C:\Program Files`.
+
+## More
+
+- [Trade Planner manual](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/MANUAL.md) with the tutorials on the cargo ledger and reputation
+- [README of the tools](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/werkzeuge/README.md) (short version, also in the package)
+- [GameGlass: Star Citizen data](https://gameglass.gg/games/star-citizen/data), the documentation of the data stream
+- [Source code of the recorder](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/werkzeuge/kontostand_aufzeichnen.py)

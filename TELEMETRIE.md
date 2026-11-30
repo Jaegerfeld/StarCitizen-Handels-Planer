@@ -1,0 +1,233 @@
+# Telemetrie und Game.log – was wir lesen, wie du es nutzt
+
+Stand: Star Citizen LIVE 4.10.3, Handels-Planer 1.39.0, 30.11.2026.
+[English version](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/TELEMETRY.md)
+
+Diese Beschreibung erklärt, welche Daten der Handels-Planer und das [SC Cockpit](https://jaegerfeld.github.io/sc-cockpit/) aus deinem Spiel lesen. Sie zeigt Schritt für Schritt, wie du alles einrichtest, und was jede Einstellung bewirkt. Sie trennt dabei, was wir gemessen haben, was andere dokumentieren und was nur vermutet ist.
+
+## Auf einen Blick
+
+Wir lesen aus **zwei Quellen**. Beide liegen nur auf deinem Rechner.
+
+1. **Die Telemetrie** ist ein Live-Datenstrom, den Star Citizen selbst anbietet. Ein Browser kann ihn nicht direkt lesen. Dafür gibt es ein kleines Hilfsprogramm, den **Kontostand-Rekorder**, das Werte daraus in eine Datei schreibt.
+2. **Das Game.log** ist eine Textdatei, die das Spiel bei jedem Start neu anlegt (dazu ältere Logs im Ordner `logbackups`). Die liest die Webseite direkt, wenn du im Reiter **Sitzungen** den Log-Ordner lädst. Dafür brauchst du nichts zu installieren.
+
+| Was du siehst | Quelle | Brauchst du den Rekorder? |
+|---|---|---|
+| Letzter Shard, Server, letzter Ort, letztes Schiff, letzter Absturz | Game.log | nein |
+| Verlorene eigene Schiffe je Sitzung | Game.log | nein |
+| Käufe und Verkäufe am Warenterminal (Ware, Menge, Preis, Ort) | Game.log | nein |
+| **Aus dem Log erkannt** im Fracht-Logbuch | Game.log | nein |
+| Ruf: abgeschlossene Aufträge je Organisation | Game.log | nein |
+| Kontoverlauf je Sitzung (Spalte **Konto**, Karte **Zuletzt**) | Telemetrie | **ja** |
+| **⏱ Messung**: was eine Fahrt gebracht hat | Telemetrie + Game.log | **ja** |
+| Beschriftung von Kontoänderungen als Kauf oder Verkauf | Telemetrie + Game.log | **ja** |
+
+Du kannst also mit dem Game.log allein schon viel nutzen. Den Rekorder brauchst du nur, wenn du wissen willst, wie sich dein Kontostand tatsächlich entwickelt hat.
+
+## Was die Telemetrie ist
+
+- Star Citizen stellt einen Datenstrom auf `127.0.0.1:2942` bereit. Diese Adresse erreicht nur dein eigener Rechner, nicht das Netz. Technisch ist es gRPC, Dienst `sc.game.telemetry.v1.GameTelemetryService`, Methode `TelemetryStream`.
+- Er kommt von CIG. Dokumentiert hat ihn GameGlass ([gameglass.gg/games/star-citizen/data](https://gameglass.gg/games/star-citizen/data)). GameGlass lädt dort ausdrücklich dazu ein, ihn für eigene Werkzeuge zu nutzen. Die Doku nennt rund 150 Felder: Vitalwerte, Ort, Schiffsstatus, Waffen, Spielzustand, Ereignisse. Viele davon gibt es laut Doku bisher nur im PTU.
+- Der Strom läuft nur, solange das Spiel läuft, und er ist ausgeschaltet, bis du ihn einschaltest (siehe Tutorial).
+- **Es gibt kein veröffentlichtes Schema.** Die Felder haben im Strom nur Nummern. Welche Nummer was bedeutet, haben wir in einem eigenen Probelauf mit 4.10.3 erschlossen.
+
+### Was in LIVE 4.10.3 ankommt (gemessen am 29. und 30.11.2026)
+
+- Etwa 17 Nachrichten je Sekunde, jede ein vollständiger Abzug aller Werte.
+- **aUEC-Kontostand**: Feld 6.2.4. Der Wert stimmte genau mit der Anzeige im Spiel überein, beim Kaufen und Verkaufen auf die aUEC genau.
+- **Schiff**: Klassenname im Feld 3.2.2, zum Beispiel `ARGO_MOLE_Teach`.
+- Außerdem kommen Vitalwerte, Haltung und Sitz, Treibstoff, Waffen und Täuschkörper. Diese Bedeutungen haben wir aus den Werten erschlossen, belegt sind sie nicht. Wir nutzen sie nicht.
+
+### Was in 4.10.3 nicht ankommt
+
+- **Der Ort.** Die Doku führt ihn nicht als PTU-Feld, im Probelauf fehlte er trotzdem, zu Fuß wie im Schiff. Deshalb kommt der Ort weiter aus dem Game.log.
+- **Fracht.** Weder im leeren noch im beladenen Schiff kam ein Feld dazu, das nach Fracht aussieht. Fracht steht nur im Game.log.
+- Alle Felder, die die Doku als PTU-Felder führt: verfolgter Auftrag, Shard, Universumszeit, Schilde, Rumpf, CrimeStat.
+
+### Was wir davon nutzen
+
+Nur zwei Felder: **Kontostand** und **Schiffsklasse**. Mehr schreibt der Rekorder nicht in seine Datei.
+
+## Was wir aus dem Game.log lesen
+
+Das Game.log ist ausführlich. Wir werten nur bestimmte Zeilen aus:
+
+- **Sitzung**: Beitritt zum Shard, Region, Server, Spielende und Absturz.
+- **Ort und Schiff**: wo du warst und welches Schiff du zuletzt geflogen hast. Shard-Namen, wie das Spiel sie beim Beitritt zeigt, kommen aus einer Tabelle eigener Screenshots. Sie gelten nur für den Spielstand, zu dem sie erfasst wurden.
+- **Verluste**: zerstörte eigene Schiffe.
+- **Warenhandel**:
+  - Kauf (`SendCommodityBuyRequest`): Preis, Menge, Ware und Laden.
+  - Verkauf (`SendCommoditySellRequest`): Betrag und Menge.
+  - Nach jedem Kauf listet das Spiel die eigenen Kisten am Ort (`AddPlayerCommodityItem`). Aus dem Unterschied vorher/nachher ergeben sich die gekauften Kisten. Das übernehmen wir nur, wenn genau eine Ware zur gekauften Menge passt.
+- **Ruf**: abgeschlossene Aufträge mit Auftraggeber.
+
+Das Game.log enthält auch deinen Spielernamen, deinen Account und Serveradressen. Die Seite liest die Dateien nur in deinem Browser und schickt nichts weg. Chrome fragt beim Laden trotzdem „Dateien hochladen?“, so heißt sein Dialog für jede Ordnerauswahl.
+
+## Tutorial
+
+### Teil 1: Einmal einrichten (etwa 10 Minuten)
+
+Du brauchst Windows und Python 3.10 oder neuer.
+
+1. **Python prüfen.** Öffne PowerShell und tipp `py --version`. Steht dort 3.10 oder höher, geht es weiter mit Schritt 2. Sonst installiere Python von [python.org](https://www.python.org/downloads/) und hak dabei „Add python.exe to PATH“ an, oder tipp in PowerShell `winget install Python.Python.3.12`.
+2. **Paket holen.** Öffne den [Handels-Planer](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/) oder das [SC Cockpit](https://jaegerfeld.github.io/sc-cockpit/) (Bereich **Pilot**), dann den Reiter **Sitzungen**, und klick **⬇ Kontostand-Rekorder (Windows)**. Oder lade direkt [SC_Kontostand_Rekorder.zip](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/SC_Kontostand_Rekorder.zip).
+3. **Entpacken.** Entpack den Ordner `SC-Kontostand-Rekorder` an einen festen Platz, zum Beispiel unter Dokumente. Darin liegen drei Startdateien, das Programm, diese Beschreibung und die Lizenz.
+4. **Einrichten.** Doppelklick auf `Telemetrie_einrichten.bat`. Das Fenster arbeitet drei Schritte ab und meldet jeden:
+   - `[1/3]` legt eine eigene Python-Umgebung unter `%USERPROFILE%\.venvs\sc-telemetrie` an. Dein übriges Python bleibt unberührt.
+   - `[2/3]` installiert dort das Paket `grpcio`, das den Datenstrom lesen kann. Dafür braucht es Internet.
+   - `[3/3]` schaltet die Telemetrie ein: Es setzt für dein Windows-Konto die Variable `GRPC_CLIENT_SERVER_ENABLED=true`.
+5. **Launcher neu starten.** Das ist der Schritt, an dem es am häufigsten hakt. Eine neue Windows-Variable sehen nur Programme, die danach starten. Der RSI Launcher läuft aber im Hintergrund weiter, auch wenn du sein Fenster schließt, und startet das Spiel. Also: Rechtsklick auf das RSI-Symbol im Infobereich der Taskleiste (unten rechts, eventuell hinter dem Pfeil), **Quit**, dann den Launcher neu starten. Nur das Spiel neu zu starten reicht nicht.
+
+Einen zweiten Lauf von `Telemetrie_einrichten.bat` verträgt alles. Er meldet die Umgebung als „vorhanden“ und aktualisiert nur `grpcio`.
+
+### Teil 2: Bei jedem Spielen aufzeichnen
+
+1. Doppelklick auf `Kontostand_aufzeichnen.bat`, **bevor oder während** du spielst. Das Fenster zeigt zuerst, wohin es schreibt, zum Beispiel:
+   ```
+   Kontostand-Aufzeichnung → C:\Program Files\Roberts Space Industries\StarCitizen\SC-Cockpit\kontostand.jsonl
+     (neben dem LIVE-Ordner von Star Citizen; ändern mit Kontostand_Speicherort_waehlen.bat)
+   Beenden mit Strg+C. Das Fenster darf offen bleiben, während du spielst.
+   Warte auf das Spiel … (Telemetrie eingeschaltet? Siehe README.md neben diesem Programm)
+   ```
+   Steht in der Klammer „Ausweichordner“, hat das Programm Star Citizen nicht gefunden oder durfte dort nicht schreiben.
+2. Sobald das Spiel läuft, erscheint „Verbunden – warte auf den Kontostand …“. Im Universum folgt bei jeder Änderung eine Zeile, zum Beispiel:
+   ```
+   19:42:10  1.250.000 aUEC
+   19:48:31  1.170.000 aUEC  (-80.000 aUEC)
+   ```
+3. Lass das Fenster offen. Beendest du das Spiel oder stürzt es ab, wartet das Programm einfach auf den nächsten Start und versucht es alle 10 Sekunden neu. Zum Beenden drückst du Strg+C oder schließt das Fenster.
+
+### Teil 3: Kontoverlauf ansehen
+
+1. Öffne den Reiter **Sitzungen** und klick **📁 Log-Ordner laden …**. Wähle `…\Roberts Space Industries\StarCitizen\LIVE` (oder `PTU`).
+2. Klick **💰 Kontostand-Datei laden …** und wähle die `kontostand.jsonl`. Den Ort hat das Fenster des Rekorders beim Start angezeigt. Chrome und Edge merken sich die Datei für den nächsten Besuch.
+3. Die Karte **Zuletzt** zeigt jetzt den Stand am Anfang und am Ende der Sitzung und den Unterschied. Aufgeklappt stehen die größeren Änderungen mit Uhrzeit und Schiff. Änderungen unter 1.000 aUEC sind zu einer Zeile zusammengefasst. In der Tabelle steht der Betrag je Sitzung in der Spalte **Konto**.
+
+Gezählt wird alles, was dein Konto bewegt: Warenhandel, Auftragsprämien, Tanken, Reparatur, Versicherung, Strafen, Schiffs- und Teilekäufe.
+
+### Teil 4: Eine Fahrt messen
+
+1. Lade Log-Ordner und Kontostand-Datei wie in Teil 3.
+2. Klick vor der Fahrt im Feld **⏱ Messung** auf **Messung ab jetzt**. Hast du den Start verpasst, klapp bei **Zuletzt** die Änderungen auf und klick bei der passenden auf **ab hier messen**.
+3. Fahr deine Route: kaufen, fliegen, verkaufen.
+4. Lade danach den Log-Ordner neu (**⟳ Neu einlesen** oder **📁 Log-Ordner laden …**), damit die neuen Käufe und Verkäufe dazukommen. Dann klick **Messung beenden**.
+5. Die Messung zeigt jede Kontoänderung mit neuem Stand und am Ende das Delta. Kontoänderungen, die zu einem Kauf oder Verkauf im Log passen, sind beschriftet, zum Beispiel „🛒 Kauf 24 SCU Taranit · Samson & Son's Salvage Center“. Was ohne Beschriftung bleibt, war kein Warenhandel am Terminal, zum Beispiel Versicherung, Tanken oder eine Prämie.
+
+**Wie die Beschriftung zustande kommt:** Eine Kontoänderung bekommt einen Handel aus dem Log, wenn die Richtung stimmt (Kauf = Abbuchung), der Betrag bis auf 1 aUEC gleich ist und beide höchstens 90 Sekunden auseinanderliegen. Passen mehrere, gewinnt der zeitlich nächste. Gemessen lagen Kontoänderung und Logzeile 0 bis 3 Sekunden auseinander.
+
+### Teil 5: Käufe und Verkäufe ins Fracht-Logbuch übernehmen
+
+Dieser Teil braucht nur das Game.log, keinen Rekorder.
+
+1. Lade im Reiter **Sitzungen** den Log-Ordner.
+2. Öffne das **Fracht-Logbuch** (im Cockpit: **Fracht → Logbuch**). Oben steht eine Zeile mit **Abgleich einschalten**. Klick darauf. Ab diesem Moment zählen deine Käufe und Verkäufe, ältere bleiben außen vor.
+3. Nach dem Handeln lies im Reiter **Sitzungen** den Log-Ordner neu ein.
+4. Im Logbuch erscheint **📒 Aus dem Log erkannt** mit jedem Kauf und Verkauf: Ware, Menge, Ort, Kisten und Preis. Klick **Alle übernehmen** oder je Zeile **Übernehmen**. Was nicht passt, nimmst du mit **Verwerfen** heraus.
+5. Fehlt eine Angabe, steht in der Zeile „⚠ Bitte wählen“ und daneben das passende Feld. Möglich sind die Ware, der Ort, die Kisten („3 × 8, 1 × 4“) und bei Handel direkt am Schiff, ob die Ware auf ein Schiff ging oder aus einem kam.
+6. Dabei gilt eine Regel: **Gekaufte Ware liegt danach im Inventar der Station, verkaufte kommt von dort.** Lädst du Ware ins Schiff, verschiebst du sie im Logbuch selbst, per Ziehen oder Klick.
+
+## Einstellungen und was sie bewirken
+
+### Im Spiel und in Windows
+
+| Einstellung | Wirkung | Rückgängig |
+|---|---|---|
+| `GRPC_CLIENT_SERVER_ENABLED=true` (setzt `Telemetrie_einrichten.bat`, gilt bis 4.10) | Das Spiel öffnet den Datenstrom auf `127.0.0.1:2942`, nur für deinen Rechner. Programme auf deinem Rechner können ihn lesen, solange das Spiel läuft. Ob der Strom die Leistung des Spiels merklich kostet, haben wir nicht gemessen; im Probelauf ist uns nichts aufgefallen. | Siehe [Ausschalten und entfernen](#ausschalten-und-entfernen). |
+| `server.game.telemetry.enabled = 1` in der `user.cfg` (ab 5.0, laut GameGlass-Doku) | Soll ab 5.0 die Variable ersetzen. **Nicht von uns geprüft**, 5.0 war am 30.11.2026 noch nicht LIVE. | Zeile löschen. |
+
+### Rekorder
+
+| Einstellung | Wirkung |
+|---|---|
+| Standard-Speicherort | Ein Ordner `SC-Cockpit` neben dem LIVE-Ordner, zum Beispiel `C:\Program Files\Roberts Space Industries\StarCitizen\SC-Cockpit\`. Das Programm sucht Star Citizen an den üblichen Orten auf allen Laufwerken. Findet es nichts oder darf es dort nicht schreiben, nimmt es `%LOCALAPPDATA%\SC-Cockpit\`. |
+| `Kontostand_Speicherort_waehlen.bat` | Öffnet eine Ordnerauswahl. Die Wahl bleibt gespeichert (in `%APPDATA%\SC-Cockpit\rekorder.json`) und gilt vor dem Standard. Liegt am bisherigen Ort schon eine Datei, wird sie mitkopiert. |
+| `Kontostand_aufzeichnen.bat --datei D:\pfad\kontostand.jsonl` | Anderer Ort nur für diesen einen Lauf, ohne die gemerkte Wahl zu ändern. |
+| Alte Datei unter `%USERPROFILE%\SC-Cockpit\` (bis Version 1.35.0) | Wird beim ersten Start einmal an den neuen Ort kopiert. Die alte bleibt liegen. |
+
+Die Reihenfolge ist: `--datei`, dann der gewählte Ordner, dann neben LIVE, dann `%LOCALAPPDATA%`.
+
+### Die Datei `kontostand.jsonl`
+
+Jede Zeile ist ein JSON-Objekt, die Zeiten in UTC (Beispielwerte):
+
+```
+{"t": "2026-11-30T18:41:55Z", "verbunden": true}
+{"t": "2026-11-30T18:42:10Z", "auec": 1250000, "schiff": "DRAK_Cutlass_Black"}
+{"t": "2026-11-30T18:48:31Z", "auec": 1170000, "schiff": "DRAK_Cutlass_Black"}
+```
+
+- `verbunden` markiert den Beginn eines Datenstroms, also meist einen Spielstart.
+- Eine neue Zeile entsteht, wenn sich Kontostand **oder** Schiffsklasse ändern. Wechselst du nur das Schiff, steht dieselbe Zahl mit anderem Schiff da.
+- Die Datei wächst langsam, um eine Zeile je Änderung. Du kannst sie jederzeit löschen. Dann beginnt der Verlauf neu, und ältere Sitzungen zeigen „Für diese Sitzung gibt es keine Kontostand-Aufzeichnung.“.
+
+### Im Reiter Sitzungen
+
+| Knopf | Wirkung |
+|---|---|
+| **📁 Log-Ordner laden …** | Liest Game.log und die neuesten Logs aus `logbackups`, zusammen höchstens 25 Dateien. |
+| **📌 Ordner merken …** | Merkt den Ordner dauerhaft (Chrome und Edge). Liegt Star Citizen unter `C:\Program Files`, lässt Chrome das nicht zu. Dann lädst du bei jedem Besuch neu. |
+| **💰 Kontostand-Datei laden …** | Liest `kontostand.jsonl`. Chrome und Edge merken sich die Datei. |
+| **Messung ab jetzt**, **ab hier messen**, **Messung beenden**, **Messung verwerfen** | Setzen Start und Ende einer Messung. Die Messung bleibt im Browser gespeichert, bis du sie verwirfst oder eine neue startest. |
+
+### Im Fracht-Logbuch
+
+| Knopf | Wirkung |
+|---|---|
+| **Abgleich einschalten** / **Abgleich ausschalten** | Startet oder beendet die Übernahme aus dem Log. Gezählt wird ab dem Einschalten. |
+| **automatisch übernehmen** | Bucht beim Einlesen alles sofort, was keine Rückfrage hat. Handel mit offener Frage bleiben stehen. Standard: aus. |
+| **Übernehmen**, **Alle übernehmen** | Bucht einzelne oder alle sofort übernehmbaren Handel. |
+| **Verwerfen** | Nimmt einen Handel heraus, ohne zu buchen. |
+| **Rückgängig** (oder Strg+Z) | Nimmt jede Übernahme zurück, auch die automatische. |
+
+Das Logbuch merkt sich, was übernommen oder verworfen wurde. Liest du denselben Log erneut ein, bucht es nichts doppelt.
+
+## Wenn etwas nicht klappt
+
+| Meldung oder Zeichen | Bedeutung | Abhilfe |
+|---|---|---|
+| Der Rekorder zeigt dauerhaft „Warte auf das Spiel …“, obwohl das Spiel läuft | Der Datenstrom ist nicht an. | Launcher über das Infobereich-Symbol beenden und neu starten (Tutorial Teil 1, Schritt 5). Prüfen, ob die Variable gesetzt ist: in PowerShell `[Environment]::GetEnvironmentVariable('GRPC_CLIENT_SERVER_ENABLED','User')` muss `true` zeigen. |
+| „Kontostand nicht gefunden (seit 60 s)“ | Im Menü oder Ladebildschirm ist das normal. Im Universum heißt es: Ein Patch hat das Feld verschoben. | Im Menü abwarten. Bleibt es im Universum, schreibt das Programm absichtlich nichts. Dann muss die Feldnummer im Programm nachgezogen werden. |
+| „grpcio fehlt“ | Das Programm läuft ohne die eingerichtete Umgebung. | `Telemetrie_einrichten.bat` noch einmal starten. |
+| „Python fehlt“ beim Einrichten | Weder `py` noch `python` gefunden. | Python installieren (Teil 1, Schritt 1), danach `Telemetrie_einrichten.bat` erneut starten. Diesen Weg haben wir nicht selbst durchgespielt. |
+| „Einrichtung abgebrochen“ | Ein Schritt ist fehlgeschlagen. Die Meldung darüber nennt den Grund. | Meist fehlt Internet für `grpcio`. |
+| Kontoänderung ohne Beschriftung | Kein passender Kauf oder Verkauf im geladenen Log. | Log-Ordner nach der Fahrt neu laden. Versicherung, Tanken und Prämien bleiben immer ohne Beschriftung. |
+| „Für diese Sitzung gibt es keine Kontostand-Aufzeichnung.“ | Der Rekorder lief in dieser Sitzung nicht, oder die geladene Datei ist eine andere. | Den Rekorder beim nächsten Mal mitlaufen lassen und die richtige Datei laden. |
+
+## Datenschutz
+
+- Der Datenstrom geht nur über `127.0.0.1`, also innerhalb deines Rechners.
+- Der Rekorder schreibt nur **Uhrzeit, Kontostand und Schiffsklasse**. Den Spielernamen und die Kennungen, die der Strom auch enthält, schreibt er nicht. Er sendet nichts ins Internet. Nur beim Einrichten lädt `pip` das Paket `grpcio` herunter.
+- Die Webseite liest Game.log und `kontostand.jsonl` nur in deinem Browser. Gespeichert wird im Browser (Logbuch, Messung, Zwischenspeicher der Sitzungen), nicht auf einem Server.
+- Teilst du Screenshots oder Dateien, denk daran: Das Game.log enthält Spielernamen, Account und Serveradressen.
+
+## Ausschalten und entfernen
+
+Diese Schritte haben wir nicht selbst durchgespielt. Sie kehren aber genau um, was die Einrichtung getan hat.
+
+1. **Telemetrie aus:** in PowerShell
+   ```
+   reg delete "HKCU\Environment" /v GRPC_CLIENT_SERVER_ENABLED /f
+   ```
+   Danach den Launcher wieder über das Infobereich-Symbol beenden und neu starten. Die Variable nur auf `false` zu setzen, haben wir nicht geprüft.
+2. **Python-Umgebung entfernen:** den Ordner `%USERPROFILE%\.venvs\sc-telemetrie` löschen.
+3. **Gemerkten Speicherort entfernen:** `%APPDATA%\SC-Cockpit\rekorder.json` löschen.
+4. **Aufzeichnung entfernen:** die `kontostand.jsonl` löschen (Ort wie oben).
+5. **Im Browser:** Im Fracht-Logbuch **Abgleich ausschalten**. Die Messung verwirfst du mit **Messung verwerfen**.
+
+## Grenzen und Ausblick
+
+- **Der Kontostand sagt nicht, wofür.** Warum Geld kam oder ging, wissen wir nur bei Warenhandel am Terminal, weil der im Log steht.
+- **Feldnummern können sich ändern.** CIG nennt den Strom „in active development“. Nach einem Patch kann der Kontostand an anderer Stelle stehen. Der Rekorder meldet das, statt falsche Zahlen zu schreiben.
+- **Handel direkt am Schiff:** Kauf- und Verkaufszeilen haben ein Merkmal `autoLoading`. Dass `1` „direkt ins oder aus dem Schiff“ bedeutet, stützt bisher ein einzelner Verkauf. Deshalb fragt das Logbuch bei solchen Handeln immer nach.
+- **Kisten beim Verkauf:** Die Kistenliste in der Verkaufszeile ist nicht die verkaufte Menge. Wir nutzen sie nicht. Verkäufe buchen im Logbuch große Kisten zuerst aus.
+- **Sammelbuchungen:** Reparatur, Munition, Quantum- und Wasserstofftreibstoff kamen im Probelauf als eine einzige Abbuchung. Dass das eine Summe ist, vermuten wir, belegt ist es nicht.
+- **Ab 5.0** wollen wir neu prüfen, ob der Ort im Strom ankommt. Dann könnte das Cockpit den Standort deines Schiffs von selbst eintragen. Auch der verfolgte Auftrag, der Shard-Name und die Universumszeit sind bisher PTU-Felder.
+- Getestet haben wir unter Windows 11 mit einer Installation unter `C:\Program Files`.
+
+## Mehr dazu
+
+- [Anleitung des Handels-Planers](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/ANLEITUNG.md) mit den Tutorials zum Fracht-Logbuch und zum Ruf
+- [README der Werkzeuge](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/werkzeuge/README.md) (Kurzfassung, liegt auch im Paket)
+- [GameGlass: Star Citizen data](https://gameglass.gg/games/star-citizen/data), die Doku des Datenstroms
+- [Quelltext des Rekorders](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/werkzeuge/kontostand_aufzeichnen.py)

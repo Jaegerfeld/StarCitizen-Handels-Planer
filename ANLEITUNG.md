@@ -136,9 +136,9 @@ Liegt Star Citizen unter `C:\Programme` (Standard), erlaubt Chrome keinen dauerh
 
 ### Wie viel hat mir eine Sitzung wirklich gebracht?
 
-1. Richte einmal die Kontostand-Aufzeichnung ein: Klick im Reiter **Sitzungen** auf **⬇ Kontostand-Rekorder (Windows)**, entpack den Ordner und starte darin einmal `Telemetrie_einrichten.bat`. Danach den RSI Launcher über das Symbol im Infobereich beenden und neu starten. Python 3.10 oder neuer muss installiert sein; Einzelheiten stehen in der `README.md` im Paket.
+1. Richte einmal die Kontostand-Aufzeichnung ein: Klick im Reiter **Sitzungen** auf **⬇ Kontostand-Rekorder (Windows)**, entpack den Ordner und starte darin einmal `Telemetrie_einrichten.bat`. Danach den RSI Launcher über das Symbol im Infobereich beenden und neu starten. Python 3.10 oder neuer muss installiert sein. Alles Schritt für Schritt, mit Einstellungen und Fehlerhilfe, steht in [TELEMETRIE.md](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/TELEMETRIE.md), auch im Paket.
 2. Starte vor dem Spielen `Kontostand_aufzeichnen.bat` aus dem Ordner und lass das Fenster offen.
-3. Klick im Reiter **Sitzungen** auf **💰 Kontostand-Datei laden …** und wähle `kontostand.jsonl`. Wo sie liegt, zeigt das Fenster der Aufzeichnung beim Start, meist neben dem LIVE-Ordner unter `…\StarCitizen\SC-Cockpit\`. Einen anderen Ort legst du mit `werkzeuge\Kontostand_Speicherort_waehlen.bat` fest. Chrome und Edge merken sich die Datei.
+3. Klick im Reiter **Sitzungen** auf **💰 Kontostand-Datei laden …** und wähle `kontostand.jsonl`. Wo sie liegt, zeigt das Fenster der Aufzeichnung beim Start, meist neben dem LIVE-Ordner unter `…\StarCitizen\SC-Cockpit\`. Einen anderen Ort legst du mit `Kontostand_Speicherort_waehlen.bat` aus dem Ordner fest. Chrome und Edge merken sich die Datei.
 4. Die Karte **Zuletzt** zeigt dann zum Beispiel „Konto 10.302.000 → 10.350.221 aUEC (+48.221)“. Aufgeklappt stehen die größeren Änderungen mit Uhrzeit und Schiff. In der Tabelle steht der Betrag je Sitzung in der Spalte **Konto**.
 
 Gezählt wird alles, was das Konto bewegt hat, also auch Auftragsprämien, Tanken, Reparatur und Käufe.
