@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.41.1] – 2026-11-30
+
+### Hinzugefügt
+- **Links zur Kurzanleitung** „Telemetrie & Fracht-Logbuch“ auf der [Guides-Seite](https://jaegerfeld.github.io/sc-guides/SC_Telemetrie_Fracht_Logbuch_Guide.html): im Reiter **Sitzungen** neben „ausführliche Anleitung“, im **Fracht-Logbuch** im Feld zum Abgleich (bei ausgeschaltetem Abgleich, „So geht’s ↗“), in TELEMETRIE.md/TELEMETRY.md unter „Mehr dazu“ und in der Anleitung beim Abschnitt „Käufe und Verkäufe aus dem Spiel übernehmen“. Englische Links öffnen die englische Ansicht (`?lang=en`).
+
 ## [1.41.0] – 2026-11-30
 
 ### Hinzugefügt

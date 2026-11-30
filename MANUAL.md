@@ -89,6 +89,8 @@ Goal: you add your cargo ship, book in the commodity you bought and move it to a
 
 ### Take buys and sales over from the game
 
+Short and with a diagram: [guide “Telemetry & cargo ledger”](https://jaegerfeld.github.io/sc-guides/SC_Telemetrie_Fracht_Logbuch_Guide.html?lang=en).
+
 1. In the **Sessions** tab, load the Star Citizen log folder once.
 2. In the **Cargo ledger**, click **Turn on** in the line at the top. From now on your buys and sales count; older ones stay out.
 3. After trading, read the log folder again in the **Sessions** tab (**⟳ Read again**).
