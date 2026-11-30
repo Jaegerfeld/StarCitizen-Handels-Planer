@@ -223,6 +223,34 @@ def ships(vehicles: list[dict]) -> list[dict]:
     return sorted(out, key=lambda s: s["n"].lower())
 
 
+def price_index(places_: list[dict], data: dict) -> dict:
+    """Prices per ledger place from the trade planner's star-head rows, for guessing a log trade's commodity.
+
+    Args:
+        places_: Ledger places (``id``, ``n``, ``sys``).
+        data: The trade planner's data (``wares`` and ``rows`` as in ``data.json``).
+
+    Returns:
+        ``{"n": [commodity names], "p": {place id: [[name index, kind, price per SCU, date]]}}``;
+        kind 0 = you buy there, 1 = you sell there. Rows whose place the ledger does not know are left out.
+    """
+    norm = lambda s: re.sub(r"[^a-z0-9]", "", str(s).lower())  # noqa: E731
+    by = {(p["sys"], norm(p["n"])): p["id"] for p in places_}
+    names: list[str] = []
+    idx: dict[str, int] = {}
+    out: dict[str, list] = {}
+    for r in data.get("rows", []):
+        pid = by.get((r[5], norm(r[4]))) or by.get((r[5], norm(r[3])))
+        if not pid:
+            continue
+        w = data["wares"][r[0]]["w"]
+        if w not in idx:
+            idx[w] = len(names)
+            names.append(w)
+        out.setdefault(pid, []).append([idx[w], r[1], r[2], r[8]])
+    return {"n": names, "p": out}
+
+
 def build(use_cache: bool = False) -> dict:
     """Build the ledger master data.
 

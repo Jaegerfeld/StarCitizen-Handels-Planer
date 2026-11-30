@@ -93,7 +93,7 @@ Goal: you add your cargo ship, book in the commodity you bought and move it to a
 2. In the **Cargo ledger**, click **Turn on** in the line at the top. From now on your buys and sales count; older ones stay out.
 3. After trading, read the log folder again in the **Sessions** tab (**⟳ Read again**).
 4. The ledger shows **📒 Recognised in the log** with every buy and sale: commodity, amount, place, containers and price. Click **Take over all** or **Take over** per line. Remove what does not fit with **Drop**.
-5. If something is missing, the line says "⚠ Please choose" and shows the field for it: commodity, place, containers ("3 × 8, 1 × 4") or, for a trade straight at the ship, whether the goods went onto a ship or came from one.
+5. If something is missing, the line says "⚠ Please choose" and shows the field for it: commodity, place, containers ("3 × 8, 1 × 4") or, for a trade straight at the ship, whether the goods went onto a ship or came from one. The log names the commodity only by an id. If the price at this place matches exactly one commodity, the row says "💡 Commodity recognised from the price" with it preselected: check it and take the row over on its own. Every takeover remembers the commodity for its id, so next time the ledger knows it. **copy remembered commodity ids** gives the entries for the table `waren_kennnummern.json` that every build brings along.
 6. Bought goods are then at the place, in the station's inventory. Move them onto your ship as usual by drag or click.
 7. With **take over automatically**, the ledger books everything that needs no answer as soon as the log is read. Undo with Ctrl+Z or the button at the top.
 
