@@ -76,6 +76,8 @@ Ziel: Du trägst dein Frachtschiff ein, buchst gekaufte Ware ein und verschiebst
 
 ### Käufe und Verkäufe aus dem Spiel übernehmen
 
+Kurz und mit Schema: [Guide „Telemetrie & Fracht-Logbuch“](https://jaegerfeld.github.io/sc-guides/SC_Telemetrie_Fracht_Logbuch_Guide.html).
+
 1. Lade im Reiter **Sitzungen** einmal den Log-Ordner von Star Citizen.
 2. Im **Fracht-Logbuch** steht oben eine Zeile mit **Abgleich einschalten**. Klick darauf. Ab jetzt zählen deine Käufe und Verkäufe, ältere bleiben außen vor.
 3. Nach dem Handeln lies im Reiter **Sitzungen** den Log-Ordner neu ein (**⟳ Neu einlesen**).

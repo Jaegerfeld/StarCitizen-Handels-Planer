@@ -236,6 +236,7 @@ Diese Schritte haben wir nicht selbst durchgespielt. Sie kehren aber genau um, w
 
 ## Mehr dazu
 
+- [Kurzanleitung „Telemetrie & Fracht-Logbuch“](https://jaegerfeld.github.io/sc-guides/SC_Telemetrie_Fracht_Logbuch_Guide.html) auf der Guides-Seite, mit Schema und den wichtigsten Schritten
 - [Anleitung des Handels-Planers](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/ANLEITUNG.md) mit den Tutorials zum Fracht-Logbuch und zum Ruf
 - [README der Werkzeuge](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/werkzeuge/README.md) (Kurzfassung, liegt auch im Paket)
 - [GameGlass: Star Citizen data](https://gameglass.gg/games/star-citizen/data), die Doku des Datenstroms

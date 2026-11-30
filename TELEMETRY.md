@@ -236,6 +236,7 @@ We have not walked through these steps ourselves. They undo exactly what the set
 
 ## More
 
+- [Quick guide “Telemetry & cargo ledger”](https://jaegerfeld.github.io/sc-guides/SC_Telemetrie_Fracht_Logbuch_Guide.html?lang=en) on the guides site, with a diagram and the key steps
 - [Trade Planner manual](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/MANUAL.md) with the tutorials on the cargo ledger and reputation
 - [README of the tools](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/werkzeuge/README.md) (short version, also in the package)
 - [GameGlass: Star Citizen data](https://gameglass.gg/games/star-citizen/data), the documentation of the data stream
