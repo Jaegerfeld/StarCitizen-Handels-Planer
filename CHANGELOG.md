@@ -2,6 +2,18 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.37.0] – 2026-11-30
+
+### Hinzugefügt
+- **Fracht-Logbuch: Käufe und Verkäufe aus dem Game.log übernehmen.** Liest der Reiter „Sitzungen“ den Log-Ordner, landen die erkannten Käufe und Verkäufe am Warenterminal im Logbuch im Feld **📒 Aus dem Log erkannt**. Dort übernimmst du sie einzeln oder mit **Alle übernehmen**, jede Übernahme steht im Journal und lässt sich rückgängig machen.
+  - **Konvention:** Gekaufte Ware liegt im Inventar der Station, verkaufte kommt von dort. Das Umladen zwischen Station und Schiff machst du weiter selbst.
+  - **Gezählt ab dem Einschalten** (**Abgleich einschalten**). Ältere Handel aus den Logs werden nicht nachgebucht, und kein Handel wird doppelt gebucht.
+  - **Kisten** liest das Logbuch aus dem Log ab: aus der Differenz des Kistenstands vor und nach dem Kauf. Ist das nicht eindeutig, fragt die Zeile nach („Anzahl × Größe“, z. B. „3 × 8“).
+  - Der **Einkaufspreis je SCU** wird mitgebucht, die Gewinn-Schätzung stimmt damit ohne Tipparbeit.
+  - **Direkt am Schiff gehandelt** (im Log `autoLoading`) fragt immer, ob Schiff oder Station gemeint ist. Ebenso fragt die Zeile nach, wenn Ware oder Ort unklar sind.
+  - Liegt bei einem Verkauf laut Logbuch weniger am Ort, bucht es aus, was da ist, und schreibt einen Hinweis ins Journal. Einen Minusbestand gibt es nicht.
+  - **automatisch übernehmen** bucht alles, was keine Angabe braucht, sofort beim Einlesen des Log-Ordners. Rückgängig geht auch hier.
+
 ## [1.36.0] – 2026-11-30
 
 ### Geändert

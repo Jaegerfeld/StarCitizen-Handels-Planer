@@ -3,7 +3,7 @@
 # Repository:     https://github.com/Jaegerfeld/StarCitizen-Handels-Planer
 # KI-Unterstützung: Erstellt mit Unterstützung von Claude (Anthropic)
 # Erstellt:       18.11.2026
-# Geändert:       26.11.2026
+# Geändert:       30.11.2026
 # Lizenz:         BSD-3-Clause (siehe LICENSE)
 #
 # Fachliche Funktion:
@@ -32,6 +32,13 @@
 #   Tab neue, umbenannte und entfernte Schiffe (nur Typen mit Laderaum) und
 #   schreibt seine eigenen zurück; Ladung, Überladen und Journal bleiben hier.
 #   Ein Schiff mit Fracht an Bord wird nie von außen entfernt.
+#   Aus dem Log (seit 1.37.0): Der Reiter „Sitzungen“ legt erkannte Käufe und
+#   Verkäufe am Warenterminal unter scha_logtrades_v1 ab. Das Feld „Aus dem Log
+#   erkannt“ bietet sie zum Übernehmen an (Konvention: Ware liegt im Stations-
+#   inventar; Umladen Station/Schiff bleibt Handarbeit). Erst ab dem Einschalten,
+#   wahlweise automatisch; Handel direkt am Schiff (autoLoading), unklare Ware,
+#   unklarer Ort oder Kisten fragen immer nach. Konzept: Hilfe + Tipps/
+#   Fracht-Logbuch/Konzept_Logbuch_aus_dem_Log.md (L1–L6, 30.11.2026).
 # =============================================================================
 """HTML, CSS and JS fragments of the "Fracht-Logbuch" tab, inserted by the page builder."""
 
@@ -60,6 +67,7 @@ LB_HTML = r"""
       <input type="file" id="lb-file" accept=".json,application/json" hidden>
     </div>
     <p class="lb-note" id="lb-storeinfo"></p>
+    <div id="lb-inbox" class="lb-inbox" aria-live="polite" hidden></div>
     <div id="lb-found" class="lb-found" aria-live="polite"></div>
     <div class="lb-grid">
       <aside class="lb-col" aria-labelledby="lb-hs">
@@ -138,6 +146,25 @@ LB_CSS = r"""
   #view-ledger .lb-homeflag{display:inline-flex;align-items:center;font-weight:700;color:var(--accent2,var(--accent));margin-right:4px}
   @media (max-width:760px){#view-ledger .lb-itab .note-col{display:none}}
   #view-ledger .lb-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 6px}
+  #view-ledger .lb-inbox{border:1px solid var(--line);border-radius:10px;background:var(--panel2);padding:10px 12px;margin:0 0 10px}
+  #view-ledger .lb-inbox[hidden],#view-ledger.lb-items-on .lb-inbox{display:none}
+  #view-ledger .lb-inbox.quiet{background:none;padding:6px 12px;color:var(--muted)}
+  #view-ledger .lb-ibh{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+  #view-ledger .lb-ibh>span{flex:1 1 320px}
+  #view-ledger .lb-ibh h3{font-family:var(--disp);font-size:15px;margin:0;flex:1 1 auto}
+  #view-ledger .lb-inbox .btn{min-height:44px}
+  #view-ledger .lb-inbox ol{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column}
+  #view-ledger .lb-tr{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;border-top:1px solid var(--line);padding:8px 0}
+  #view-ledger .lb-trx{flex:1 1 280px;overflow-wrap:anywhere}
+  #view-ledger .lb-trx small{color:var(--muted)}
+  #view-ledger .lb-tr label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted);max-width:100%}
+  #view-ledger .lb-tr select,#view-ledger .lb-tr input{font:inherit;font-size:14px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:40px;max-width:100%}
+  #view-ledger .lb-tr .btn{min-height:40px;padding:4px 14px}
+  #view-ledger .lb-need{flex-basis:100%;color:var(--bad);font-size:13px}
+  #view-ledger .lb-quiet{background:none;border:none;color:var(--muted);text-decoration:underline;cursor:pointer;min-height:40px;padding:0 6px;font:inherit;font-size:13px}
+  #view-ledger .lb-auto{display:inline-flex;gap:6px;align-items:center;min-height:44px;cursor:pointer}
+  #view-ledger .lb-auto input{width:20px;height:20px}
+  #view-ledger .lb-ibf{display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap}
   #view-ledger .lb-bar .btn{min-height:44px}
   #view-ledger .lb-sp{flex:1}
   #view-ledger .lb-find{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
@@ -260,7 +287,7 @@ const SH={}; for(const s of M.ships) SH[s.id]=s;
 /* ---------- state ---------- */
 // The whole ledger: own ships, stock posts (location, commodity, container size, count), journal,
 // free-text notes per location ('p:<id>', 's:<id>', '*' = general).
-let S={v:1,ships:[],stock:[],log:[],sel:null,notes:{},items:[],home:null,fav:[],at:{}};
+let S={v:1,ships:[],stock:[],log:[],sel:null,notes:{},items:[],home:null,fav:[],at:{},lg:{on:null,auto:false,done:{}}};
 const NOTE_ALL='*';
 const cleanNotes=o=>{const out={}; if(o&&typeof o==='object') for(const k in o) if(typeof o[k]==='string'&&o[k].trim()) out[k]=o[k].slice(0,4000); return out;};
 // Items (see "important items"): keep only complete entries, texts cut to a sane length.
@@ -272,8 +299,14 @@ const cleanHome=h=>typeof h==='string'&&h.slice(0,2)==='p:'&&PL[h.slice(2)]?h:nu
 const cleanFav=a=>Array.isArray(a)?[...new Set(a.filter(h=>cleanHome(h)))]:[];
 // Where a ship of the fleet is parked: {fleetId:{l:'p:<id>', t:ISO date}}; unknown places are dropped.
 const cleanAt=o=>{const out={}; if(o&&typeof o==='object') for(const k in o){const v=o[k]; if(v&&cleanHome(v.l)) out[String(k)]={l:v.l,t:typeof v.t==='string'?v.t:''};} return out;};
+// Trades from the log: on = from when they are offered (switch-on time), auto = take ready ones without asking,
+// done = keys taken over ('u') or dropped ('x'); keys older than 120 days are forgotten (they are past "on" anyway).
+const cleanLg=o=>{const out={on:null,auto:false,done:{}}; if(!o||typeof o!=='object') return out;
+  if(typeof o.on==='string') out.on=o.on; out.auto=!!o.auto; const lim=new Date(Date.now()-120*864e5).toISOString();
+  if(o.done&&typeof o.done==='object') for(const k in o.done) if(k>=lim&&(o.done[k]==='u'||o.done[k]==='x')) out.done[k]=o.done[k];
+  return out;};
 const UNDO=[];
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY)||'null'); if(s&&s.v===1) S=Object.assign(S,s);}catch(e){} S.notes=cleanNotes(S.notes); S.items=cleanItems(S.items); S.home=cleanHome(S.home); S.fav=cleanFav(S.fav); S.at=cleanAt(S.at);}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY)||'null'); if(s&&s.v===1) S=Object.assign(S,s);}catch(e){} S.notes=cleanNotes(S.notes); S.items=cleanItems(S.items); S.home=cleanHome(S.home); S.fav=cleanFav(S.fav); S.at=cleanAt(S.at); S.lg=cleanLg(S.lg);}
 function save(){S.saved=new Date().toISOString(); try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){} pushFleet(); if(FH&&FPERM) scheduleWrite();}
 
 /* ---------- shared fleet (flotte.py) ---------- */
@@ -306,7 +339,7 @@ const fileText=()=>JSON.stringify({app:'sc-fracht-logbuch',v:1,saved:S.saved,shi
 async function readFile(h){const f=await h.getFile(); const txt=await f.text(); const o=txt.trim()?JSON.parse(txt):null;
   if(o&&(o.app!=='sc-fracht-logbuch'||o.v!==1||!Array.isArray(o.ships)||!Array.isArray(o.stock))) throw new Error('format');
   return {o,mod:f.lastModified};}
-function applyData(o){S.ships=o.ships; S.stock=o.stock.filter(p=>p&&p.l&&p.n>0); S.log=Array.isArray(o.log)?o.log:[]; if(o.notes) S.notes=cleanNotes(o.notes); if(Array.isArray(o.items)) S.items=cleanItems(o.items); if('home' in o) S.home=cleanHome(o.home); if('fav' in o) S.fav=cleanFav(o.fav); if('at' in o) S.at=cleanAt(o.at); if(o.saved) S.saved=o.saved;}
+function applyData(o){S.ships=o.ships; S.stock=o.stock.filter(p=>p&&p.l&&p.n>0); S.log=Array.isArray(o.log)?o.log:[]; if(o.notes) S.notes=cleanNotes(o.notes); if(Array.isArray(o.items)) S.items=cleanItems(o.items); if('home' in o) S.home=cleanHome(o.home); if('fav' in o) S.fav=cleanFav(o.fav); if('at' in o) S.at=cleanAt(o.at); if('lg' in o) S.lg=cleanLg(o.lg); if(o.saved) S.saved=o.saved;}
 async function writeFile(force){if(!FH||!FPERM) return;
   try{const f=await FH.getFile(); if(!force&&FLAST&&f.lastModified>FLAST+1000){FSTATE='conflict'; storeInfo(); return;}
     const w=await FH.createWritable(); await w.write(fileText()); await w.close(); FLAST=(await FH.getFile()).lastModified; FSTATE=''; storeInfo();}
@@ -349,10 +382,10 @@ function openStore(){
 // Remember the state before a change so it can be undone.
 // Notes are typed text with their own saving; a snapshot only carries them where an action replaces
 // or removes notes (import, file, phone, removing a ship), so undo never eats text typed since.
-function snap(withNotes){UNDO.push(JSON.stringify({ships:S.ships,stock:S.stock,items:S.items,home:S.home,fav:S.fav,at:S.at,...(withNotes?{notes:S.notes}:{})})); if(UNDO.length>50) UNDO.shift();}
+function snap(withNotes){UNDO.push(JSON.stringify({ships:S.ships,stock:S.stock,items:S.items,home:S.home,fav:S.fav,at:S.at,lg:S.lg,...(withNotes?{notes:S.notes}:{})})); if(UNDO.length>50) UNDO.shift();}
 function log(text){S.log.unshift({t:new Date().toISOString(),x:text}); if(S.log.length>500) S.log.length=500;}
 function commit(text,undoable=true){log(text); save(); render(); toastUndo(text,undoable);}
-function undo(){const u=UNDO.pop(); if(!u) return; const o=JSON.parse(u); S.ships=o.ships; S.stock=o.stock; if(o.items) S.items=o.items; if('home' in o) S.home=o.home; if(o.fav) S.fav=o.fav; if(o.at) S.at=o.at; if(o.notes) S.notes=o.notes; log(T('Rückgängig gemacht','Undone')); save(); render(); toast(T('Rückgängig gemacht.','Undone.'));}
+function undo(){const u=UNDO.pop(); if(!u) return; const o=JSON.parse(u); S.ships=o.ships; S.stock=o.stock; if(o.items) S.items=o.items; if('home' in o) S.home=o.home; if(o.fav) S.fav=o.fav; if(o.at) S.at=o.at; if(o.lg) S.lg=cleanLg(o.lg); if(o.notes) S.notes=o.notes; log(T('Rückgängig gemacht','Undone')); save(); render(); toast(T('Rückgängig gemacht.','Undone.'));}
 function toastUndo(text){toast(text+' · '+T('Rückgängig: Strg+Z oder Knopf oben','Undo: Ctrl+Z or button above'));}
 
 /* ---------- helpers ---------- */
@@ -492,7 +525,7 @@ function render(){const sys=$l('sys'), cur=sys.value; $l('handy').hidden=noPhone
   sys.innerHTML=`<option value="">${T('alle Systeme','all systems')}</option>`+[...new Set(M.places.map(p=>p.sys))].map(x=>`<option${x===cur?' selected':''}>${esc(x)}</option>`).join('');
   $l('wlist').innerHTML=M.wares.map(w=>`<option value="${esc(w.n)}">`).join('');
   $l('slist').innerHTML=M.ships.map(s=>`<option value="${esc(s.n)}">${s.scu} SCU</option>`).join('');
-  renderShips(); renderPlaces(); renderMid(); renderLog(); renderFound(); storeInfo(); $l('undo').disabled=!UNDO.length; itemLists(); if(MODE!=='items') itemsHere();
+  renderShips(); renderPlaces(); renderMid(); renderLog(); renderFound(); storeInfo(); renderInbox(); $l('undo').disabled=!UNDO.length; itemLists(); if(MODE!=='items') itemsHere();
   const all=worth(S.stock), scu=S.stock.reduce((a,p)=>a+p.z*p.n,0);
   $l('total').innerHTML=scu?`${T('Gesamt','Total')}: ${nf(scu)} SCU${all.known?` · ≈ ${nf(all.v)} aUEC`:''}`:'';}
 // Where is a commodity? Every place and ship holding it, with container sizes; a click selects it.
@@ -808,6 +841,106 @@ function ledgerSheets(){const locInfo=l=>{if(l[0]==='s'){const s=shipById(l.slic
   return [{name:T('Bestand','Stock'),rows:stock},{name:T('Gegenstände','Items'),rows:things},{name:T('Schiffe','Ships'),rows:ships},{name:T('Notizen','Notes'),rows:notes},{name:'Journal',rows:journal}];}
 function exportXlsx(){download(`SC_Fracht_Logbuch_${stamp()}.xlsx`,xlsx(ledgerSheets())); toast(T('XLSX gespeichert.','XLSX saved.'));}
 
+/* ---------- trades from the game log (sessions tab) ---------- */
+// The sessions tab leaves recognised buys and sells at commodity terminals under TKEY (name and place already
+// resolved there). Convention: bought goods land in the station's inventory, sold goods come from there.
+// Trades straight at the ship (autoLoading), unclear commodity, place or containers always wait for the player.
+const TKEY='scha_logtrades_v1', ED={};
+function logTrades(){try{const o=JSON.parse(localStorage.getItem(TKEY)||'null'); return o&&Array.isArray(o.tr)?o:null;}catch(e){return null;}}
+function pending(){const o=logTrades(); if(!o||!S.lg.on) return []; return o.tr.filter(x=>x&&x.k&&x.scu>0&&x.t>=S.lg.on&&!S.lg.done[x.k]);}
+const normW=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+let WNORM=null;
+function wareOf(name){if(!name) return null; if(!WNORM){WNORM={}; for(const w of M.wares){const k=normW(w.n); if(!(k in WNORM)) WNORM[k]=w.id;}}
+  const id=WNORM[normW(name)]; return id==null?null:id;}
+const boxSum=b=>b.reduce((a,[z,n])=>a+z*n,0);
+const fmtBox=b=>b.map(([z,n])=>`${n} × ${z} SCU`).join(' + ');
+// Containers as players type them: "3 × 8", "3x8, 1x4", "3*8" = count × size; sizes must be real ones.
+function parseBoxes(s){const out=[], re=/(\d+)\s*[x×*]\s*(\d+)/gi; let m;
+  while((m=re.exec(String(s||'')))){const n=+m[1], z=+m[2]; if(!n||!M.sizes.includes(z)) return null; out.push([z,n]);}
+  return out.length?out:null;}
+// What a trade still needs: commodity, place (or target for autoLoading), containers of a buy.
+function lgState(x){const e=ED[x.k]||{}, need=[];
+  let w=e.w!=null?e.w:wareOf(x.name);
+  if(w==null&&!x.name){const ids=[...new Set((x.cand||[]).map(wareOf).filter(v=>v!=null))]; if(ids.length===1) w=ids[0];}
+  if(w==null) need.push('w');
+  const place=x.pl&&PL[x.pl]?'p:'+x.pl:null, loc=e.loc||(x.auto?null:place);
+  if(!loc) need.push(x.auto?'to':'loc');
+  let box=null;
+  if(x.buy){box=e.box!=null?parseBoxes(e.box):(Array.isArray(x.box)&&x.box.length?x.box:null); if(!box||boxSum(box)!==x.scu){box=null; need.push('box');}}
+  return {w,loc,place,box,need};}
+// Book one trade; returns a hint when a sale finds less in the ledger than was sold (L5: never below zero).
+function lgApply(x,st){const w=WA[st.w], at=locName(st.loc);
+  if(x.buy){const bp=Math.round(x.v/x.scu); for(const [z,n] of st.box) put(st.loc,st.w,z,n,bp);
+    log(T(`Aus dem Log: Kauf ${w?.n} ${nf(x.scu)} SCU (${fmtBox(st.box)}) → ${at} zu ${nf(bp)} aUEC/SCU`,`From the log: bought ${w?.n} ${nf(x.scu)} SCU (${fmtBox(st.box)}) → ${at} at ${nf(bp)} aUEC/SCU`));
+    S.lg.done[x.k]='u'; return '';}
+  let rest=x.scu; const here=()=>S.stock.filter(p=>p.l===st.loc&&p.w===st.w);
+  // Largest containers first: the box list of a sell line is not what was sold, so the ledger picks.
+  for(const p of here().sort((a,b)=>b.z-a.z)){const c=Math.min(p.n,Math.floor(rest/p.z)); if(c<1) continue; take(p,c); rest-=c*p.z;}
+  const hint=rest<=0?'':rest===x.scu?T(' · laut Logbuch lag davon dort nichts, vielleicht war es auf einem Schiff',' · the ledger had none of it there, it may have been on a ship')
+    :T(` · laut Logbuch nur ${nf(x.scu-rest)} von ${nf(x.scu)} SCU dort, Rest vielleicht auf einem Schiff`,` · the ledger had only ${nf(x.scu-rest)} of ${nf(x.scu)} SCU there, the rest may be on a ship`);
+  log(T(`Aus dem Log: Verkauf ${w?.n} ${nf(x.scu)} SCU ← ${at} für ${nf(x.v)} aUEC${hint}`,`From the log: sold ${w?.n} ${nf(x.scu)} SCU ← ${at} for ${nf(x.v)} aUEC${hint}`));
+  S.lg.done[x.k]='u'; return hint;}
+function lgTake(list,auto){const go=list.map(x=>[x,lgState(x)]).filter(([,st])=>!st.need.length); if(!go.length) return false;
+  snap(); const hints=go.map(([x,st])=>lgApply(x,st)).filter(Boolean); for(const [x] of go) delete ED[x.k];
+  save(); render();
+  const n=go.length, head=auto?T(`Automatisch aus dem Log übernommen: ${n} ${n===1?'Buchung':'Buchungen'}`,`Taken over from the log automatically: ${n} ${n===1?'entry':'entries'}`)
+    :T(`Aus dem Log übernommen: ${n} ${n===1?'Buchung':'Buchungen'}`,`Taken over from the log: ${n} ${n===1?'entry':'entries'}`);
+  toastUndo(head+(hints.length?T(' · Hinweis im Journal',' · note in the journal'):'')); return true;}
+// Automatic mode: take every trade that needs nothing from the player. Called when trades arrive, not on redraw.
+function lgAuto(){if(!S.lg.on||!S.lg.auto) return false; return lgTake(pending(),true);}
+const hm=iso=>{const d=new Date(iso); return isNaN(d)?'':d.toLocaleString(L()==='en'?'en-GB':'de-DE',{dateStyle:'short',timeStyle:'short'});};
+function lgTime(iso){const d=new Date(iso), today=d.toDateString()===new Date().toDateString(), loc=L()==='en'?'en-GB':'de-DE';
+  return (today?'':d.toLocaleDateString(loc,{day:'2-digit',month:'2-digit'})+' ')+d.toLocaleTimeString(loc,{hour:'2-digit',minute:'2-digit'});}
+function wareOpts(x,sel){const ids=[...new Set((x.cand||[]).map(wareOf).filter(v=>v!=null))], o=w=>`<option value="${w.id}"${w.id===sel?' selected':''}>${esc(w.n)}</option>`;
+  const top=ids.map(id=>WA[id]).filter(Boolean);
+  return (top.length?`<optgroup label="${T('Am Terminal angeboten','Offered at the terminal')}">${top.map(o).join('')}</optgroup>`:'')+
+    `<optgroup label="${T('Alle Waren','All commodities')}">${[...M.wares].sort((a,b)=>a.n.localeCompare(b.n)).map(o).join('')}</optgroup>`;}
+function lgRow(x,st){const e=ED[x.k]||{}, w=st.w!=null?WA[st.w]:null, k=esc(x.k);
+  const what=`${x.buy?'🛒 '+T('Kauf','Buy'):'📦 '+T('Verkauf','Sale')} ${nf(x.scu)} SCU ${w?esc(w.n):esc(x.name||T('Ware','commodity'))}`;
+  const where=st.loc?(x.buy?' → ':' ← ')+esc(locName(st.loc)):st.place?' · '+esc(locName(st.place)):'';
+  const detail=[x.buy&&st.box?fmtBox(st.box):'',x.buy?`${nf(Math.round(x.v/x.scu))} aUEC/SCU`:`${nf(x.v)} aUEC`,x.auto?T('direkt am Schiff gehandelt','traded straight at the ship'):''].filter(Boolean).join(' · ');
+  let inputs='';
+  if(st.need.includes('w')||e.w!=null) inputs+=`<label>${T('Ware','Commodity')}<select data-lgw="${k}"><option value="">${T('bitte wählen','please choose')}</option>${wareOpts(x,st.w)}</select></label>`;
+  if(x.auto){const sh=S.ships.map(s=>`<option value="s:${s.id}"${'s:'+s.id===e.loc?' selected':''}>${esc(s.n)}</option>`).join('');
+    inputs+=`<label>${x.buy?T('Geladen auf','Loaded onto'):T('Verkauft aus','Sold from')}<select data-lgl="${k}"><option value="">${T('bitte wählen','please choose')}</option>${sh?`<optgroup label="${T('Meine Schiffe','My ships')}">${sh}</optgroup>`:''}${st.place?`<optgroup label="${T('Handelsort','Trading place')}"><option value="${esc(st.place)}"${st.place===e.loc?' selected':''}>${esc(locName(st.place))}</option></optgroup>`:''}${placeOptions(e.loc)}</select></label>`;}
+  else if(st.need.includes('loc')||e.loc) inputs+=`<label>${T('Ort','Place')}<select data-lgl="${k}"><option value="">${T('bitte wählen','please choose')}</option>${placeOptions(e.loc||st.loc)}</select></label>`;
+  if(st.need.includes('box')||e.box!=null) inputs+=`<label>${T(`Kisten (Anzahl × Größe), zusammen ${nf(x.scu)} SCU`,`Containers (count × size), ${nf(x.scu)} SCU in all`)}<input data-lgb="${k}" value="${esc(e.box??'')}" placeholder="${T('z. B. 3 × 8, 1 × 4','e.g. 3 × 8, 1 × 4')}" autocomplete="off"></label>`;
+  const NT={w:T('die Ware','the commodity'),to:T('Schiff oder Station (direkt am Schiff gehandelt)','ship or station (traded straight at the ship)'),loc:T('den Ort','the place'),
+    box:e.box?T(`Kisten, die zusammen ${nf(x.scu)} SCU ergeben`,`containers adding up to ${nf(x.scu)} SCU`):T('die Kisten','the containers')};
+  return `<li class="lb-tr"><div class="lb-trx"><small>${lgTime(x.t)}</small> <b>${what}</b>${where}<br><small>${detail}</small></div>${inputs}
+    <button type="button" class="btn" data-lgt="${k}"${st.need.length?' disabled':''}>${T('Übernehmen','Take over')}</button><button type="button" class="lb-quiet" data-lgx="${k}">${T('Verwerfen','Drop')}</button>
+    ${st.need.length?`<div class="lb-need">⚠ ${T('Bitte wählen','Please choose')}: ${st.need.map(n=>NT[n]).join(', ')}</div>`:''}</li>`;}
+function renderInbox(){const box=$l('inbox'); if(!box) return; const o=logTrades();
+  if(!S.lg.on){box.hidden=!(o&&o.tr.length); box.className='lb-inbox quiet';
+    box.innerHTML=`<div class="lb-ibh"><span>📒 ${T('Der Reiter „Sitzungen“ erkennt deine Käufe und Verkäufe am Warenterminal im Game.log. Das Logbuch kann sie dir zum Übernehmen anbieten, gezählt ab dem Einschalten. Umladen zwischen Station und Schiff bleibt bei dir.','The “Sessions” tab recognises your buys and sales at commodity terminals in Game.log. The ledger can offer them for taking over, counted from when you turn this on. Moving cargo between station and ship stays with you.')}</span><button type="button" class="btn" data-lg="on">${T('Abgleich einschalten','Turn on')}</button></div>`; return;}
+  box.hidden=false; const list=pending();
+  const auto=`<label class="lb-auto"><input type="checkbox" data-lga${S.lg.auto?' checked':''}> ${T('automatisch übernehmen','take over automatically')}</label>`;
+  const off=`<button type="button" class="lb-quiet" data-lg="off">${T('Abgleich ausschalten','Turn off')}</button>`;
+  if(!list.length){box.className='lb-inbox quiet';
+    box.innerHTML=`<div class="lb-ibh"><span>📒 ${T(`Abgleich mit dem Game.log an seit ${hm(S.lg.on)}. Nichts Neues${o?` (zuletzt gelesen ${hm(o.at)})`:''}. Neue Käufe und Verkäufe erscheinen hier, sobald du im Reiter „Sitzungen“ den Log-Ordner neu einliest.`,`Log matching on since ${hm(S.lg.on)}. Nothing new${o?` (last read ${hm(o.at)})`:''}. New buys and sales appear here once you read the log folder again in the “Sessions” tab.`)}</span>${auto}${off}</div>`; return;}
+  const st=list.map(lgState), ready=st.filter(s=>!s.need.length).length; box.className='lb-inbox';
+  box.innerHTML=`<div class="lb-ibh"><h3>📒 ${T('Aus dem Log erkannt','Recognised in the log')} (${list.length})</h3>${auto}<button type="button" class="btn pri" data-lg="all"${ready?'':' disabled'}>${T(`Alle übernehmen (${ready})`,`Take over all (${ready})`)}</button></div>
+    <ol>${list.map((x,i)=>lgRow(x,st[i])).join('')}</ol><div class="lb-ibf">${off}<button type="button" class="lb-quiet" data-lg="drop">${T('alle verwerfen','drop all')}</button></div>`;}
+const lgBox=()=>$l('inbox');
+lgBox().addEventListener('click',e=>{const b=e.target.closest('button'); if(!b||b.disabled) return;
+  if(b.dataset.lgt){const x=pending().find(y=>y.k===b.dataset.lgt); if(x) lgTake([x],false); return;}
+  if(b.dataset.lgx){const x=pending().find(y=>y.k===b.dataset.lgx); if(!x) return; const wn=WA[lgState(x).w]?.n||x.name||''; snap(); S.lg.done[x.k]='x'; delete ED[x.k];
+    commit(T(`Aus dem Log verworfen: ${x.buy?'Kauf':'Verkauf'} ${nf(x.scu)} SCU ${wn}`,`Dropped from the log: ${x.buy?'buy':'sale'} ${nf(x.scu)} SCU ${wn}`)); return;}
+  const a=b.dataset.lg;
+  if(a==='on'){snap(); S.lg.on=new Date().toISOString(); commit(T('Abgleich mit dem Game.log eingeschaltet: Käufe und Verkäufe ab jetzt','Log matching turned on: buys and sales from now on'));}
+  else if(a==='off'){snap(); S.lg.on=null; S.lg.auto=false; commit(T('Abgleich mit dem Game.log ausgeschaltet','Log matching turned off'));}
+  else if(a==='all') lgTake(pending(),false);
+  else if(a==='drop'){const list=pending(); if(!list.length) return; snap(); for(const x of list){S.lg.done[x.k]='x'; delete ED[x.k];}
+    commit(T(`Aus dem Log verworfen: ${list.length} ${list.length===1?'Vorschlag':'Vorschläge'}`,`Dropped from the log: ${list.length} ${list.length===1?'suggestion':'suggestions'}`));}});
+lgBox().addEventListener('change',e=>{const t=e.target;
+  if(t.matches('[data-lga]')){S.lg.auto=t.checked; save(); if(!lgAuto()) renderInbox(); return;}
+  const k=t.dataset.lgw||t.dataset.lgl||t.dataset.lgb; if(!k) return; const d=ED[k]||(ED[k]={});
+  if(t.dataset.lgw) d.w=t.value===''?null:+t.value; else if(t.dataset.lgl) d.loc=t.value||null; else d.box=t.value;
+  renderInbox();});
+// New trades from the sessions tab: same page (event) or another tab (storage).
+document.addEventListener('sc:logtrades',()=>{if(!lgAuto()) renderInbox();});
+window.addEventListener('storage',e=>{if(e.key===TKEY&&!lgAuto()) renderInbox();});
+
 /* ---------- events ---------- */
 const view=document.getElementById('view-ledger');
 view.addEventListener('click',e=>{const wl=e.target.closest('[data-wares]');
@@ -874,7 +1007,7 @@ view.addEventListener('click',e=>{const t=e.target;
 
 // Top of the view tabs of the trade planner page (0 where the ledger runs without that page).
 const tabsTop=()=>{const t=document.querySelector('.tabs'); return t?t.offsetTop-8:0;};
-load(); if(pullFleet()) save(); else pushFleet(); fsInit(); mode('cargo');
+load(); if(pullFleet()) save(); else pushFleet(); fsInit(); mode('cargo'); lgAuto();
 // Another tab (trade planner or cockpit) saved the ledger: take its state over instead of overwriting it
 // with the older one here on the next save. The selection of this tab stays.
 window.addEventListener('storage',e=>{if(e.key!==KEY||$l('dlg').open||document.activeElement?.id==='lb-memo') return;
@@ -886,6 +1019,6 @@ function openLoc(loc){S.sel=loc; save(); mode('cargo'); showView('ledger'); wind
 // Take over fleet changes made in this page by another module (cockpit: component planner).
 function sync(){if(pullFleet()) save();}
 // ships: ledger ships with model name and cargo on board (the sessions tab names them after a loss).
-return {render, openLoc, sync, mode, findItem, places:M.places, ships:()=>S.ships.map(s=>({id:s.id,n:s.n,m:SH[s.t]?.n||'',scu:used('s:'+s.id)})), handyData, fromHandy, shopPlace, _state:()=>S, _sheets:ledgerSheets, _xlsx:xlsx, _pack:pack};
+return {render, openLoc, sync, mode, findItem, places:M.places, ships:()=>S.ships.map(s=>({id:s.id,n:s.n,m:SH[s.t]?.n||'',scu:used('s:'+s.id)})), handyData, fromHandy, shopPlace, _state:()=>S, _lgState:lgState, _parseBoxes:parseBoxes, _sheets:ledgerSheets, _xlsx:xlsx, _pack:pack};
 })();
 """
