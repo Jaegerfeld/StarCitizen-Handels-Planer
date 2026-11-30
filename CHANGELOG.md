@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.38.0] – 2026-11-30
+
+### Hinzugefügt
+- **Kontostand-Rekorder als Download.** [SC_Kontostand_Rekorder.zip](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/SC_Kontostand_Rekorder.zip) enthält alles, um die Telemetrie mitzuschreiben, ohne das Repo zu kennen: das neue `Telemetrie_einrichten.bat`, `Kontostand_aufzeichnen.bat`, `Kontostand_Speicherort_waehlen.bat`, das Programm, die Anleitung und die Lizenz. Der Reiter **Sitzungen** hat dafür den Knopf **⬇ Kontostand-Rekorder (Windows)**, im SC Cockpit unter Pilot → Sitzungen ebenso. Das Paket entsteht bei jedem Bau neu.
+- **`Telemetrie_einrichten.bat`** richtet einmal alles ein: eigene Python-Umgebung unter `%USERPROFILE%\.venvs\sc-telemetrie`, darin `grpcio`, und die Telemetrie des Spiels (`GRPC_CLIENT_SERVER_ENABLED=true`). Fehlt Python, sagt es, wo es das gibt. Den RSI Launcher musst du danach selbst über das Infobereich-Symbol neu starten; das Fenster erinnert daran.
+
 ## [1.37.0] – 2026-11-30
 
 ### Hinzugefügt
