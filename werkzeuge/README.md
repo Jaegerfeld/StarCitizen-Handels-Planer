@@ -21,7 +21,11 @@ Schreibt deinen aUEC-Kontostand mit, während du spielst: eine Zeile je Änderun
 
 `Kontostand_aufzeichnen.bat` doppelklicken, das Fenster offen lassen und spielen. Das Programm wartet selbst, bis das Spiel läuft, und hält Spielneustarts aus. Beenden mit Strg+C.
 
-Die Datei liegt unter `%USERPROFILE%\SC-Cockpit\kontostand.jsonl`, also außerhalb von OneDrive. Ein anderer Ort geht mit `Kontostand_aufzeichnen.bat --datei D:\irgendwo\kontostand.jsonl`.
+**Wo liegt die Datei?** Das Fenster zeigt es beim Start. Standard ist ein Ordner neben dem LIVE-Ordner von Star Citizen, zum Beispiel `C:\Program Files\Roberts Space Industries\StarCitizen\SC-Cockpit\kontostand.jsonl`. Findet das Programm Star Citizen nicht oder darf es dort nicht schreiben, nimmt es `%LOCALAPPDATA%\SC-Cockpit\`.
+
+**Eigener Ort:** `Kontostand_Speicherort_waehlen.bat` doppelklicken und einen Ordner auswählen. Die Wahl bleibt gespeichert (in `%APPDATA%\SC-Cockpit\rekorder.json`). Liegt am alten Ort schon eine Datei, wird sie mitkopiert. Nur für einen einzelnen Lauf geht auch `Kontostand_aufzeichnen.bat --datei D:\irgendwo\kontostand.jsonl`.
+
+Bis 1.35.0 lag die Datei unter `%USERPROFILE%\SC-Cockpit\`. Beim ersten Start kopiert das Programm sie an den neuen Ort, die alte bleibt liegen.
 
 **Gut zu wissen**
 
@@ -42,4 +46,4 @@ Setup:
 
 Then double-click the .bat before playing and keep the window open.
 
-The file goes to `%USERPROFILE%\SC-Cockpit\kontostand.jsonl`, or wherever `--datei` points. Only the time, balance and ship class are written, and nothing is sent anywhere. The field numbers come from a 4.10.3 probe. If a patch moves them, the tool reports "Kontostand nicht gefunden" instead of writing wrong numbers.
+The file goes next to the Star Citizen LIVE folder (`…\StarCitizen\SC-Cockpit\kontostand.jsonl`), or to `%LOCALAPPDATA%\SC-Cockpit\` if that folder is not found or not writable. The window shows the path at start. To pick your own folder, run `Kontostand_Speicherort_waehlen.bat`; the choice is remembered. `--datei` sets a path for a single run. Only the time, balance and ship class are written, and nothing is sent anywhere. The field numbers come from a 4.10.3 probe. If a patch moves them, the tool reports "Kontostand nicht gefunden" instead of writing wrong numbers.

@@ -128,7 +128,7 @@ If Star Citizen is installed under `C:\Program Files` (the default), Chrome does
 
 1. Set up the balance recorder once (see `werkzeuge/README.md`): install `grpcio`, switch on the telemetry, then restart the launcher from its tray icon.
 2. Before playing, start `werkzeuge\Kontostand_aufzeichnen.bat` and keep its window open.
-3. In the **Sessions** tab, click **💰 Load balance file …** and choose `kontostand.jsonl` from `C:\Users\<name>\SC-Cockpit\`. Chrome and Edge remember the file.
+3. In the **Sessions** tab, click **💰 Load balance file …** and choose `kontostand.jsonl`. The recorder window shows where it is at start, usually next to the LIVE folder in `…\StarCitizen\SC-Cockpit\`. To use another folder, run `werkzeuge\Kontostand_Speicherort_waehlen.bat`. Chrome and Edge remember the file.
 4. The **Last time** card then shows a line like "Balance 10,302,000 → 10,350,221 aUEC (+48,221)". Unfold it for the larger changes with their time and ship. In the table, the **Balance** column shows the amount for each session.
 
 The figures include everything that moved your balance: mission rewards, fuel, repairs and purchases as well as trading.

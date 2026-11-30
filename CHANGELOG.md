@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.36.0] – 2026-11-30
+
+### Geändert
+- **Kontostand-Aufzeichnung: Speicherort.** Die Datei `kontostand.jsonl` liegt jetzt neben dem LIVE-Ordner von Star Citizen, also unter `…\StarCitizen\SC-Cockpit\`. Das Programm sucht den Ordner an den üblichen Orten auf allen Laufwerken. Findet es ihn nicht oder darf es dort nicht schreiben, nimmt es `%LOCALAPPDATA%\SC-Cockpit\`. Einen eigenen Ort legst du mit dem neuen `werkzeuge\Kontostand_Speicherort_waehlen.bat` fest: Ordner auswählen, fertig, das Programm merkt sich die Wahl. Beim Start zeigt das Fenster, wohin geschrieben wird und warum.
+- Bisher lag die Datei unter `%USERPROFILE%\SC-Cockpit\`. Unter Windows ist das derselbe Ordner wie ein Klon des Repos `sc-cockpit`, die Datei konnte dort versehentlich mit committet werden. Gibt es am neuen Ort noch keine Datei, kopiert das Programm die alte einmal dorthin. Die alte bleibt liegen. Im Reiter „Sitzungen“ einmal die neue Datei laden.
+
 ## [1.35.0] – 2026-11-30
 
 ### Hinzugefügt
