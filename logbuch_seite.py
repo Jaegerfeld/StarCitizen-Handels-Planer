@@ -948,7 +948,9 @@ view.addEventListener('click',e=>{const wl=e.target.closest('[data-wares]');
   if(wl){showView('wares'); const i=document.getElementById('wQ'); i.value=wl.dataset.wares; i.dispatchEvent(new Event('input',{bubbles:true})); window.scrollTo({top:tabsTop(),behavior:'smooth'}); return;}
   const a=e.target.closest('[data-act]'); if(a){({in:openIn,addship:()=>openShip(false),editship:()=>openShip(true),home:()=>setHome(S.sel),unhome:()=>setHome(null),fav:()=>setFav(S.sel,true),unfav:()=>setFav(S.sel,false)})[a.dataset.act](); return;}
   const c=e.target.closest('.lb-chip'); if(c){openMove(+c.dataset.i); return;}
-  const l=e.target.closest('[data-loc]'); if(l) select(l.dataset.loc);});
+  // Only buttons open a place: the forms of a place carry data-loc too, and a click into their
+  // select or input must not redraw the view (the open choice would close at once).
+  const l=e.target.closest('button[data-loc]'); if(l) select(l.dataset.loc);});
 // Notes: every keystroke lands in the state; saving and the marks in the lists follow after a short pause.
 let memoTimer=0;
 function memoFlush(){clearTimeout(memoTimer); memoTimer=0; save(); renderShips(); renderPlaces();
