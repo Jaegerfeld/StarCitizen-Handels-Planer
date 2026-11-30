@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.38.1] – 2026-11-30
+
+### Behoben
+- **Fracht-Logbuch: „Schiff hier abstellen“ ließ sich nicht wählen.** Die Liste klappte auf, aber jeder Klick zeichnete die Ansicht des Orts neu und schloss sie wieder, ohne Auswahl. Dasselbe traf das Eingabefeld für Merker an einem Ort. Jetzt öffnen nur noch die Knöpfe einen Ort, die Felder darin bleiben bedienbar. Gilt auch im SC Cockpit (Fracht → Logbuch).
+
 ## [1.38.0] – 2026-11-30
 
 ### Hinzugefügt
