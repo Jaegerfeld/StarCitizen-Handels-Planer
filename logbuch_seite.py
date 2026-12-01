@@ -316,11 +316,11 @@ const cleanLg=o=>{const out={on:null,auto:false,done:{},inv:{}}; if(!o||typeof o
   if(typeof o.on==='string') out.on=o.on; out.auto=!!o.auto; const lim=new Date(Date.now()-120*864e5).toISOString();
   // Inventory: item events count from ion on (set when they arrived, so older ones do not flood in); inv: storage
   // number of the game -> ledger place, confirmed once by the player.
-  if(typeof o.ion==='string') out.ion=o.ion; out.inv={}; if(o.inv&&typeof o.inv==='object') for(const k in o.inv) if(cleanHome(o.inv[k])) out.inv[String(k)]=o.inv[k];
+  if(typeof o.ion==='string') out.ion=o.ion; if(o.iv===2) out.iv=2; out.inv={}; if(o.inv&&typeof o.inv==='object') for(const k in o.inv) if(cleanHome(o.inv[k])) out.inv[String(k)]=o.inv[k];
   if(o.done&&typeof o.done==='object') for(const k in o.done) if(k>=lim&&(o.done[k]==='u'||o.done[k]==='x')) out.done[k]=o.done[k];
   return out;};
 const UNDO=[];
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY)||'null'); if(s&&s.v===1) S=Object.assign(S,s);}catch(e){} S.notes=cleanNotes(S.notes); S.items=cleanItems(S.items); S.home=cleanHome(S.home); S.fav=cleanFav(S.fav); S.at=cleanAt(S.at); S.lg=cleanLg(S.lg); if(S.lg.on&&!S.lg.ion) S.lg.ion=new Date().toISOString();}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY)||'null'); if(s&&s.v===1) S=Object.assign(S,s);}catch(e){} S.notes=cleanNotes(S.notes); S.items=cleanItems(S.items); S.home=cleanHome(S.home); S.fav=cleanFav(S.fav); S.at=cleanAt(S.at); S.lg=cleanLg(S.lg); if(S.lg.on&&S.lg.iv!==2){S.lg.ion=new Date(Math.max(Date.parse(S.lg.on)||0,Date.now()-864e5)).toISOString(); S.lg.iv=2;}}
 function save(){S.saved=new Date().toISOString(); try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){} pushFleet(); if(FH&&FPERM) scheduleWrite();}
 
 /* ---------- shared fleet (flotte.py) ---------- */
@@ -622,7 +622,12 @@ let IGF='all';
 const IKEY='scha_logitems_v1', IED={};
 function logItems(){try{const o=JSON.parse(localStorage.getItem(IKEY)||'null'); return o&&Array.isArray(o.ev)?o:null;}catch(e){return null;}}
 function iPending(){const o=logItems(); if(!o||!S.lg.on) return []; const from=S.lg.ion||S.lg.on;
-  return o.ev.filter(e=>e&&e.k&&e.t>=from&&!S.lg.done[e.k]&&Array.isArray(e.it)&&e.it.length);}
+  return o.ev.filter(e=>e&&e.k&&e.t>=from&&!S.lg.done[e.k]&&Array.isArray(e.it)&&(e.it.length||e.u>0));}
+// Stock at a place for picking what an elevator order took out (the log gives only the count): key -> name.
+const stockAt=l=>{const m=new Map(); for(const y of S.items) if(y.l===l&&y.k&&!m.has(y.k.toLowerCase())) m.set(y.k.toLowerCase(),[y.k,y.n]); return [...m.values()];};
+// Picked items of an event as [[class,n]] (choice '-' = not in the inventory, nothing taken off).
+const iPicks=e=>{const p=((IED[e.k]||{}).p||[]).filter(c=>c&&c!=='-'), m={}; for(const c of p) m[c]=(m[c]||0)+1; return Object.entries(m);};
+const iAll=e=>{const m=new Map(e.it.map(([c,n])=>[c,n])); for(const [c,n] of iPicks(e)) m.set(c,(m.get(c)||0)+n); return [...m.entries()];};
 const clsName=c=>{const x=kItem(c); return x?kName(x):String(c).replace(/_/g,' ');};
 const haveAt=(l,c)=>S.items.filter(y=>y.l===l&&String(y.k||'').toLowerCase()===String(c).toLowerCase()).reduce((a,y)=>a+y.c,0);
 // Where an event happened and what it still needs: a buy goes to the storage of the place of the session; a move
@@ -633,9 +638,11 @@ function iState(e){const ed=IED[e.k]||{}, need=[]; let l=ed.l||null, sug=null;
   if(!l){sug=e.pl&&PL[e.pl]?'p:'+e.pl:null; need.push(e.kind!=='buy'&&e.inv?'inv':'loc');}
   const miss=e.kind==='out'&&l?e.it.filter(([c,n])=>haveAt(l,c)<n):[];
   if(miss.length&&!ed.ok) need.push('alt');
+  if(e.u>0&&l&&((ed.p||[]).filter(Boolean).length<e.u)) need.push('pick');
   return {l,need,sug,miss};}
-function iApply(e,st){const l=st.l, txt=e.it.map(([c,n])=>`${n}× ${clsName(c)}`).join(', ');
-  if(e.kind==='out'){for(const [c,n] of e.it){let rest=n;
+function iApply(e,st){const l=st.l, all=iAll(e), unk=e.u>0?e.u-iPicks(e).reduce((a,x)=>a+x[1],0):0;
+  const txt=all.map(([c,n])=>`${n}× ${clsName(c)}`).concat(unk>0?[T(`${unk}× nicht im Inventar`,`${unk}× not in the inventory`)]:[]).join(', ');
+  if(e.kind==='out'){for(const [c,n] of all){let rest=n;
       for(const y of S.items.filter(y=>y.l===l&&String(y.k||'').toLowerCase()===c.toLowerCase())){const d=Math.min(y.c,rest); y.c-=d; rest-=d; if(!rest) break;}}
     S.items=S.items.filter(y=>y.c>0);
     log(T(`Aus dem Log: ausgelagert ${txt} ← ${locName(l)}${e.via==='aufzug'?' (Frachtaufzug)':''}`,`From the log: taken out ${txt} ← ${locName(l)}${e.via==='aufzug'?' (freight elevator)':''}`));}
@@ -653,11 +660,13 @@ function iTake(list,auto){if(!list.some(e=>!iState(e).need.length)) return false
 function iAuto(){if(!S.lg.on||!S.lg.auto) return false; return iTake(iPending(),true);}
 function iRow(e,st){const k=esc(e.k), icon={buy:'🛒',in:'⬇',out:'⬆'}[e.kind];
   const what=e.kind==='buy'?T('Kauf','Buy'):e.kind==='in'?T('Eingelagert','Stored'):e.via==='aufzug'?T('Ausgelagert (Frachtaufzug)','Taken out (freight elevator)'):T('Ausgelagert','Taken out');
-  const items=e.it.map(([c,n])=>`${nf(n)}× ${esc(clsName(c))}`).join(', ');
+  const items=e.it.map(([c,n])=>`${nf(n)}× ${esc(clsName(c))}`).concat(e.u>0?[T(`${e.u} ${e.u===1?'Gegenstand':'Gegenstände'} ohne Namen im Log`,`${e.u} ${e.u===1?'item':'items'} without a name in the log`)]:[]).join(', ');
   const where=st.l?' · '+esc(locName(st.l)):'', extra=e.kind==='buy'&&e.v?` · ${nf(e.v)} aUEC`:'';
   let inputs='';
   if(st.need.includes('inv')) inputs+=`<label>${T(`Lager Nr. ${esc(e.inv)} – welche Station?`,`Storage no. ${esc(e.inv)} – which station?`)}<select data-iinvsel="${k}"><option value="">${T('bitte wählen','please choose')}</option>${placeOptions((IED[e.k]||{}).s||st.sug)}</select></label><button type="button" class="btn" data-iinv="${k}">✓ ${T('Merken','Remember')}</button>`;
   else if(st.need.includes('loc')) inputs+=`<label>${T('Ort','Place')}<select data-iloc="${k}"><option value="">${T('bitte wählen','please choose')}</option>${placeOptions((IED[e.k]||{}).l||st.sug)}</select></label>`;
+  if(e.u>0&&st.l){const opts=stockAt(st.l), p=(IED[e.k]||{}).p||[];
+    inputs+=`<p class="lb-need">${T('Welche? Das Spiel nennt hier nur die Anzahl.','Which ones? The game logs only the count here.')}</p>`+Array.from({length:e.u},(_,i)=>`<label>${T('Gegenstand','Item')} ${i+1}<select data-ipick="${k}" data-i="${i}"><option value="">${T('bitte wählen','please choose')}</option>${opts.map(([c,n])=>`<option value="${esc(c)}"${p[i]===c?' selected':''}>${esc(clsName(c)||n)}</option>`).join('')}<option value="-"${p[i]==='-'?' selected':''}>${T('steht nicht im Inventar','not in the inventory')}</option></select></label>`).join('');}
   if(st.need.includes('alt')) inputs+=`<p class="lb-need">⚠ ${T(`Laut Inventar lag dort weniger: ${st.miss.map(([c,n])=>`${n}× ${esc(clsName(c))}`).join(', ')}. War das schon vorher dort?`,`Per the inventory there was less: ${st.miss.map(([c,n])=>`${n}× ${esc(clsName(c))}`).join(', ')}. Was it there before?`)} <button type="button" class="btn" data-iok="${k}">${T('Ja, übernehmen','Yes, take over')}</button></p>`;
   return `<li class="lb-tr"><div class="lb-trx"><small>${lgTime(e.t)}</small> <b>${icon} ${what}: ${items}</b>${where}${extra}</div>${inputs}
     <button type="button" class="btn" data-itake="${k}"${st.need.length?' disabled':''}>${T('Übernehmen','Take over')}</button><button type="button" class="lb-quiet" data-idrop="${k}">${T('Verwerfen','Drop')}</button></li>`;}
@@ -1092,7 +1101,7 @@ lgBox().addEventListener('click',e=>{const b=e.target.closest('button'); if(!b||
   if(b.dataset.lgx){const x=pending().find(y=>y.k===b.dataset.lgx); if(!x) return; const wn=WA[lgState(x).w]?.n||x.name||''; snap(); S.lg.done[x.k]='x'; delete ED[x.k];
     commit(T(`Aus dem Log verworfen: ${x.buy?'Kauf':'Verkauf'} ${nf(x.scu)} SCU ${wn}`,`Dropped from the log: ${x.buy?'buy':'sale'} ${nf(x.scu)} SCU ${wn}`)); return;}
   const a=b.dataset.lg;
-  if(a==='on'){snap(); S.lg.on=S.lg.ion=new Date().toISOString(); commit(T('Abgleich mit dem Game.log eingeschaltet: Käufe und Verkäufe ab jetzt','Log matching turned on: buys and sales from now on'));}
+  if(a==='on'){snap(); S.lg.on=new Date().toISOString(); S.lg.ion=new Date(Date.now()-864e5).toISOString(); S.lg.iv=2; commit(T('Abgleich mit dem Game.log eingeschaltet: Käufe und Verkäufe ab jetzt','Log matching turned on: buys and sales from now on'));}
   else if(a==='off'){snap(); S.lg.on=null; S.lg.auto=false; commit(T('Abgleich mit dem Game.log ausgeschaltet','Log matching turned off'));}
   else if(a==='all') lgTake(pending(),false);
   else if(a==='gcopy'){const m=gmap(), o={}; for(const g of Object.keys(m).sort()) o[g]={n:m[g].n,s:m[g].s||'wahl',t:String(m[g].t||'').slice(0,10)};
@@ -1183,6 +1192,7 @@ view.addEventListener('submit',e=>{if(e.target.id==='lb-iform'){e.preventDefault
   if(e.target.classList.contains('lb-parkadd')){e.preventDefault(); const s=$l('parksel'); if(s&&s.value) park(s.value,e.target.dataset.loc);}});
 view.addEventListener('change',e=>{const s=e.target.closest('select[data-park]'); if(s) park(s.dataset.park,s.value||null);
   const il=e.target.closest('select[data-iloc]'); if(il){(IED[il.dataset.iloc]=IED[il.dataset.iloc]||{}).l=il.value||null; render(); return;}
+  const ip=e.target.closest('select[data-ipick]'); if(ip){const ed=IED[ip.dataset.ipick]=IED[ip.dataset.ipick]||{}; (ed.p=ed.p||[])[+ip.dataset.i]=ip.value; render(); return;}
   const iv=e.target.closest('select[data-iinvsel]'); if(iv){(IED[iv.dataset.iinvsel]=IED[iv.dataset.iinvsel]||{}).s=iv.value||null; return;}  // only a choice until “Remember”
   if(e.target.matches('[data-ilga]')){S.lg.auto=e.target.checked; save(); if(!iAuto()&&!lgAuto()) render();}});
 view.addEventListener('input',e=>{
@@ -1199,7 +1209,7 @@ view.addEventListener('click',e=>{const t=e.target;
   const up=t.closest('[data-unpark]'); if(up){park(up.dataset.unpark,null); return;}
   const g=t.closest('[data-grp]'); if(g){IGRP=g.dataset.grp; render(); return;}
   const gf=t.closest('[data-igf]'); if(gf){IGF=gf.dataset.igf; render(); view.querySelector(`[data-igf="${IGF}"]`)?.focus(); return;}
-  // Inventory log box: take over, drop, remember a storage number, confirm what was there before.
+  // Inventory log box (ipick selects: see the change listener): take over, drop, remember a storage number, confirm what was there before.
   const it=t.closest('[data-itake]'); if(it&&!it.disabled){const e=iPending().find(x=>x.k===it.dataset.itake); if(e) iTake([e],false); return;}
   const id=t.closest('[data-idrop]'); if(id){const e=iPending().find(x=>x.k===id.dataset.idrop); if(!e) return; snap(); S.lg.done[e.k]='x'; delete IED[e.k];
     commit(T(`Aus dem Log verworfen: ${e.it.map(([c,n])=>`${n}× ${clsName(c)}`).join(', ')}`,`Dropped from the log: ${e.it.map(([c,n])=>`${n}× ${clsName(c)}`).join(', ')}`)); return;}
@@ -1207,7 +1217,7 @@ view.addEventListener('click',e=>{const t=e.target;
     if(!e||!s||!s.value) return; snap(); S.lg.inv[e.inv]=s.value; if(!iAuto()) commit(T(`Lager Nr. ${e.inv} gemerkt: ${locName(s.value)}`,`Storage no. ${e.inv} remembered: ${locName(s.value)}`)); return;}
   const ok=t.closest('[data-iok]'); if(ok){(IED[ok.dataset.iok]=IED[ok.dataset.iok]||{}).ok=true; render(); return;}
   const il=t.closest('[data-ilg]'); if(il){const a=il.dataset.ilg;
-    if(a==='on'){snap(); S.lg.on=S.lg.ion=new Date().toISOString(); commit(T('Abgleich mit dem Game.log eingeschaltet: Fracht und Inventar ab jetzt','Log matching turned on: cargo and inventory from now on'));}
+    if(a==='on'){snap(); S.lg.on=new Date().toISOString(); S.lg.ion=new Date(Date.now()-864e5).toISOString(); S.lg.iv=2; commit(T('Abgleich mit dem Game.log eingeschaltet: Fracht ab jetzt, Inventar ab den letzten 24 Stunden','Log matching turned on: cargo from now on, inventory from the last 24 hours'));}
     else if(a==='all') iTake(iPending(),false);
     else if(a==='drop'){const list=iPending(); if(!list.length) return; snap(); for(const e of list){S.lg.done[e.k]='x'; delete IED[e.k];}
       commit(T(`Aus dem Log verworfen: ${list.length} ${list.length===1?'Bewegung':'Bewegungen'}`,`Dropped from the log: ${list.length} ${list.length===1?'movement':'movements'}`));}

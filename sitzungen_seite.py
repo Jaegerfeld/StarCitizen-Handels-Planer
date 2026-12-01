@@ -174,7 +174,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 // v4: sessions also carry the commodity trades (labels for the balance changes).
 // v5: trades also carry shop, autoLoading and container sizes (cargo ledger takes them over).
 // TKEY: the recognised trades for the cargo ledger (also in the cockpit, where the ledger runs in another area).
-const MAXF=25, CKEY='scha_sessions_cache_v6', MKEY='scha_messung_v1', TKEY='scha_logtrades_v1';
+const MAXF=25, CKEY='scha_sessions_cache_v7', MKEY='scha_messung_v1', TKEY='scha_logtrades_v1';
 const DIR_OK=typeof window.showDirectoryPicker==='function';
 let DIR=null, PERM=false, SESS=[], BUSY=false, SRC='', INI=null;
 // Balance file (kontostand.jsonl): rows, the remembered handle (Chrome/Edge) and whether it may be read.
@@ -203,7 +203,7 @@ const RE={join:/^<([^>]+)> \[Notice\] <Join PU> address\[([^\]]*)\] port\[(\d+)\
   trd:/^<([^>]+)> [^\n]*?<CEntityComponentCommodityUIProvider::(LoadShopInventoryData|SendCommodityBuyRequest|SendCommoditySellRequest|AddPlayerCommodityItem)[^\n]*/gm,
   // Inventory (since 1.49.0): item buys at shops, moves into and out of a place's storage (terminal), freight
   // elevator orders and the items it hands out.
-  itm:/^<([^>]+)> [^\n]*?<(CEntityComponentShoppingProvider::SendStandardItemBuyRequest|Add Inventory Management Move|UnstowPendingEntities|CEntityComponentFreightElevatorUIProvider::FillUnstowRequest)>[^\n]*/gm};
+  itm:/^<([^>]+)> [^\n]*?<(CEntityComponentShoppingProvider::SendStandardItemBuyRequest|CEntityComponentShopUIProvider::SendShopBuyRequest|CEntityComponent(?:Shop(?:ping)?|ShopUI)Provider::RmShopFlowResponse|Add Inventory Management Move|UnstowPendingEntities|CEntityComponentFreightElevatorUIProvider::FillUnstowRequest)>[^\n]*/gm};
 function all(re,text){re.lastIndex=0; const out=[]; let m; while((m=re.exec(text))) out.push(m); return out;}
 function parse(text,name){
   const ts=all(RE.ts,text.slice(0,20000)), tail=all(RE.ts,text.slice(-60000));
@@ -246,7 +246,9 @@ function trades(text,locs){const out=[], blk={}, grp={}; let li=-1;
     if(after) x.box=boxDiff(before?before.l:[],after.l,x.scu);}
   return out;}
 // Item events of one log for the inventory (Konzept Gegenstände, G2):
-// - buy: SendStandardItemBuyRequest with the item's class (itemName), amount, price, shop; place = last
+// - buy: SendStandardItemBuyRequest or ShopUIProvider::SendShopBuyRequest (depends on the shop, both in one log),
+//   with the item's class (itemName), amount, total price, shop; a buy the shop answers with another result than
+//   Success is left out again. Place = last
 //   RequestLocationInventory before it.
 // - in/out: Add Inventory Management Move of Type[Move] from a container (backpack, body) into a place's storage
 //   (…:Location:<number>) or back; ItemClass lists every moved item (several: "[a] [b] …").
@@ -257,7 +259,9 @@ const clsOf=s=>String(s||'').replace(/_\d{6,}$/,'');
 function itemEvents(text,locs){const out=[]; let li=-1, fill=null;
   for(const m of all(RE.itm,text)){const t=m[1], k=m[2], ln=m[0];
     while(li+1<locs.length&&locs[li+1][1]<=t) li++; const loc=li>=0?locs[li][2]:'';
-    if(k.endsWith('SendStandardItemBuyRequest')){const c=/itemName\[([^\]]+)\]/.exec(ln), q=/quantity\[(\d+)\]/.exec(ln), p=/client_price\[([\d.]+)\]/.exec(ln), sh=/shopName\[([^\]]*)\]/.exec(ln);
+    if(k.endsWith('RmShopFlowResponse')){const r=/result\[([^\]]+)\]/.exec(ln), last=out[out.length-1];
+      if(r&&r[1]!=='Success'&&!/type\[Selling\]/.test(ln)&&last&&last.kind==='buy'&&+new Date(t)-+new Date(last.t)<=15000) out.pop(); continue;}
+    if(k.endsWith('SendStandardItemBuyRequest')||k.endsWith('SendShopBuyRequest')){const c=/itemName\[([^\]]+)\]/.exec(ln), q=/quantity\[(\d+)\]/.exec(ln), p=/client_price\[([\d.]+)\]/.exec(ln), sh=/shopName\[([^\]]*)\]/.exec(ln);
       if(c) out.push({k:`${t}|ib|${out.length}`,t,kind:'buy',it:[[c[1],q?+q[1]||1:1]],v:p?Math.round(+p[1]):0,shop:sh?sh[1]:'',loc}); continue;}
     if(k==='Add Inventory Management Move'){if(!/Type\[Move\]/.test(ln)) continue;
       const s=(/SourceInventory\[([^\]]*)\]/.exec(ln)||[])[1]||'', d=(/TargetInventory\[([^\]]*)\]/.exec(ln)||[])[1]||'', r=(/New Request\[(\d+)\]/.exec(ln)||[])[1]||out.length;
@@ -267,9 +271,10 @@ function itemEvents(text,locs){const out=[]; let li=-1, fill=null;
       if(!list.length) continue; const cnt={}; for(const c of list) cnt[c]=(cnt[c]||0)+1;
       out.push({k:`${t}|i${kind}|${r}`,t,kind,it:Object.entries(cnt),inv:(kind==='in'?dl:sl)[1],via:'terminal',loc}); continue;}
     if(k.endsWith('FillUnstowRequest')){const n=+((/Entities: (\d+)/.exec(ln)||[])[1]||0), l=(/Location: (\d+)/.exec(ln)||[])[1]||'';
-      fill=n&&l?{n,l,t:+new Date(t)}:null; continue;}
-    if(k==='UnstowPendingEntities'&&fill&&fill.n>0&&+new Date(t)-fill.t<=60000){const e=/finalized spawn of '([^']+)'/.exec(ln);
-      if(e){out.push({k:`${t}|iu|${out.length}`,t,kind:'out',it:[[clsOf(e[1]),1]],inv:fill.l,via:'aufzug',loc}); fill.n--;}}}
+      // One event per elevator order; the game names the items only sometimes (u = how many are still unnamed).
+      fill=null; if(n&&l){const ev={k:`${t}|iu|${out.length}`,t,kind:'out',it:[],u:n,inv:l,via:'aufzug',loc}; out.push(ev); fill={ev,t:+new Date(t)};} continue;}
+    if(k==='UnstowPendingEntities'&&fill&&fill.ev.u>0&&+new Date(t)-fill.t<=60000){const e=/finalized spawn of '([^']+)'/.exec(ln);
+      if(e){const c=clsOf(e[1]), x=fill.ev.it.find(y=>y[0]===c); if(x) x[1]++; else fill.ev.it.push([c,1]); fill.ev.u--;}}}
   return out;}
 // Own vehicles destroyed (level 2) or disabled (level 1) in one log; per vehicle the highest level reached.
 function losses(text){const g=(RE.geid.exec(text)||[])[1]; if(!g) return []; const by={};
