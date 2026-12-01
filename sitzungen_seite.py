@@ -174,7 +174,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 // v4: sessions also carry the commodity trades (labels for the balance changes).
 // v5: trades also carry shop, autoLoading and container sizes (cargo ledger takes them over).
 // TKEY: the recognised trades for the cargo ledger (also in the cockpit, where the ledger runs in another area).
-const MAXF=25, CKEY='scha_sessions_cache_v5', MKEY='scha_messung_v1', TKEY='scha_logtrades_v1';
+const MAXF=25, CKEY='scha_sessions_cache_v6', MKEY='scha_messung_v1', TKEY='scha_logtrades_v1';
 const DIR_OK=typeof window.showDirectoryPicker==='function';
 let DIR=null, PERM=false, SESS=[], BUSY=false, SRC='', INI=null;
 // Balance file (kontostand.jsonl): rows, the remembered handle (Chrome/Edge) and whether it may be read.
@@ -200,7 +200,10 @@ const RE={join:/^<([^>]+)> \[Notice\] <Join PU> address\[([^\]]*)\] port\[(\d+)\
   morg:/SendCommsNotification \+?Missions\.Organization\.([A-Za-z]+)[^\n]*? - Mission: \[([0-9a-f-]{36})\]/g,
   mshare:/^<([^>]+)> \[Notice\] <SHUDEvent_OnNotification> Added notification "(?:Auftrag geteilt|Contract Shared|Mission Shared): ([^"]*)"/gm,
   // Commodity terminal: the shop's commodity list, buy (price, quantity in cSCU) and sell (amount, quantity).
-  trd:/^<([^>]+)> [^\n]*?<CEntityComponentCommodityUIProvider::(LoadShopInventoryData|SendCommodityBuyRequest|SendCommoditySellRequest|AddPlayerCommodityItem)[^\n]*/gm};
+  trd:/^<([^>]+)> [^\n]*?<CEntityComponentCommodityUIProvider::(LoadShopInventoryData|SendCommodityBuyRequest|SendCommoditySellRequest|AddPlayerCommodityItem)[^\n]*/gm,
+  // Inventory (since 1.49.0): item buys at shops, moves into and out of a place's storage (terminal), freight
+  // elevator orders and the items it hands out.
+  itm:/^<([^>]+)> [^\n]*?<(CEntityComponentShoppingProvider::SendStandardItemBuyRequest|Add Inventory Management Move|UnstowPendingEntities|CEntityComponentFreightElevatorUIProvider::FillUnstowRequest)>[^\n]*/gm};
 function all(re,text){re.lastIndex=0; const out=[]; let m; while((m=re.exec(text))) out.push(m); return out;}
 function parse(text,name){
   const ts=all(RE.ts,text.slice(0,20000)), tail=all(RE.ts,text.slice(-60000));
@@ -210,7 +213,7 @@ function parse(text,name){
   const locs=all(RE.loc,text).filter(m=>m[2]!=='INVALID_LOCATION_ID'), ships=all(RE.ship,text), jurs=all(RE.jur,text);
   const last=a=>a.length?a[a.length-1]:null, lo=last(locs), sh=last(ships), ju=last(jurs);
   return {name,start:ts[0]?.[1]||'',end:tail.length?tail[tail.length-1][1]:'',ended:crash?'crash':normal?'ok':'open',joins,
-    loc:lo?{t:lo[1],raw:lo[2]}:null, ship:sh?{t:sh[1],raw:sh[2]}:null, jur:ju?{t:ju[1],n:ju[2]||ju[3]}:null, mis:missions(text), lost:losses(text), tr:trades(text,locs)};}
+    loc:lo?{t:lo[1],raw:lo[2]}:null, ship:sh?{t:sh[1],raw:sh[2]}:null, jur:ju?{t:ju[1],n:ju[2]||ju[3]}:null, mis:missions(text), lost:losses(text), tr:trades(text,locs), it:itemEvents(text,locs)};}
 // Commodity buys and sells of one log. The buy/sell line only has a resource GUID; the name comes from the shop's
 // commodity list shown just before (one second's block of LoadShopInventoryData lines): one entry = that commodity,
 // several = candidates. Place = last RequestLocationInventory before the trade.
@@ -241,6 +244,32 @@ function trades(text,locs){const out=[], blk={}, grp={}; let li=-1;
   for(const x of out){if(!x.buy) continue; const g=grp[x.sid]||[], tt=+new Date(x.t);
     let before=null, after=null; for(const e of g){const et=+new Date(e.t); if(et<tt) before=e; else if(!after&&et-tt<=15000) after=e;}
     if(after) x.box=boxDiff(before?before.l:[],after.l,x.scu);}
+  return out;}
+// Item events of one log for the inventory (Konzept Gegenstände, G2):
+// - buy: SendStandardItemBuyRequest with the item's class (itemName), amount, price, shop; place = last
+//   RequestLocationInventory before it.
+// - in/out: Add Inventory Management Move of Type[Move] from a container (backpack, body) into a place's storage
+//   (…:Location:<number>) or back; ItemClass lists every moved item (several: "[a] [b] …").
+// - out via the freight elevator: FillUnstowRequest names the storage and the number of items; the next that
+//   many "UnstowPendingEntities … finalized spawn of '<class>_<id>'" within 60 s are those items. Other unstows
+//   (gear at login, ships) are left out. Storing via the elevator only logs a count, so it is not offered.
+const clsOf=s=>String(s||'').replace(/_\d{6,}$/,'');
+function itemEvents(text,locs){const out=[]; let li=-1, fill=null;
+  for(const m of all(RE.itm,text)){const t=m[1], k=m[2], ln=m[0];
+    while(li+1<locs.length&&locs[li+1][1]<=t) li++; const loc=li>=0?locs[li][2]:'';
+    if(k.endsWith('SendStandardItemBuyRequest')){const c=/itemName\[([^\]]+)\]/.exec(ln), q=/quantity\[(\d+)\]/.exec(ln), p=/client_price\[([\d.]+)\]/.exec(ln), sh=/shopName\[([^\]]*)\]/.exec(ln);
+      if(c) out.push({k:`${t}|ib|${out.length}`,t,kind:'buy',it:[[c[1],q?+q[1]||1:1]],v:p?Math.round(+p[1]):0,shop:sh?sh[1]:'',loc}); continue;}
+    if(k==='Add Inventory Management Move'){if(!/Type\[Move\]/.test(ln)) continue;
+      const s=(/SourceInventory\[([^\]]*)\]/.exec(ln)||[])[1]||'', d=(/TargetInventory\[([^\]]*)\]/.exec(ln)||[])[1]||'', r=(/New Request\[(\d+)\]/.exec(ln)||[])[1]||out.length;
+      const sl=/:Location:(\d+)/.exec(s), dl=/:Location:(\d+)/.exec(d), kind=/:Container:/.test(s)&&dl?'in':sl&&/:Container:/.test(d)?'out':'';
+      if(!kind) continue;
+      const ic=(/ItemClass\[(.*?)\] StoredEntity/.exec(ln)||[])[1]||'', list=ic.startsWith('[')?[...ic.matchAll(/\[([^\]\s]+)\]/g)].map(x=>x[1]):ic.trim()?[ic.trim()]:[];
+      if(!list.length) continue; const cnt={}; for(const c of list) cnt[c]=(cnt[c]||0)+1;
+      out.push({k:`${t}|i${kind}|${r}`,t,kind,it:Object.entries(cnt),inv:(kind==='in'?dl:sl)[1],via:'terminal',loc}); continue;}
+    if(k.endsWith('FillUnstowRequest')){const n=+((/Entities: (\d+)/.exec(ln)||[])[1]||0), l=(/Location: (\d+)/.exec(ln)||[])[1]||'';
+      fill=n&&l?{n,l,t:+new Date(t)}:null; continue;}
+    if(k==='UnstowPendingEntities'&&fill&&fill.n>0&&+new Date(t)-fill.t<=60000){const e=/finalized spawn of '([^']+)'/.exec(ln);
+      if(e){out.push({k:`${t}|iu|${out.length}`,t,kind:'out',it:[[clsOf(e[1]),1]],inv:fill.l,via:'aufzug',loc}); fill.n--;}}}
   return out;}
 // Own vehicles destroyed (level 2) or disabled (level 1) in one log; per vehicle the highest level reached.
 function losses(text){const g=(RE.geid.exec(text)||[])[1]; if(!g) return []; const by={};
@@ -343,7 +372,14 @@ async function readFiles(files,label,once){if(BUSY) return; BUSY=true; SRC=label
   stat(T(`✓ Geladen: Ordner „${label}“ – ${what()} · ${SESS.length} ${SESS.length===1?'Sitzung':'Sitzungen'} · ${hm('de-DE')}`,`✓ Loaded: folder “${label}” – ${what()} · ${SESS.length} ${SESS.length===1?'session':'sessions'} · ${hm('en-GB')}`)+(once?T(' · beim nächsten Besuch erneut laden (Ordner wird nicht gemerkt)',' · load again on your next visit (folder is not remembered)'):'')); render(); loaded();}
 function stat(t){$z('stat').textContent=t;}
 // Tell other tabs (reputation) that the sessions changed.
-function loaded(){publishTrades(); document.dispatchEvent(new CustomEvent('sz:loaded'));}
+function loaded(){publishTrades(); publishItems(); document.dispatchEvent(new CustomEvent('sz:loaded'));}
+// Hand the item events to the inventory (same browser storage as the trades); the place as ledger id when known.
+const IKEY='scha_logitems_v1';
+function publishItems(){const ev=[];
+  for(const s of SESS) for(const e of s.it||[]){const p=e.loc?placeOf(e.loc):null; ev.push(Object.assign({},e,{pl:p?p.id:''}));}
+  ev.sort((a,b)=>a.t.localeCompare(b.t));
+  try{localStorage.setItem(IKEY,JSON.stringify({at:new Date().toISOString(),ev}));}catch(e){}
+  document.dispatchEvent(new CustomEvent('sc:logitems'));}
 // Hand the recognised trades to the cargo ledger: name and place resolved here, where the log is known.
 // Key = time, shop, commodity, amount; the ledger remembers which keys it took over or dropped.
 function publishTrades(){const names=guidNames(), tr=[];
@@ -605,7 +641,7 @@ ROOT().querySelector('#view-sessions').addEventListener('click',async e=>{const 
   const l=e.target.closest('[data-loc]'); if(l&&typeof LB!=='undefined'&&LB.openLoc) LB.openLoc(l.dataset.loc);});
 let started=false;
 return {render(){if(!started){started=true; init();} else render();}, start(){if(!started){started=true; init();}},
-  sources, useDir, allow, kOwn, kFolder, folderFile:recFile, autoRead,
+  sources, useDir, allow, kOwn, kFolder, folderFile:recFile, autoRead, _items:itemEvents,
   pick, sessions:()=>SESS, ini:()=>INI, _setIni:f=>{INI=f;}, status:()=>$z('stat').textContent, _parse:parse, _placeOf:placeOf, _fromInput:filesFromInput, _read:readFiles, _shipName:shipName, _parseK:parseK, _acct:acct, _loadK:t=>{KROWS=parseK(t); render();}, _labels:()=>labels(), _publish:publishTrades, _bord:()=>{const s=SESS.find(x=>x.joins.length)||SESS[0]; publishBord(s); try{return JSON.parse(localStorage.getItem(BKEY)||'null');}catch(e){return null;}}, _boxDiff:boxDiff, _mess:()=>messData(), _load:(list)=>{SESS=list; render(); loaded();}};
 })();
 """
