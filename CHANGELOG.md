@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.49.2] – 2026-12-01
+
+### Behoben
+- **Stapel am Lagerterminal** zählten als 1, egal wie viele drin lagen (etwa 2 ParaMed Refill auf einmal ausgelagert). Die Menge steht im Log in der Zeile „Inventory Mgmt Request Queued“ derselben Anfrage (`amount[N]`). Sie gilt jetzt, wenn genau ein Gegenstand bewegt wird. Werden mehrere auf einmal bewegt, nennt das Spiel dort keine Menge, dann zählt jeder Eintrag einmal.
+- **Fehlgeschlagene Lagerbewegungen** (das Spiel meldet `Result[Failed]`, in den geprüften Logs 83 von über 10.000) fallen heraus.
+
 ## [1.49.1] – 2026-12-01
 
 ### Behoben
