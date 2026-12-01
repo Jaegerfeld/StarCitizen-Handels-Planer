@@ -339,6 +339,15 @@ function parseK(text){const out=[]; for(const ln of String(text).split(/\r?\n/))
     try{const o=JSON.parse(ln); if(o&&typeof o.t==='string'&&(Number.isFinite(o.auec)||o.verbunden)) out.push(o);}catch(e){}}
   return out.sort((a,b)=>a.t.localeCompare(b.t));}
 function kstat(t){$z('kstat').textContent=t;}
+// Ask the browser for access to a remembered file or folder. Says at once that it asks, and afterwards what came of it:
+// a refused or closed prompt used to leave the page unchanged, without a word.
+const ASKING=n=>T(`🔓 Frage den Browser um Erlaubnis für „${n}“ … Die Abfrage erscheint oben im Browserfenster.`,`🔓 Asking the browser for access to “${n}” … The prompt appears at the top of the browser window.`);
+async function askPerm(h,mode,say,alt){say(ASKING(h.name)); let r='', err='';
+  try{r=await h.requestPermission({mode});}catch(e){err=(e&&e.name)||'Error';}
+  if(r==='granted') return true;
+  say(err?T(`⚠ Kein Zugriff auf „${h.name}“: Der Browser lässt die Abfrage nicht zu (${err}).`,`⚠ No access to “${h.name}”: the browser does not allow the request (${err}).`)+' '+alt
+    :T(`⚠ Kein Zugriff auf „${h.name}“: Der Browser hat die Erlaubnis nicht erteilt (abgelehnt oder Abfrage geschlossen).`,`⚠ No access to “${h.name}”: the browser did not grant it (refused or prompt closed).`)+' '+alt);
+  return false;}
 async function readK(file){try{KROWS=parseK(await file.text()); const n=KROWS.filter(x=>Number.isFinite(x.auec)), l=n[n.length-1];
     kstat(n.length?T(`✓ Geladen: 💰 ${file.name} · ${n.length} ${n.length===1?'Eintrag':'Einträge'} · letzter ${fmtT(l.t)}`,`✓ Loaded: 💰 ${file.name} · ${n.length} ${n.length===1?'entry':'entries'} · last ${fmtT(l.t)}`)
       :T(`✓ Geladen: 💰 ${file.name}, enthält aber noch keinen Kontostand.`,`✓ Loaded: 💰 ${file.name}, but it holds no balance yet.`));}
@@ -346,7 +355,9 @@ async function readK(file){try{KROWS=parseK(await file.text()); const n=KROWS.fi
   render();}
 // Chrome/Edge: pick and remember the file; elsewhere the plain file input. A remembered file asks for permission once.
 async function kpick(){
-  if(KFILE&&!KPERM){try{KPERM=(await KFILE.requestPermission({mode:'read'}))==='granted'; if(KPERM) return readK(await KFILE.getFile());}catch(e){} }
+  if(KFILE&&!KPERM){KPERM=await askPerm(KFILE,'read',kstat,T('Klick auf „💰 Kontostand-Datei laden …“ und wähl sie neu, dann gilt die Erlaubnis gleich mit.','Click “💰 Load balance file …” and pick it again; that grants access as well.'));
+    if(KPERM){try{return await readK(await KFILE.getFile());}catch(e){KPERM=false; kstat(T(`⚠ 💰 ${KFILE.name} nicht lesbar.`,`⚠ 💰 ${KFILE.name} not readable.`));}}
+    KFILE=null; render(); return;}
   if(!KOK) return $z('kinput').click();
   try{const [h]=await window.showOpenFilePicker({id:'sc-konto',types:[{description:'Kontostand (JSONL)',accept:{'application/json':['.jsonl','.json']}}]});
     KFILE=h; KPERM=true; await idbSet(h,'kfile'); await readK(await h.getFile());}
@@ -431,8 +442,9 @@ async function remember(){
   catch(e){stat(T('Nicht gemerkt. Liegt Star Citizen unter C:\\Programme, sperrt Chrome das Merken; nimm dann „Log-Ordner laden …“.','Not remembered. If Star Citizen is under C:\\Program Files, Chrome blocks remembering; use “Load log folder …” instead.'));}}
 async function reload(){if(KFILE&&KPERM){try{await readK(await KFILE.getFile());}catch(e){}}
   if(!DIR) return pick();
-  try{if(!PERM) PERM=(await DIR.requestPermission({mode:'read'}))==='granted'; if(PERM){INI=await iniFromDir(DIR); await readFiles(await filesFromDir(DIR),DIR.name);}}
-  catch(e){stat(T('Ordner nicht erreichbar.','Folder not reachable.'));}}
+  if(!PERM){PERM=await askPerm(DIR,'read',stat,T('Klick noch einmal auf 🔓, oder nimm „Log-Ordner laden …“.','Click 🔓 again, or use “Load log folder …”.')); render(); if(!PERM) return;}
+  try{INI=await iniFromDir(DIR); await readFiles(await filesFromDir(DIR),DIR.name);}
+  catch(e){stat(T(`⚠ Ordner „${DIR.name}“ nicht erreichbar (verschoben oder gelöscht?). Nimm „Log-Ordner laden …“.`,`⚠ Folder “${DIR.name}” not reachable (moved or deleted?). Use “Load log folder …”.`));}}
 // Draw the empty state at once; the remembered folder (IndexedDB) may answer late or not at all.
 async function init(){render(); kinit(); const d=DIR_OK?await Promise.race([idbGet(),new Promise(r=>setTimeout(()=>r(null),1500))]):null; if(d){DIR=d; try{PERM=(await d.queryPermission({mode:'read'}))==='granted';}catch(e){PERM=false;}}
   if(DIR&&PERM){INI=await iniFromDir(DIR); await readFiles(await filesFromDir(DIR),DIR.name);} else render();}
@@ -466,9 +478,9 @@ function locHtml(l){if(!l) return '–'; const p=placeOf(l.raw);
   return p?`<button type="button" class="sz-loc" data-loc="p:${esc(p.id)}" title="${T('Im Fracht-Logbuch öffnen','Open in the cargo ledger')}">${esc(p.n)}</button>`:`<span title="${esc(l.raw)}">${esc(prettyLoc(l.raw))}</span>`;}
 function render(){const last=$z('last'), list=$z('list'), has=!!SESS.length; $z('khint').hidden=!!KROWS; messRender();
   $z('kpick').innerHTML=KFILE&&!KPERM?`🔓 ${T('Kontostand-Datei: Zugriff erlauben','Balance file: allow access')}`:`💰 ${T(KROWS?'Andere Kontostand-Datei …':'Kontostand-Datei laden …',KROWS?'Other balance file …':'Load balance file …')}`;
-  $z('pick').classList.toggle('pri',!has&&!(DIR&&!PERM)); $z('reload').hidden=!DIR; $z('remember').hidden=!DIR_OK||!!DIR;
+  $z('pick').classList.toggle('pri',!has&&!(DIR&&!PERM&&!/^⚠/.test($z('stat').textContent))); $z('reload').hidden=!DIR; $z('remember').hidden=!DIR_OK||!!DIR;
   $z('reload').innerHTML=DIR&&!PERM?`🔓 ${T('Zugriff erlauben und einlesen','Allow access and read')}`:`⟳ ${T('Neu einlesen','Read again')}`;
-  $z('reload').classList.toggle('pri',!!(DIR&&!PERM));
+  $z('reload').classList.toggle('pri',!!(DIR&&!PERM&&!/^⚠/.test($z('stat').textContent)));
   if(!has){last.innerHTML=''; list.innerHTML=`<p class="sz-empty">${DIR&&!PERM?T(`Der Ordner „${esc(DIR.name)}“ ist gemerkt; der Browser braucht nach dem Neuladen einmal deine Erlaubnis.`,`The folder “${esc(DIR.name)}” is remembered; after reloading, the browser needs your permission once.`)
     :T('Lade den Log-Ordner von Star Citizen (LIVE oder PTU). Dann siehst du hier, auf welchem Server und wo du zuletzt warst, auch nach einem Absturz.','Load the Star Citizen log folder (LIVE or PTU). Then you see here which server you were on and where, also after a crash.')}</p>`; return;}
   // "Last" = the newest session that joined a server (menu-only sessions are skipped).
