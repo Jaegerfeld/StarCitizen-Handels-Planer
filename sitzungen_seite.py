@@ -95,7 +95,7 @@ SZ_HTML = r"""
       <span class="sz-stat" id="sz-kstat" role="status"></span>
       <span class="sz-stat sz-kstale" id="sz-kstale" role="status" hidden></span>
     </div>
-    <div class="sz-hint" role="note"><span class="de"><b>Bei jedem Besuch neu laden:</b> Liegt Star Citizen unter <code>C:\Programme</code> (Standard), kann sich der Browser den Ordner nicht merken – Chrome sperrt dort den dauerhaften Zugriff. Wähle dann bei jedem Besuch einmal „Log-Ordner laden …“ und den Ordner <code>…\Roberts Space Industries\StarCitizen\LIVE</code> (oder <code>PTU</code>). Liegt Star Citizen woanders, verknüpft „Ordner merken …“ ihn dauerhaft; nach einem Umzug des Spiels wählst du mit „Anderen Ordner merken …“ den neuen Ordner.</span><span class="en"><b>Load again on every visit:</b> If Star Citizen is installed under <code>C:\Program Files</code> (the default), the browser cannot remember the folder – Chrome blocks lasting access there. Then choose “Load log folder …” once per visit and pick <code>…\Roberts Space Industries\StarCitizen\LIVE</code> (or <code>PTU</code>). If Star Citizen is elsewhere, “Remember folder …” links it for good; after moving the game, pick the new folder with “Remember other folder …”.</span></div>
+    <div class="sz-hint" role="note"><span class="de"><b>Bei jedem Besuch neu laden:</b> Liegt Star Citizen unter <code>C:\Programme</code> (Standard), kann sich der Browser den Ordner nicht merken – Chrome sperrt dort den dauerhaften Zugriff. Wähle dann bei jedem Besuch einmal „Log-Ordner laden …“ und den Ordner <code>…\Roberts Space Industries\StarCitizen\LIVE</code> (oder <code>PTU</code>). Liegt Star Citizen woanders, verknüpft „Ordner merken …“ ihn dauerhaft. Am besten wählst du dort den Ordner <code>StarCitizen</code> (darin LIVE und SC-Cockpit): Dann findet die Seite auch die Kontostand-Datei des Rekorders von selbst und liest beides alle 15–30 Sekunden neu. Nach einem Umzug des Spiels wählst du mit „Anderen Ordner merken …“ den neuen Ordner.</span><span class="en"><b>Load again on every visit:</b> If Star Citizen is installed under <code>C:\Program Files</code> (the default), the browser cannot remember the folder – Chrome blocks lasting access there. Then choose “Load log folder …” once per visit and pick <code>…\Roberts Space Industries\StarCitizen\LIVE</code> (or <code>PTU</code>). If Star Citizen is elsewhere, “Remember folder …” links it for good. Best pick the <code>StarCitizen</code> folder there (it holds LIVE and SC-Cockpit): the page then also finds the recorder's balance file by itself and reads both again every 15–30 seconds. After moving the game, pick the new folder with “Remember other folder …”.</span></div>
     <p class="sz-note"><span class="de">Chrome fragt beim Laden „Dateien hochladen?“: Die Dateien bleiben trotzdem auf deinem Rechner, die Seite liest nur <code>Game.log</code> und <code>logbackups</code> und sendet nichts. Die Logs enthalten deinen Spielernamen und Server-Adressen.</span><span class="en">Chrome asks “Upload files?” when loading: the files still stay on your computer, the page only reads <code>Game.log</code> and <code>logbackups</code> and sends nothing. The logs contain your player name and server addresses.</span></p>
     <p class="sz-note" id="sz-khint"><span class="de"><b>Kontoverlauf je Sitzung:</b> „Kontostand-Rekorder“ herunterladen und entpacken, einmal <code>Telemetrie_einrichten.bat</code> starten, dann beim Spielen <code>Kontostand_aufzeichnen.bat</code> laufen lassen (<a href="https://jaegerfeld.github.io/sc-guides/SC_Telemetrie_Fracht_Logbuch_Guide.html" target="_blank" rel="noopener">Kurzanleitung</a>, <a href="https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/TELEMETRIE.md" target="_blank" rel="noopener">ausführliche Anleitung</a>). Danach „Kontostand-Datei laden …“ und <code>kontostand.jsonl</code> wählen; wo sie liegt, zeigt das Fenster der Aufzeichnung.</span><span class="en"><b>Balance per session:</b> download and unzip the “Balance recorder”, run <code>Telemetrie_einrichten.bat</code> once, then keep <code>Kontostand_aufzeichnen.bat</code> running while you play (<a href="https://jaegerfeld.github.io/sc-guides/SC_Telemetrie_Fracht_Logbuch_Guide.html?lang=en" target="_blank" rel="noopener">quick guide</a>, <a href="https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/TELEMETRY.md" target="_blank" rel="noopener">full guide</a>). Then “Load balance file …” and choose <code>kontostand.jsonl</code>; the recorder window shows where it is.</span></p>
     <div id="sz-mess" hidden></div>
@@ -165,7 +165,10 @@ SZ_JS = r"""
 const SZ=(function(){
 const L=()=>(document.documentElement.getAttribute('lang')||'de').slice(0,2);
 const T=(de,en)=>L()==='en'?en:de;
-const $z=id=>document.getElementById('sz-'+id);
+// The panel lives in the page (trade planner) or in the cockpit's pilot view (SZ_NODE), which stays alive while
+// another area is shown, so reading in the background never runs into missing elements.
+const ROOT=()=>(typeof SZ_NODE==='function'&&SZ_NODE())||document;
+const $z=id=>ROOT().querySelector('#sz-'+id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // Cache key v2: sessions also carry the missions for the reputation tab.
 // v4: sessions also carry the commodity trades (labels for the balance changes).
@@ -177,6 +180,9 @@ let DIR=null, PERM=false, SESS=[], BUSY=false, SRC='', INI=null;
 // Balance file (kontostand.jsonl): rows, the remembered handle (Chrome/Edge) and whether it may be read.
 const KOK=typeof window.showOpenFilePicker==='function';
 let KROWS=null, KFILE=null, KPERM=false;
+// KF2: kontostand.jsonl found in the chosen Star Citizen folder (SC-Cockpit\); a file chosen on its own (KFILE) wins.
+// SIG/KMOD: what was read last, so the automatic re-reading only works when a file changed. LASTREAD: time of it.
+let KF2=null, SIG='', KMOD=0, LASTREAD='';
 
 /* ---------- parsing ---------- */
 // One session per log file: start, end, how it ended, server joins, last place, ship, jurisdiction.
@@ -293,6 +299,19 @@ function cacheSet(c){try{const keys=Object.keys(c); if(keys.length>80) for(const
 // Current logs: Game.log, and Game(1).log etc., which the game writes when it cannot move the old Game.log aside.
 const GAMELOG=/^Game ?\(\d+\)\.log$|^Game\.log$/i;
 // The newest MAXF log files of a folder: Game.log (and Game(1).log …) plus logbackups/*.log.
+// The remembered folder can be LIVE/PTU itself or the Star Citizen folder above it: then LIVE (else PTU) holds
+// the logs, and SC-Cockpit\ next to it the files of the balance recorder.
+async function logDir(d){if(!d) return null;
+  try{for await (const [n,h] of d.entries()) if((h.kind==='file'&&GAMELOG.test(n))||(h.kind==='directory'&&n==='logbackups')) return d;}catch(e){return d;}
+  for(const s of ['LIVE','PTU']){try{return await d.getDirectoryHandle(s);}catch(e){}}
+  return d;}
+async function recFile(name){if(!DIR||!PERM) return null; try{return await (await DIR.getDirectoryHandle('SC-Cockpit')).getFileHandle(name);}catch(e){return null;}}
+async function readDir(){const L=await logDir(DIR); INI=await iniFromDir(L); const fs=await filesFromDir(L);
+  SIG=fs.map(f=>f.name+'|'+f.size+'|'+f.lastModified).sort().join(';');
+  await readFiles(fs,L===DIR?DIR.name:DIR.name+'\\'+L.name); await kFromFolder();}
+// Balance file of the recorder in the Star Citizen folder, if no file was chosen on its own.
+async function kFromFolder(){if(KFILE) return; const h=await recFile('kontostand.jsonl'); KF2=h;
+  if(h){try{const f=await h.getFile(); if(f.lastModified!==KMOD) await readK(f,true);}catch(e){}} else render();}
 async function filesFromDir(dir){const out=[];
   try{for await (const [n,h] of dir.entries()) if(h.kind==='file'&&GAMELOG.test(n)) out.push(await h.getFile());}catch(e){}
   try{const b=await dir.getDirectoryHandle('logbackups'); for await (const [n,h] of b.entries()) if(h.kind==='file'&&n.endsWith('.log')) out.push(await h.getFile());}catch(e){}
@@ -320,6 +339,7 @@ async function readFiles(files,label,once){if(BUSY) return; BUSY=true; SRC=label
   // What was loaded: the folder (browsers give no full path), the files and when.
   const gl=pick.filter(f=>GAMELOG.test(f.name)).map(f=>f.name).sort(), nG=gl.length, nB=pick.length-nG, hm=l=>new Date().toLocaleTimeString(l,{hour:'2-digit',minute:'2-digit'});
   const what=()=>[gl.join(' + '),nB?T(`${nB} ${nB===1?'Datei':'Dateien'} aus logbackups`,`${nB} ${nB===1?'file':'files'} from logbackups`):''].filter(Boolean).join(' + ')+(all>pick.length?T(` (die neuesten ${pick.length} von ${all})`,` (newest ${pick.length} of ${all})`):'');
+  LASTREAD=new Date().toISOString();
   stat(T(`✓ Geladen: Ordner „${label}“ – ${what()} · ${SESS.length} ${SESS.length===1?'Sitzung':'Sitzungen'} · ${hm('de-DE')}`,`✓ Loaded: folder “${label}” – ${what()} · ${SESS.length} ${SESS.length===1?'session':'sessions'} · ${hm('en-GB')}`)+(once?T(' · beim nächsten Besuch erneut laden (Ordner wird nicht gemerkt)',' · load again on your next visit (folder is not remembered)'):'')); render(); loaded();}
 function stat(t){$z('stat').textContent=t;}
 // Tell other tabs (reputation) that the sessions changed.
@@ -354,8 +374,9 @@ async function askPerm(h,mode,say,alt){say(ASKING(h.name)); let r='', err='';
   say(err?T(`⚠ Kein Zugriff auf „${h.name}“: Der Browser lässt die Abfrage nicht zu (${err}).`,`⚠ No access to “${h.name}”: the browser does not allow the request (${err}).`)+' '+alt
     :T(`⚠ Kein Zugriff auf „${h.name}“: Der Browser hat die Erlaubnis nicht erteilt (abgelehnt oder Abfrage geschlossen).`,`⚠ No access to “${h.name}”: the browser did not grant it (refused or prompt closed).`)+' '+alt);
   return false;}
-async function readK(file){try{KROWS=parseK(await file.text()); const n=KROWS.filter(x=>Number.isFinite(x.auec)), l=n[n.length-1];
-    kstat(n.length?T(`✓ Geladen: 💰 ${file.name} · ${n.length} ${n.length===1?'Eintrag':'Einträge'} · letzter ${fmtT(l.t)}`,`✓ Loaded: 💰 ${file.name} · ${n.length} ${n.length===1?'entry':'entries'} · last ${fmtT(l.t)}`)
+async function readK(file,fromFolder){try{KMOD=file.lastModified; KROWS=parseK(await file.text()); const n=KROWS.filter(x=>Number.isFinite(x.auec)), l=n[n.length-1];
+    const nm=fromFolder?T(`${file.name} (aus dem Star-Citizen-Ordner)`,`${file.name} (from the Star Citizen folder)`):file.name;
+    kstat(n.length?T(`✓ Geladen: 💰 ${nm} · ${n.length} ${n.length===1?'Eintrag':'Einträge'} · letzter ${fmtT(l.t)}`,`✓ Loaded: 💰 ${nm} · ${n.length} ${n.length===1?'entry':'entries'} · last ${fmtT(l.t)}`)
       :T(`✓ Geladen: 💰 ${file.name}, enthält aber noch keinen Kontostand.`,`✓ Loaded: 💰 ${file.name}, but it holds no balance yet.`));}
   catch(e){KROWS=null; kstat(T(`⚠ 💰 ${file.name} nicht lesbar.`,`⚠ 💰 ${file.name} not readable.`));}
   render();}
@@ -468,16 +489,40 @@ setInterval(async()=>{if(!MESS||MESS.b||!KFILE||!KPERM||document.hidden||!$z('me
 function pick(){$z('input').click();}
 // Optional: remember the folder (Chrome/Edge). Chrome refuses folders under C:\Program Files.
 async function remember(){
-  try{const d=await window.showDirectoryPicker({id:'sc-logs',mode:'read'}); DIR=d; PERM=true; await idbSet(d); INI=await iniFromDir(d); await readFiles(await filesFromDir(d),d.name);}
+  try{const d=await window.showDirectoryPicker({id:'sc-logs',mode:'read'}); DIR=d; PERM=true; await idbSet(d); await readDir();}
   catch(e){stat(T('Nicht gemerkt. Liegt Star Citizen unter C:\\Programme, sperrt Chrome das Merken; nimm dann „Log-Ordner laden …“.','Not remembered. If Star Citizen is under C:\\Program Files, Chrome blocks remembering; use “Load log folder …” instead.'));}}
 async function reload(){if(KFILE&&KPERM){try{await readK(await KFILE.getFile());}catch(e){}}
   if(!DIR) return pick();
   if(!PERM){PERM=await askPerm(DIR,'read',stat,T('Klick noch einmal auf 🔓, oder nimm „Log-Ordner laden …“.','Click 🔓 again, or use “Load log folder …”.')); render(); if(!PERM) return;}
-  try{INI=await iniFromDir(DIR); await readFiles(await filesFromDir(DIR),DIR.name);}
+  try{await readDir();}
   catch(e){stat(T(`⚠ Ordner „${DIR.name}“ nicht erreichbar (verschoben oder gelöscht?). Nimm „Log-Ordner laden …“.`,`⚠ Folder “${DIR.name}” not reachable (moved or deleted?). Use “Load log folder …”.`));}}
 // Draw the empty state at once; the remembered folder (IndexedDB) may answer late or not at all.
 async function init(){render(); kinit(); const d=DIR_OK?await Promise.race([idbGet(),new Promise(r=>setTimeout(()=>r(null),1500))]):null; if(d){DIR=d; try{PERM=(await d.queryPermission({mode:'read'}))==='granted';}catch(e){PERM=false;}}
-  if(DIR&&PERM){INI=await iniFromDir(DIR); await readFiles(await filesFromDir(DIR),DIR.name);} else render();}
+  if(DIR&&PERM) await readDir(); else render();}
+// Read again by itself: the balance file every 15 s, the logs every 30 s, each only when a file changed and the
+// page is visible. Works in the cockpit's background reader as well, so its overview stays current.
+let TICK=0;
+async function autoRead(){if(BUSY||document.hidden) return; TICK++;
+  const kh=KFILE&&KPERM?KFILE:KF2;
+  if(kh){try{const f=await kh.getFile(); if(f.lastModified!==KMOD) await readK(f,kh===KF2);}catch(e){}}
+  if(TICK%2||!DIR||!PERM) return;
+  try{const L=await logDir(DIR), fs=await filesFromDir(L), sig=fs.map(f=>f.name+'|'+f.size+'|'+f.lastModified).sort().join(';');
+    if(sig!==SIG){SIG=sig; await readFiles(fs,L===DIR?DIR.name:DIR.name+'\\'+L.name); if(!KFILE&&!KF2) await kFromFolder();}}catch(e){}}
+setInterval(autoRead,15000);
+// For the cockpit's data sources panel: state, and the actions it offers (each runs from a click).
+function sources(){return {ok:DIR_OK, dir:DIR?{name:DIR.name,perm:PERM}:null, read:LASTREAD,
+  k:KFILE?{name:KFILE.name,perm:KPERM,own:true}:KF2?{name:'SC-Cockpit\\'+KF2.name,perm:true,own:false}:null,
+  krows:KROWS?KROWS.length:0};}
+async function useDir(h){DIR=h; PERM=true; SIG=''; await idbSet(h); try{await readDir();}catch(e){}}
+// Ask for every remembered file and folder that lacks access, in one click. Chrome may offer "allow on every visit".
+async function allow(){const out=[];
+  if(DIR&&!PERM){try{PERM=(await DIR.requestPermission({mode:'read'}))==='granted';}catch(e){} out.push(PERM);}
+  if(KFILE&&!KPERM){try{KPERM=(await KFILE.requestPermission({mode:'read'}))==='granted';}catch(e){} out.push(KPERM);}
+  if(DIR&&PERM){SIG=''; try{await readDir();}catch(e){}}
+  if(KFILE&&KPERM){try{await readK(await KFILE.getFile());}catch(e){}}
+  render(); return out.every(Boolean);}
+async function kOwn(){await kpick();}
+async function kFolder(){KFILE=null; KPERM=false; KMOD=0; await idbSet(null,'kfile'); KROWS=null; await kFromFolder(); render();}
 
 /* ---------- rendering ---------- */
 const fmtT=s=>s?new Date(s).toLocaleString(L()==='en'?'en-GB':'de-DE',{dateStyle:'short',timeStyle:'short'}):'–';
@@ -553,13 +598,14 @@ $z('remember').addEventListener('click',remember);
 $z('kpick').addEventListener('click',kpick);
 $z('kinput').addEventListener('change',e=>{const f=e.target.files[0]; if(f) readK(f); e.target.value='';});
 $z('input').addEventListener('change',e=>{INI=iniFromInput(e.target.files); const f=filesFromInput(e.target.files); const root=(e.target.files[0]?.webkitRelativePath||'').split('/')[0]; readFiles(f,root||'Logs',true); e.target.value='';});
-document.getElementById('view-sessions').addEventListener('click',async e=>{const c=e.target.closest('[data-copy]');
+ROOT().querySelector('#view-sessions').addEventListener('click',async e=>{const c=e.target.closest('[data-copy]');
   if(c){try{await navigator.clipboard.writeText(c.dataset.copy); c.textContent=T('kopiert ✓','copied ✓');}catch(x){c.textContent=T('nicht möglich','not possible');} setTimeout(()=>{c.textContent=T('kopieren','copy');},1600); return;}
   const ms=e.target.closest('[data-mess]'); if(ms) return messAct(ms.dataset.mess);
   const fr=e.target.closest('[data-from]'); if(fr) return messAct('from',fr.dataset.from);
   const l=e.target.closest('[data-loc]'); if(l&&typeof LB!=='undefined'&&LB.openLoc) LB.openLoc(l.dataset.loc);});
 let started=false;
 return {render(){if(!started){started=true; init();} else render();}, start(){if(!started){started=true; init();}},
+  sources, useDir, allow, kOwn, kFolder, folderFile:recFile, autoRead,
   pick, sessions:()=>SESS, ini:()=>INI, _setIni:f=>{INI=f;}, status:()=>$z('stat').textContent, _parse:parse, _placeOf:placeOf, _fromInput:filesFromInput, _read:readFiles, _shipName:shipName, _parseK:parseK, _acct:acct, _loadK:t=>{KROWS=parseK(t); render();}, _labels:()=>labels(), _publish:publishTrades, _bord:()=>{const s=SESS.find(x=>x.joins.length)||SESS[0]; publishBord(s); try{return JSON.parse(localStorage.getItem(BKEY)||'null');}catch(e){return null;}}, _boxDiff:boxDiff, _mess:()=>messData(), _load:(list)=>{SESS=list; render(); loaded();}};
 })();
 """

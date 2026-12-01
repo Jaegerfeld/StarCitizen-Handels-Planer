@@ -281,7 +281,9 @@ const RF=(function(){
 const TAB=/*__RUF__*/null;
 const L=()=>(document.documentElement.getAttribute('lang')||'de').slice(0,2);
 const T=(de,en)=>L()==='en'?en:de;
-const $r=id=>document.getElementById('rf-'+id);
+// The panel lives in the page or in the cockpit's pilot view (SZ_NODE), which stays alive while another area is shown.
+const RROOT=()=>(typeof SZ_NODE==='function'&&SZ_NODE())||document;
+const $r=id=>RROOT().querySelector('#rf-'+id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const SKEY='scha_rep_v1', F0=1.0, MINLEARN=200;
 let MIGRATED=0;
@@ -692,7 +694,7 @@ function form(o,est){const l=ladder(o), cur=est.cal?band(o,(est.lo+est.hi)/2)[0]
     <div class="rf-btns"><button type="submit" class="btn pri">✓ ${T('Übernehmen','Apply')}</button><button type="button" class="btn" data-cancel>${T('Abbrechen','Cancel')}</button></div>
     <p class="rf-err" role="alert"></p></form>`;}
 function render(){const list=$r('list'), S=(typeof SZ!=='undefined'&&SZ.sessions)?SZ.sessions():[];
-  const snapD=loadSnap(); document.getElementById('view-rep').classList.toggle('rf-snapmode',!!snapD); if(snapD){renderSnap(snapD); return;}
+  const snapD=loadSnap(); RROOT().querySelector('#view-rep').classList.toggle('rf-snapmode',!!snapD); if(snapD){renderSnap(snapD); return;}
   $r('src').textContent=TAB?T(`Ruf-Tabelle: ${Object.keys(TAB.missions).length} Missionstitel, Stand ${TAB.stand}. Quelle: ${TAB.quelle}.`,`Reputation table: ${Object.keys(TAB.missions).length} mission titles, as of ${TAB.stand}. Source: annotations of the German community translation (numbers, titles, rank names only).`):T('Ruf-Tabelle fehlt in diesem Bau.','Reputation table missing in this build.');
   $r('load').classList.toggle('pri',!S.length); textsBar(); if(textsOn()&&iniFile()) loadTexts().catch(()=>{});
   load();   // first, so that merges and conversions of the stored state can be reported below
@@ -710,7 +712,7 @@ function render(){const list=$r('list'), S=(typeof SZ!=='undefined'&&SZ.sessions
   const has=o=>orgState(st,o).cals.length>0, fav=o=>orgState(st,o).fav, unf=o=>EXP.has(o)||OPEN===o;
   const shown=orgs.filter(o=>!hide||has(o)||fav(o));
   $r('hide').checked=hide;
-  for(const r of document.querySelectorAll('#view-rep input[name="rf-view"]')) r.checked=r.value===mode;
+  for(const r of RROOT().querySelectorAll('#view-rep input[name="rf-view"]')) r.checked=r.value===mode;
   const so=$r('sort'); so.value=order; so.options[0].textContent=T('nach Gilde','by guild'); so.options[1].textContent=T('nächster Aufstieg zuerst','next rank-up first');
   // Share of the current band reached (for "next rank-up first"); top rank and not aligned at the end
   const SH={}; for(const o of shown){const e=estimate(o,ms,st); if(!e.cal){SH[o]=-2; continue;} const mid=(e.lo+e.hi)/2, [c,n]=band(o,mid); SH[o]=n?(mid-c[0])/(n[0]-c[0]):-1;}
@@ -732,12 +734,12 @@ function render(){const list=$r('list'), S=(typeof SZ!=='undefined'&&SZ.sessions
       return `<details class="rf-guild" style="--gc:${x.g?x.g.c:'var(--g-no)'};--n:${Math.min(Math.max(a.length,1),4)}" data-guild="${esc(gn)}"${closed.has(gn)?'':' open'}><summary title="${esc(desc)}"><h2>${esc(x.g?x.g.n:T('Keiner Gilde zugeordnet','No guild assigned'))}</h2><small>${x.list.length}${a.length<x.list.length?` · ${a.length} ${T('abgeglichen','aligned')}`:''}</small></summary>${wrap(a)}${quiet(q)}</details>`;}).join('')+'</div>';}
   list.innerHTML=hint+(shown.length?html:`<p class="rf-empty">${T('Noch keine Organisation abgeglichen. Schalte „Ohne Abgleich ausblenden“ aus, um alle zu sehen.','No organisation aligned yet. Switch off “Hide not aligned” to see all.')}</p>`)
     +(hide&&nHidden?`<p class="rf-note">${T(`${nHidden} Organisationen ohne Abgleich ausgeblendet.`,`${nHidden} organisations without alignment hidden.`)}</p>`:'');
-  if(OPEN){const f=document.querySelector(`#view-rep [data-form="${CSS.escape(OPEN)}"] select`); if(f) f.focus();}}
+  if(OPEN){const f=RROOT().querySelector(`#view-rep [data-form="${CSS.escape(OPEN)}"] select`); if(f) f.focus();}}
 
 /* ---------- events ---------- */
 $r('load').addEventListener('click',()=>{if(typeof SZ!=='undefined') SZ.pick();});
-document.addEventListener('sz:loaded',()=>{if(!document.getElementById('view-rep').classList.contains('hide')) render();});
-const view=document.getElementById('view-rep');
+document.addEventListener('sz:loaded',()=>{if(!RROOT().querySelector('#view-rep').classList.contains('hide')) render();});
+const view=RROOT().querySelector('#view-rep');
 view.addEventListener('click',e=>{const st=load(); let b;
   if((b=e.target.closest('[data-tog]'))){const o=b.dataset.tog; if(EXP.has(o)||OPEN===o){EXP.delete(o); if(OPEN===o) OPEN=null;} else EXP.add(o); render(); return;}
   if((b=e.target.closest('[data-fav]'))){const os=orgState(st,b.dataset.fav); os.fav=!os.fav; save(st); render(); return;}
@@ -762,7 +764,7 @@ function gClosed(){try{return new Set(JSON.parse(localStorage.getItem(GKEY)||'[]
 view.addEventListener('toggle',e=>{const g=e.target.closest&&e.target.closest('[data-guild]'); if(!g||e.target!==g) return; const s=gClosed();
   if(g.open) s.delete(g.dataset.guild); else s.add(g.dataset.guild); try{localStorage.setItem(GKEY,JSON.stringify([...s]));}catch(x){}},true);
 function hideOn(){try{return localStorage.getItem(HKEY)==='1';}catch(e){return false;}}
-for(const r of document.querySelectorAll('#view-rep input[name="rf-view"]')) r.addEventListener('change',e=>{try{localStorage.setItem(VKEY,e.target.value);}catch(x){} render();});
+for(const r of RROOT().querySelectorAll('#view-rep input[name="rf-view"]')) r.addEventListener('change',e=>{try{localStorage.setItem(VKEY,e.target.value);}catch(x){} render();});
 $r('sort').addEventListener('change',e=>{try{localStorage.setItem(OKEY,e.target.value);}catch(x){} render();});
 $r('hide').addEventListener('change',e=>{try{localStorage.setItem(HKEY,e.target.checked?'1':'0');}catch(x){} render();});
 $r('texts').closest('label').addEventListener('click',()=>{if($r('texts').disabled){WHYTEXTS=true; textsBar();}});
@@ -782,7 +784,7 @@ $r('bok').addEventListener('click',applyBatch);
 $r('bres').addEventListener('change',e=>{const c=e.target.closest('[data-bi]'), s=e.target.closest('[data-bo]');
   if(c){BATCH[+c.dataset.bi].ok=c.checked; bCount();}
   if(s){BATCH[+s.dataset.bo].org=s.value; markBatch(); renderBatch();}});
-const bz=document.querySelector('#rf-bdlg [data-bdrop]');
+const bz=RROOT().querySelector('#rf-bdlg [data-bdrop]');
 bz.addEventListener('dragover',e=>{e.preventDefault(); bz.classList.add('drag');});
 bz.addEventListener('dragleave',()=>bz.classList.remove('drag'));
 $r('bdlg').addEventListener('dragover',e=>e.preventDefault());

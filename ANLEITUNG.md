@@ -134,7 +134,7 @@ Ziel: Du siehst je Organisation, wie weit du vom nächsten Rang entfernt bist.
 
 ### Warum muss ich den Log-Ordner jedes Mal neu laden?
 
-Liegt Star Citizen unter `C:\Programme` (Standard), erlaubt Chrome keinen dauerhaften Zugriff. Liegt es woanders, verknüpft **Ordner merken …** den Ordner dauerhaft (nur Chrome und Edge). Der Reiter liest die neuesten 25 Log-Dateien.
+Liegt Star Citizen unter `C:\Programme` (Standard), erlaubt Chrome keinen dauerhaften Zugriff. Liegt es woanders, verknüpft **Ordner merken …** den Ordner dauerhaft (nur Chrome und Edge). Am besten wählst du dabei den Ordner `StarCitizen` (darin `LIVE` und `SC-Cockpit`): Dann findet der Reiter auch die Kontostand-Datei des Rekorders von selbst und liest Logs und Kontostand alle 15 bis 30 Sekunden neu, ohne **Neu einlesen**. Der Reiter liest die neuesten 25 Log-Dateien.
 
 ### Wie viel hat mir eine Sitzung wirklich gebracht?
 
