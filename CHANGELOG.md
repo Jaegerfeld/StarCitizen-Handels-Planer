@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.44.0] – 2026-12-01
+
+### Hinzugefügt
+- **Alle Waren aus dem Log von Anfang an mit Namen.** Die Tabelle `waren_kennnummern.json` kennt jetzt die Kennnummern (`resourceGUID`) aller 201 Waren des Spiels statt drei. Gelesen aus den Spieldaten von Patch 4.10.3 (`Data.p4k` → `Game2.dcb`, Datensätze `ResourceType`), mit dem Namen aus der Übersetzung des Spiels; wo es ihn gibt, steht der UEX-Name des Logbuchs, damit die Übernahme die Ware findet. Käufe und Verkäufe im Fracht-Logbuch und die Beschriftung des Kontoverlaufs brauchen damit keine Auswahl und keinen Preisvorschlag mehr, um die Ware zu kennen. Das SC Cockpit nimmt die Tabelle mit seinem nächsten Bau mit.
+
 ## [1.43.0] – 2026-12-01
 
 ### Hinzugefügt
