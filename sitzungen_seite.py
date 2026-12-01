@@ -246,7 +246,7 @@ function trades(text,locs){const out=[], blk={}, grp={}; let li=-1;
     if(after) x.box=boxDiff(before?before.l:[],after.l,x.scu);}
   return out;}
 // Item events of one log for the inventory (Konzept Gegenstände, G2):
-// - buy: SendStandardItemBuyRequest (logs up to about May 2026) or ShopUIProvider::SendShopBuyRequest (newer),
+// - buy: SendStandardItemBuyRequest or ShopUIProvider::SendShopBuyRequest (depends on the shop, both in one log),
 //   with the item's class (itemName), amount, total price, shop; a buy the shop answers with another result than
 //   Success is left out again. Place = last
 //   RequestLocationInventory before it.
