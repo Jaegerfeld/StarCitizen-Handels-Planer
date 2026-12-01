@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.45.0] – 2026-12-01
+
+### Hinzugefügt
+- **Kurzfassung der letzten Sitzung fürs SC Cockpit.** Der Reiter **Sitzungen** legt bei jedem Einlesen eine kleine Zusammenfassung der neuesten Sitzung im Browser ab (`sc_bord_v1`): Shard, Ort, Schiff, Rechtsgebiet, Verluste, die Käufe und Verkäufe mit Ware und Ort und, wenn die Kontostand-Datei geladen ist, Kontostand, Gewinn der Sitzung, Gewinn heute und die letzten Kontobewegungen mit Grund. Die Bordanzeige des SC Cockpits (ab 0.23.0) zeigt daraus Kontobewegungen, Fahrten und Sitzung. Die Daten bleiben im Browser, nichts wird gesendet.
+
 ## [1.44.0] – 2026-12-01
 
 ### Hinzugefügt
