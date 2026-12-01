@@ -2,6 +2,13 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.49.1] – 2026-12-01
+
+### Behoben
+- **Käufe aus neueren Logs** wurden nicht erkannt: Das Spiel schreibt Ladenkäufe seit etwa Mitte 2026 als `ShopUIProvider::SendShopBuyRequest` statt `ShoppingProvider::SendStandardItemBuyRequest`. Beide Formate zählen jetzt. Lehnt der Laden einen Kauf ab (Antwort nicht „Success“), fällt er wieder heraus.
+- **Auslagern über den Frachtaufzug** kam fast nie an: Nur bei 13 von 670 Aufzug-Aufträgen in den geprüften Logs nennt das Spiel die Gegenstände. Jetzt erscheint jeder Auftrag mit seiner Anzahl. Fehlende Namen wählt man aus dem Bestand dieses Lagers, oder man wählt „steht nicht im Inventar“.
+- **Bewegungen kurz vor dem Update** blieben unsichtbar, weil das Inventar erst ab dem Öffnen der neuen Version zählte. Jetzt zählt es ab 24 Stunden vor dem Update bzw. dem Einschalten (aber nicht vor dem früheren Einschalten des Abgleichs).
+
 ## [1.49.0] – 2026-12-01
 
 ### Hinzugefügt
