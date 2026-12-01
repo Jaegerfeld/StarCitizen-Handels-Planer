@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.41.3] – 2026-12-01
+
+### Behoben
+- **Käufe und Verkäufe der laufenden Sitzung fehlten, wenn das Spiel nach `Game(1).log` schreibt.** Kann Star Citizen beim Start das alte `Game.log` nicht beiseite legen, schreibt es die neue Sitzung nach `Game(1).log`. Der Reiter **Sitzungen** und damit der Abgleich im Fracht-Logbuch lasen nur `Game.log` und `logbackups`. Jetzt lesen sie auch `Game(1).log`, `Game(2).log` usw.; die Ladezeile nennt die gelesenen Dateien. Taucht dieselbe Sitzung später auch in `logbackups` auf, zählt sie einmal.
+- **Ordner neu merken.** War ein Ordner gemerkt, verschwand „Ordner merken …“. Nach einem Umzug des Spiels oder bei einem falsch gemerkten Ordner ging es nicht mehr anders. Jetzt heißt der Knopf dann „Anderen Ordner merken …“.
+
 ## [1.41.2] – 2026-12-01
 
 ### Behoben
