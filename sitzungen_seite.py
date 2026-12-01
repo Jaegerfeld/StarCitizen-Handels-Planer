@@ -174,7 +174,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 // v4: sessions also carry the commodity trades (labels for the balance changes).
 // v5: trades also carry shop, autoLoading and container sizes (cargo ledger takes them over).
 // TKEY: the recognised trades for the cargo ledger (also in the cockpit, where the ledger runs in another area).
-const MAXF=25, CKEY='scha_sessions_cache_v7', MKEY='scha_messung_v1', TKEY='scha_logtrades_v1';
+const MAXF=25, CKEY='scha_sessions_cache_v8', MKEY='scha_messung_v1', TKEY='scha_logtrades_v1';
 const DIR_OK=typeof window.showDirectoryPicker==='function';
 let DIR=null, PERM=false, SESS=[], BUSY=false, SRC='', INI=null;
 // Balance file (kontostand.jsonl): rows, the remembered handle (Chrome/Edge) and whether it may be read.
@@ -203,7 +203,7 @@ const RE={join:/^<([^>]+)> \[Notice\] <Join PU> address\[([^\]]*)\] port\[(\d+)\
   trd:/^<([^>]+)> [^\n]*?<CEntityComponentCommodityUIProvider::(LoadShopInventoryData|SendCommodityBuyRequest|SendCommoditySellRequest|AddPlayerCommodityItem)[^\n]*/gm,
   // Inventory (since 1.49.0): item buys at shops, moves into and out of a place's storage (terminal), freight
   // elevator orders and the items it hands out.
-  itm:/^<([^>]+)> [^\n]*?<(CEntityComponentShoppingProvider::SendStandardItemBuyRequest|CEntityComponentShopUIProvider::SendShopBuyRequest|CEntityComponent(?:Shop(?:ping)?|ShopUI)Provider::RmShopFlowResponse|Add Inventory Management Move|UnstowPendingEntities|CEntityComponentFreightElevatorUIProvider::FillUnstowRequest)>[^\n]*/gm};
+  itm:/^<([^>]+)> [^\n]*?<(CEntityComponentShoppingProvider::SendStandardItemBuyRequest|CEntityComponentShopUIProvider::SendShopBuyRequest|CEntityComponent(?:Shop(?:ping)?|ShopUI)Provider::RmShopFlowResponse|Add Inventory Management Move|Inventory Mgmt Request Queued|Player Inventory Request Complete|UnstowPendingEntities|CEntityComponentFreightElevatorUIProvider::FillUnstowRequest)>[^\n]*/gm};
 function all(re,text){re.lastIndex=0; const out=[]; let m; while((m=re.exec(text))) out.push(m); return out;}
 function parse(text,name){
   const ts=all(RE.ts,text.slice(0,20000)), tail=all(RE.ts,text.slice(-60000));
@@ -256,7 +256,9 @@ function trades(text,locs){const out=[], blk={}, grp={}; let li=-1;
 //   many "UnstowPendingEntities … finalized spawn of '<class>_<id>'" within 60 s are those items. Other unstows
 //   (gear at login, ships) are left out. Storing via the elevator only logs a count, so it is not offered.
 const clsOf=s=>String(s||'').replace(/_\d{6,}$/,'');
-function itemEvents(text,locs){const out=[]; let li=-1, fill=null;
+// A single moved item's amount (a whole stack) is only in the "Queued" line of the same request; a move the game
+// reports as failed is left out again. Several items in one move have no amount there: each entry counts once.
+function itemEvents(text,locs){const out=[], pm={}; let li=-1, fill=null;
   for(const m of all(RE.itm,text)){const t=m[1], k=m[2], ln=m[0];
     while(li+1<locs.length&&locs[li+1][1]<=t) li++; const loc=li>=0?locs[li][2]:'';
     if(k.endsWith('RmShopFlowResponse')){const r=/result\[([^\]]+)\]/.exec(ln), last=out[out.length-1];
@@ -269,7 +271,13 @@ function itemEvents(text,locs){const out=[]; let li=-1, fill=null;
       if(!kind) continue;
       const ic=(/ItemClass\[(.*?)\] StoredEntity/.exec(ln)||[])[1]||'', list=ic.startsWith('[')?[...ic.matchAll(/\[([^\]\s]+)\]/g)].map(x=>x[1]):ic.trim()?[ic.trim()]:[];
       if(!list.length) continue; const cnt={}; for(const c of list) cnt[c]=(cnt[c]||0)+1;
-      out.push({k:`${t}|i${kind}|${r}`,t,kind,it:Object.entries(cnt),inv:(kind==='in'?dl:sl)[1],via:'terminal',loc}); continue;}
+      const ev={k:`${t}|i${kind}|${r}`,t,kind,it:Object.entries(cnt),inv:(kind==='in'?dl:sl)[1],via:'terminal',loc}; out.push(ev); pm[r]={ev,t:+new Date(t)}; continue;}
+    if(k==='Inventory Mgmt Request Queued'||k==='Player Inventory Request Complete'){if(!/Type\[Move\]/.test(ln)) continue;
+      const r=(/Request\[(\d+)\]/.exec(ln)||[])[1], p=r&&pm[r]; if(!p||+new Date(t)-p.t>30000) continue;
+      if(k==='Inventory Mgmt Request Queued'){const a=/\. Source\[([^\]]+)\] amount\[(\d+)\]/.exec(ln);
+        if(a&&p.ev.it.length===1&&p.ev.it[0][1]===1&&a[1].toLowerCase()===p.ev.it[0][0].toLowerCase()&&+a[2]>1) p.ev.it[0][1]=+a[2];}
+      else{const res=(/Result\[(\w+)\]/.exec(ln)||[])[1]; if(res&&res!=='Succeed'){const i=out.indexOf(p.ev); if(i>=0) out.splice(i,1);} delete pm[r];}
+      continue;}
     if(k.endsWith('FillUnstowRequest')){const n=+((/Entities: (\d+)/.exec(ln)||[])[1]||0), l=(/Location: (\d+)/.exec(ln)||[])[1]||'';
       // One event per elevator order; the game names the items only sometimes (u = how many are still unnamed).
       fill=null; if(n&&l){const ev={k:`${t}|iu|${out.length}`,t,kind:'out',it:[],u:n,inv:l,via:'aufzug',loc}; out.push(ev); fill={ev,t:+new Date(t)};} continue;}
