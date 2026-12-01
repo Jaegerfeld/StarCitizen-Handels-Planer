@@ -2,6 +2,23 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.50.0] – 2026-12-01
+
+Grundlage sind drei Probeläufe von Robert am 01.12.2026 (MIC-L1, Port Tressler, Levski).
+
+### Hinzugefügt
+- **Frachtaufzug mit Namen:** Der Aufzug legt entnommene Stapel einzeln aus. Jedes Stück, das man aufhebt, steht mit Klasse im Log (`Type[Store]` ohne Quelle). Diese Aufheben-Zeilen nach einem Aufzug-Auftrag gelten jetzt als dessen Gegenstände, bis zum nächsten Auftrag, einem Ortswechsel oder nach 10 Minuten. Im Probelauf ergab das genau 5× Godmother Sandwich und 9× Scalpel-Magazin. Über alle 534 Logs hat sich die Zahl der benannten Aufzug-Aufträge von 13 auf 26 verdoppelt. Meldet das Spiel ein Aufheben als fehlgeschlagen, fällt es heraus.
+- **Kaufziel wählen:** Ein Kauf geht dorthin, wohin man es am Kiosk wählt: ins Lager der Station oder getragen (Rucksack, Brust-, Beinpanzerung). Das Log nennt das Ziel nicht. Eine Abfrage des Rucksacks nach dem Kauf passte in zwei Fällen, im dritten nicht. Deshalb fragt das Inventar bei jedem Kauf „Ins Lager“ oder „Getragen“. Getragenes ändert den Lagerbestand nicht, es zählt erst beim Einlagern. Automatisch übernommen werden Käufe nicht mehr.
+
+### Behoben
+- **„Entities“ zählt Stapel, nicht Stücke:** Ein Aufzug-Auftrag mit „Entities: 3“ hieß bisher „3 Gegenstände ohne Namen“, im Probelauf waren es 14 Stück in 3 Stapeln. Jetzt heißt es „3 Stapel ohne Namen“, und zu jedem Stapel trägt man neben dem Gegenstand die Stückzahl ein.
+- **Doppelt gezählte Käufe:** Ein Kauf in den Rucksack wurde bisher ins Lager gebucht und beim Einlagern ein zweites Mal.
+
+### Bekannte Grenzen
+- **Einlagern über den Frachtaufzug** schreibt keine einzige Zeile ins Log, weder für lose Gegenstände noch für eine Box. Belegt im Probelauf in Levski.
+- Was in eine SCU-Box gelegt wird, steht mit Box-Nummer und Menge im Log. Die Box selbst lässt sich aber nicht bis ins Lager verfolgen. Deshalb zählt das Inventar Box-Inhalte nicht.
+- Gegenstände, die man am Terminal direkt aus dem Lager an die Ausrüstung nimmt (`Type[Interaction]`), zählen noch nicht als Auslagern.
+
 ## [1.49.2] – 2026-12-01
 
 ### Behoben
