@@ -38,7 +38,7 @@ jobs:
           # Die Adresse leitet ins SC Cockpit weiter; die Seite selbst liegt als app.html daneben.
           cp SC_Handels_Planer.html _site/app.html
           cp weiterleitung.html _site/index.html
-          cp data.json SC_Waren_Top_Handelsrouten.md SC_Waren_Handelsuebersicht.xlsx _site/
+          cp data.json SC_Waren_Top_Handelsrouten.md SC_Waren_Handelsuebersicht.xlsx gegenstaende_katalog.js _site/
           # Download-Paket der Kontostand-Aufzeichnung (verlinkt im Reiter Sitzungen, auch im Cockpit).
           python werkzeuge/rekorder_paket.py _site
       - uses: actions/upload-pages-artifact@v3
