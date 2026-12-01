@@ -2,6 +2,25 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.49.0] – 2026-12-01
+
+### Hinzugefügt
+- **Inventar aus dem Game.log (Stufe G2 des Konzepts „Gegenstände“).** Der Reiter „Sitzungen“ erkennt jetzt im Log:
+  - **Käufe im Laden** (`SendStandardItemBuyRequest`): Gegenstand, Anzahl, Preis. Ort ist der Ort der Sitzung zur Zeit des Kaufs.
+  - **Einlagern und Auslagern am Lagerterminal** (`Inventory Management Move` zwischen Rucksack/Körper und Stationslager), mit allen bewegten Gegenständen.
+  - **Auslagern über den Frachtaufzug**: nur die Gegenstände, die der Aufzug direkt nach einem Auftrag ausgibt (so viele, wie der Auftrag nennt, innerhalb von 60 s). Andere Spawns, etwa die Ausrüstung beim Einloggen, bleiben außen vor.
+- Das **Inventar** zeigt diese Bewegungen oben zum Übernehmen, mit demselben Schalter wie der Fracht-Abgleich (G-D4): einzeln, alle (in zeitlicher Reihenfolge) oder automatisch. Verwerfen blendet eine Bewegung aus, Rückgängig nimmt eine Übernahme zurück.
+  - Das Spiel nennt das Stationslager nur als Nummer. Die Station dazu wählt man einmal (vorgeschlagen: Ort der Sitzung) und die Seite merkt sie sich (G-D6). Gemerkte Nummern stehen im Logbuch-Zustand und wandern mit in die Datei.
+  - Fehlt ein ausgelagerter Gegenstand im Inventar, fragt die Seite, ob er schon vorher dort lag (G-D7).
+  - Käufe merken den Stückpreis.
+  - Gezählt wird ab dem Einschalten des Abgleichs. Wer ihn schon an hat, bekommt Bewegungen ab diesem Update, damit nicht alle alten Ein- und Auslagerungen auf einmal auftauchen.
+  - Im Inventar ist der Fracht-Kasten ausgeblendet.
+
+### Bekannte Grenzen
+- **Einlagern über den Frachtaufzug** wird nicht erkannt: Das Spiel schreibt dafür nur eine Anzahl, keine Gegenstände (Probelauf G-D5 offen).
+- Eine Anfrage, die das Spiel ablehnt, erscheint trotzdem als Bewegung. Bei Stapeln zählt die Seite die Einträge, nicht den Inhalt.
+- Gegenstände außerhalb des Katalogs (z. B. Keycards, Compboards, Scrips) erscheinen mit lesbar gemachtem Klassennamen. Gegenprobe über 534 Logs: 95 % der Klassennamen stehen im Katalog.
+
 ## [1.48.0] – 2026-12-01
 
 ### Hinzugefügt
