@@ -3,7 +3,7 @@
 # Repository:     https://github.com/Jaegerfeld/StarCitizen-Handels-Planer
 # KI-Unterstützung: Erstellt mit Unterstützung von Claude (Anthropic)
 # Erstellt:       29.11.2026
-# Geändert:       30.11.2026
+# Geändert:       01.12.2026 (1.46.0: zustand.json, Autostart)
 # Lizenz:         BSD-3-Clause (siehe LICENSE)
 #
 # Fachliche Funktion:
@@ -34,8 +34,23 @@
 #   Programm deren Verlauf einmal ins neue Ziel (zusammengeführt nach Zeit);
 #   die alte Datei bleibt liegen.
 #
-#   Datenschutz: geschrieben werden nur Uhrzeit, Kontostand und Schiffsklasse.
-#   Kein Spielername, keine Kennungen; das Programm sendet nichts nach außen.
+#   Live-Zustand (ab 1.46.0): Neben kontostand.jsonl schreibt das Programm
+#   etwa alle 2 s zustand.json mit dem letzten Abzug des Stroms, für die
+#   Bordanzeige des SC Cockpits: nur die Felder aus STATE_KEEP (Schiffsklasse,
+#   Flugwerte, Waffen, Täuschkörper, Vitalwerte, Haltung, Kontostand, Umgebung)
+#   als Baum nach Feldnummern. Was die Nummern bedeuten, legt das Cockpit fest;
+#   verschiebt ein Patch ein Feld, reicht dort eine Korrektur. Endet der Strom,
+#   steht in der Datei "verbunden": false.
+#
+#   Autostart (ab 1.46.0): Beim ersten Start fragt das Programm einmal, ob es
+#   mit Windows starten soll. Bei Ja legt es im Autostart-Ordner des Benutzers
+#   eine kleine .bat an, die Kontostand_aufzeichnen.bat minimiert startet; bei
+#   jedem Start zeigt sie wieder auf den aktuellen Ordner (Umzug). Ändern mit
+#   Rekorder_Autostart.bat (--autostart fragen|an|aus).
+#
+#   Datenschutz: geschrieben werden nur Uhrzeit, Kontostand, Schiffsklasse und
+#   die Felder des Live-Zustands. Kein Spielername, keine Objekt-Kennungen,
+#   kein Sitzname; das Programm sendet nichts nach außen.
 #
 #   Benötigt: Python 3.10+ und grpcio (py -m pip install grpcio).
 # =============================================================================
@@ -46,6 +61,7 @@ import argparse
 import json
 import os
 import shutil
+import struct
 import sys
 import time
 from datetime import datetime, timezone
@@ -65,6 +81,18 @@ OLD_FILE = HOME / "SC-Cockpit" / FILE_NAME
 #: Remembered folder choice of Kontostand_Speicherort_waehlen.bat.
 CONFIG = Path(os.environ.get("APPDATA") or HOME) / "SC-Cockpit" / "rekorder.json"
 FALLBACK_DIR = Path(os.environ.get("LOCALAPPDATA") or HOME) / "SC-Cockpit"
+#: Live snapshot for the SC Cockpit, next to the balance file, rewritten about every STATE_EVERY seconds.
+STATE_NAME = "zustand.json"
+STATE_EVERY = 2.0
+#: Field paths (and everything below them) written to zustand.json. Left out on purpose: 3.2.1 (ship object
+#: name with its id), 6.2.3 (seat name) and every part not listed. Meanings: see Telemetrie/Befund_2026-11-29.md.
+STATE_KEEP = ((3, 2, 2), (3, 2, 4), (3, 2, 7), (3, 2, 8), (3, 2, 9), (4, 4), (4, 5),
+              (6, 1), (6, 2, 1), (6, 2, 2), (6, 2, 4), (6, 3))
+#: Windows autostart folder of the user and the name of the entry this program writes there.
+STARTUP_DIR = Path(os.environ.get("APPDATA") or HOME) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup"
+STARTUP_NAME = "SC-Kontostand-Rekorder.bat"
+#: The batch file the autostart entry starts (it picks the right Python).
+RECORDER_BAT = Path(__file__).resolve().with_name("Kontostand_aufzeichnen.bat")
 #: Usual install folders below a drive root; the one that contains LIVE wins.
 SC_SUBDIRS = (
     r"Program Files\Roberts Space Industries\StarCitizen",
@@ -301,6 +329,139 @@ def _walk(buf: bytes, prefix: tuple[int, ...], paths, out: dict) -> None:
         return
 
 
+def decode(buf: bytes, depth: int = 0) -> dict | None:
+    """Decode one protobuf message without a schema into {field number: value}; None if it is not one.
+
+    Integers stay int, 8-byte fields are read as double, 4-byte fields as float (the stream's gauges are
+    floats), length-delimited fields as a nested message when they parse as one and are not plain text,
+    else as text. A field that occurs more than once becomes a list.
+    """
+    out: dict = {}
+    i = 0
+    try:
+        while i < len(buf):
+            key, i = _varint(buf, i)
+            num, wire = key >> 3, key & 7
+            if num == 0:
+                return None
+            if wire == 0:
+                v, i = _varint(buf, i)
+            elif wire == 1:
+                v = round(struct.unpack_from("<d", buf, i)[0], 6)
+                i += 8
+            elif wire == 5:
+                v = round(struct.unpack_from("<f", buf, i)[0], 4)
+                i += 4
+            elif wire == 2:
+                ln, i = _varint(buf, i)
+                sub = buf[i:i + ln]
+                if len(sub) != ln:
+                    return None
+                i += ln
+                # Plain text (names) has no control characters; a nested message nearly always has
+                # (tags of the first fields, lengths, small numbers).
+                text = None
+                try:
+                    s = sub.decode("utf-8")
+                    if s and all(ord(ch) >= 32 for ch in s):
+                        text = s
+                except UnicodeDecodeError:
+                    text = None
+                inner = decode(sub, depth + 1) if text is None and depth < 8 else None
+                v = inner if inner is not None else (text if text is not None else sub.decode("utf-8", "replace"))
+            else:
+                return None
+            k = str(num)
+            if k in out:
+                out[k] = out[k] + [v] if isinstance(out[k], list) else [out[k], v]
+            else:
+                out[k] = v
+    except (IndexError, struct.error):
+        return None
+    return out
+
+
+def keep(tree: dict, paths=STATE_KEEP, prefix: tuple[int, ...] = ()) -> dict:
+    """Only the parts of a decoded message that lie on (or below) the wanted paths."""
+    out: dict = {}
+    for k, v in tree.items():
+        here = prefix + (int(k),)
+        if any(here[:len(p)] == p for p in paths):
+            out[k] = v
+        elif any(p[:len(here)] == here for p in paths):
+            subs = [x for x in (v if isinstance(v, list) else [v]) if isinstance(x, dict)]
+            got = [s for s in (keep(x, paths, here) for x in subs) if s]
+            if got:
+                out[k] = got if isinstance(v, list) else got[0]
+    return out
+
+
+def write_state(path: Path, data: dict) -> bool:
+    """Replace zustand.json in one step (temp file, then rename). A file the browser holds open is skipped."""
+    tmp = path.with_suffix(".tmp")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp.write_text(json.dumps({"v": 1, "t": now(), **data}, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, path)
+        return True
+    except OSError:
+        return False
+
+
+def startup_entry(folder: Path | None = None) -> Path:
+    return (folder or STARTUP_DIR) / STARTUP_NAME
+
+
+def autostart_on(folder: Path | None = None, bat: Path | None = None) -> Path:
+    """Write the autostart entry: start Kontostand_aufzeichnen.bat minimised from where it lies now."""
+    entry = startup_entry(folder)
+    entry.parent.mkdir(parents=True, exist_ok=True)
+    bat = bat or RECORDER_BAT
+    entry.write_text("@echo off\r\nrem Angelegt von kontostand_aufzeichnen.py (SC Kontostand-Rekorder), "
+                     "abschalten mit Rekorder_Autostart.bat\r\nchcp 65001 >nul\r\n"
+                     f'start "SC Kontostand-Aufzeichnung" /min "{bat}"\r\n', encoding="utf-8")
+    return entry
+
+
+def autostart_off(folder: Path | None = None) -> bool:
+    entry = startup_entry(folder)
+    try:
+        entry.unlink()
+        return True
+    except FileNotFoundError:
+        return False
+
+
+def autostart(mode: str, config: Path | None = None, folder: Path | None = None, ask=input) -> bool | None:
+    """Ask once (mode "erst"), ask again ("fragen") or set it ("an"/"aus"). Returns the new state.
+
+    With a stored "yes" the entry is rewritten on every start, so it follows the program when it moves.
+    """
+    cur = _load_config(config).get("autostart")
+    if mode == "erst" and cur is not None:
+        if cur:
+            autostart_on(folder)
+        return cur
+    if mode in ("an", "aus"):
+        want = mode == "an"
+    else:
+        state = "an" if cur else "aus" if cur is False else "noch nicht festgelegt"
+        try:
+            reply = ask(f"Soll die Aufzeichnung künftig automatisch mit Windows starten (minimiert)? "
+                        f"Derzeit: {state}. [j/N] ").strip().lower()
+        except EOFError:
+            return cur
+        want = reply in ("j", "ja", "y", "yes")
+    if want:
+        entry = autostart_on(folder)
+        print(f"Autostart an: {entry}")
+    else:
+        autostart_off(folder)
+        print("Autostart aus." + (" Ändern jederzeit mit Rekorder_Autostart.bat." if mode != "aus" else ""))
+    _save_config({"autostart": want}, config)
+    return want
+
+
 def now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -312,13 +473,20 @@ def write_line(path: Path, row: dict) -> None:
 
 
 def record(path: Path, grpc) -> None:
-    """Read the stream until it ends; write a line whenever balance or ship class changes."""
+    """Read the stream until it ends; write a line whenever balance or ship class changes, and the live
+    snapshot (zustand.json next to the file) about every STATE_EVERY seconds."""
     call = grpc.insecure_channel(HOST).unary_stream(
         METHOD, request_serializer=lambda x: x, response_deserializer=lambda b: b)
     last: tuple | None = None
     since = time.time()
     warned = connected = False
+    state, state_at = path.with_name(STATE_NAME), 0.0
     for raw in call(b""):
+        if time.time() - state_at >= STATE_EVERY:
+            tree = decode(raw)
+            if tree is not None:
+                write_state(state, {"verbunden": True, "d": keep(tree)})
+            state_at = time.time()
         if not connected:  # mark the start only once data really arrives
             write_line(path, {"t": now(), "verbunden": True})
             print("Verbunden – warte auf den Kontostand …")
@@ -350,10 +518,17 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--datei", type=Path, default=None, help="Ziel nur für diesen Lauf")
     ap.add_argument("--waehlen", action="store_true", help="Speicherort per Ordnerauswahl festlegen und merken")
+    ap.add_argument("--autostart", choices=("fragen", "an", "aus"), default=None,
+                    help="Autostart mit Windows neu festlegen (fragen) oder direkt an/aus schalten")
     a = ap.parse_args(argv)
+    if a.autostart:
+        autostart(a.autostart)
+        return 0
     target, why = resolve(a.datei)
     if a.waehlen:
         return choose_folder(target)
+    if sys.stdin is not None and sys.stdin.isatty():
+        autostart("erst")
     if a.datei is None and adopt_old(target):
         print(f"Bisherige Datei übernommen: {OLD_FILE} → {target} (die alte bleibt liegen).")
         print("Im Reiter „Sitzungen“ einmal die neue Datei laden.")
@@ -378,11 +553,13 @@ def main(argv: list[str]) -> int:
             record(target, grpc)
             print("Spiel beendet oder Strom abgerissen – warte auf das Spiel …")
         except KeyboardInterrupt:
+            write_state(target.with_name(STATE_NAME), {"verbunden": False})
             print("\nBeendet.")
             return 0
         except grpc.RpcError as e:
             if e.code() != grpc.StatusCode.UNAVAILABLE:
                 print(f"Telemetrie-Fehler: {e.code().name} – neuer Versuch in 10 s")
+        write_state(target.with_name(STATE_NAME), {"verbunden": False})
         try:
             time.sleep(10)
         except KeyboardInterrupt:

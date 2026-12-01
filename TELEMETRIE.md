@@ -77,7 +77,7 @@ Du brauchst Windows und Python 3.10 oder neuer.
 
 1. **Python prüfen.** Öffne PowerShell und tipp `py --version`. Steht dort 3.10 oder höher, geht es weiter mit Schritt 2. Sonst installiere Python von [python.org](https://www.python.org/downloads/) und hak dabei „Add python.exe to PATH“ an, oder tipp in PowerShell `winget install Python.Python.3.12`.
 2. **Paket holen.** Öffne den [Handels-Planer](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/) oder das [SC Cockpit](https://jaegerfeld.github.io/sc-cockpit/) (Bereich **Pilot**), dann den Reiter **Sitzungen**, und klick **⬇ Kontostand-Rekorder (Windows)**. Oder lade direkt [SC_Kontostand_Rekorder.zip](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/SC_Kontostand_Rekorder.zip).
-3. **Entpacken.** Entpack den Ordner `SC-Kontostand-Rekorder` an einen festen Platz, zum Beispiel unter Dokumente. Darin liegen drei Startdateien, das Programm, diese Beschreibung und die Lizenz.
+3. **Entpacken.** Entpack den Ordner `SC-Kontostand-Rekorder` an einen festen Platz, zum Beispiel unter Dokumente. Darin liegen vier Startdateien, das Programm, diese Beschreibung und die Lizenz.
 4. **Einrichten.** Doppelklick auf `Telemetrie_einrichten.bat`. Das Fenster arbeitet drei Schritte ab und meldet jeden:
    - `[1/3]` legt eine eigene Python-Umgebung unter `%USERPROFILE%\.venvs\sc-telemetrie` an. Dein übriges Python bleibt unberührt.
    - `[2/3]` installiert dort das Paket `grpcio`, das den Datenstrom lesen kann. Dafür braucht es Internet.
@@ -152,6 +152,8 @@ Dieser Teil braucht nur das Game.log, keinen Rekorder.
 | `Kontostand_Speicherort_waehlen.bat` | Öffnet eine Ordnerauswahl. Die Wahl bleibt gespeichert (in `%APPDATA%\SC-Cockpit\rekorder.json`) und gilt vor dem Standard. Liegt am bisherigen Ort schon eine Datei, wird sie mitkopiert. |
 | Umzug des Spiels | Das Programm merkt sich die zuletzt beschriebene Datei. Liegt das Ziel beim nächsten Start woanders (neuer LIVE-Ordner, anderer gewählter Ordner), übernimmt es den bisherigen Verlauf einmal in die neue Datei, nach Zeit sortiert, und sagt es im Fenster. Die alte Datei bleibt liegen. Fehlt der gewählte Ordner, schreibt es neben den gefundenen LIVE-Ordner und nennt den Grund. Im Reiter **Sitzungen** dann „Andere Kontostand-Datei …“ und die neue Datei wählen; endet die geladene Datei lange vor der neuesten Sitzung, weist die Seite darauf hin. |
 | `Kontostand_aufzeichnen.bat --datei D:\pfad\kontostand.jsonl` | Anderer Ort nur für diesen einen Lauf, ohne die gemerkte Wahl zu ändern. |
+| Autostart (ab 1.46.0) | Beim ersten Start fragt das Fenster einmal: „Soll die Aufzeichnung künftig automatisch mit Windows starten (minimiert)? [j/N]“. Bei **j** legt es im Autostart-Ordner von Windows (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\SC-Kontostand-Rekorder.bat`) einen Eintrag an. Er startet `Kontostand_aufzeichnen.bat` nach dem Anmelden minimiert, das Fenster wartet dann auf das Spiel. Bei jedem Start zeigt der Eintrag wieder auf den aktuellen Ordner, auch wenn du den Rekorder verschoben hast. Die Antwort steht in `rekorder.json`. |
+| `Rekorder_Autostart.bat` | Fragt erneut und schaltet den Autostart an oder ab. Ohne Rückfrage geht es mit `Kontostand_aufzeichnen.bat --autostart an` oder `--autostart aus`. |
 | Alte Datei unter `%USERPROFILE%\SC-Cockpit\` (bis Version 1.35.0) | Wird beim ersten Start einmal an den neuen Ort kopiert. Die alte bleibt liegen. |
 
 Die Reihenfolge ist: `--datei`, dann der gewählte Ordner, dann neben LIVE, dann `%LOCALAPPDATA%`.
@@ -169,6 +171,15 @@ Jede Zeile ist ein JSON-Objekt, die Zeiten in UTC (Beispielwerte):
 - `verbunden` markiert den Beginn eines Datenstroms, also meist einen Spielstart.
 - Eine neue Zeile entsteht, wenn sich Kontostand **oder** Schiffsklasse ändern. Wechselst du nur das Schiff, steht dieselbe Zahl mit anderem Schiff da.
 - Die Datei wächst langsam, um eine Zeile je Änderung. Du kannst sie jederzeit löschen. Dann beginnt der Verlauf neu, und ältere Sitzungen zeigen „Für diese Sitzung gibt es keine Kontostand-Aufzeichnung.“.
+
+### Die Datei `zustand.json` (ab 1.46.0)
+
+Neben `kontostand.jsonl` schreibt der Rekorder etwa alle 2 Sekunden `zustand.json`: den letzten Stand aus dem Datenstrom für die Bordanzeige des SC Cockpits. Die Datei wird jedes Mal ersetzt, sie wächst nicht.
+
+- Enthalten sind nur diese Teile des Stroms, als Baum nach Feldnummern: Schiffsklasse, Flugwerte (Treibstoff, Kurs, Warnleuchten), Energiegruppen, Waffen, Täuschkörper, Vitalwerte, Haltung, Kontostand und Umgebung.
+- **Nicht** enthalten sind der Objektname des Schiffs mit seiner Kennung, der Sitzname und alles andere.
+- Was die Feldnummern bedeuten, haben wir in einem Probelauf am 29.11. erschlossen, nicht aus einer Dokumentation. Die Zuordnung steckt im Cockpit. Verschiebt ein Patch ein Feld, zeigt die Bordanzeige dort nichts oder Unsinn, bis wir sie anpassen.
+- `"verbunden": false` heißt: Das Spiel ist beendet oder der Strom abgerissen. Ist `t` älter als ein paar Sekunden, läuft der Rekorder nicht.
 
 ### Im Reiter Sitzungen
 
@@ -206,7 +217,7 @@ Das Logbuch merkt sich, was übernommen oder verworfen wurde. Liest du denselben
 ## Datenschutz
 
 - Der Datenstrom geht nur über `127.0.0.1`, also innerhalb deines Rechners.
-- Der Rekorder schreibt nur **Uhrzeit, Kontostand und Schiffsklasse**. Den Spielernamen und die Kennungen, die der Strom auch enthält, schreibt er nicht. Er sendet nichts ins Internet. Nur beim Einrichten lädt `pip` das Paket `grpcio` herunter.
+- Der Rekorder schreibt in `kontostand.jsonl` nur **Uhrzeit, Kontostand und Schiffsklasse**, in `zustand.json` nur die oben genannten Teile. Den Spielernamen und die Kennungen, die der Strom auch enthält, schreibt er nicht. Er sendet nichts ins Internet. Nur beim Einrichten lädt `pip` das Paket `grpcio` herunter.
 - Die Webseite liest Game.log und `kontostand.jsonl` nur in deinem Browser. Gespeichert wird im Browser (Logbuch, Messung, Zwischenspeicher der Sitzungen), nicht auf einem Server.
 - Teilst du Screenshots oder Dateien, denk daran: Das Game.log enthält Spielernamen, Account und Serveradressen.
 
@@ -220,9 +231,10 @@ Diese Schritte haben wir nicht selbst durchgespielt. Sie kehren aber genau um, w
    ```
    Danach den Launcher wieder über das Infobereich-Symbol beenden und neu starten. Die Variable nur auf `false` zu setzen, haben wir nicht geprüft.
 2. **Python-Umgebung entfernen:** den Ordner `%USERPROFILE%\.venvs\sc-telemetrie` löschen.
-3. **Gemerkten Speicherort entfernen:** `%APPDATA%\SC-Cockpit\rekorder.json` löschen.
-4. **Aufzeichnung entfernen:** die `kontostand.jsonl` löschen (Ort wie oben).
-5. **Im Browser:** Im Fracht-Logbuch **Abgleich ausschalten**. Die Messung verwirfst du mit **Messung verwerfen**.
+3. **Autostart aus:** `Rekorder_Autostart.bat` und mit **n** antworten, oder `SC-Kontostand-Rekorder.bat` aus dem Autostart-Ordner löschen (Windows-Taste + R, `shell:startup`).
+4. **Gemerkten Speicherort und Autostart-Antwort entfernen:** `%APPDATA%\SC-Cockpit\rekorder.json` löschen.
+5. **Aufzeichnung entfernen:** `kontostand.jsonl` und `zustand.json` löschen (Ort wie oben).
+6. **Im Browser:** Im Fracht-Logbuch **Abgleich ausschalten**. Die Messung verwirfst du mit **Messung verwerfen**.
 
 ## Grenzen und Ausblick
 
