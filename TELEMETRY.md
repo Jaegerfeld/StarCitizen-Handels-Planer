@@ -186,7 +186,7 @@ Next to `kontostand.jsonl` the recorder writes `zustand.json` about every 2 seco
 | Button | Effect |
 |---|---|
 | **📁 Load log folder …** | Reads Game.log and the newest logs from `logbackups`, at most 25 files in all. |
-| **📌 Remember folder …** | Remembers the folder for good (Chrome and Edge). If Star Citizen is under `C:\Program Files`, Chrome does not allow this; then you load again on every visit. |
+| **📌 Remember folder …** | Remembers the folder for good (Chrome and Edge). If Star Citizen is under `C:\Program Files`, Chrome does not allow this; then you load again on every visit. From 1.47.0 the `StarCitizen` folder above works too: logs then come from `LIVE` and the balance file from `SC-Cockpit` by themselves, and both are read again every 15 to 30 seconds when something changed. In the SC Cockpit the **📡 Data sources** box on the overview manages the same connections. |
 | **💰 Load balance file …** | Reads `kontostand.jsonl`. Chrome and Edge remember the file. |
 | **Measure from now**, **measure from here**, **Stop measuring**, **Discard measurement** | Set start and end of a measurement. The measurement stays saved in the browser until you discard it or start a new one. |
 

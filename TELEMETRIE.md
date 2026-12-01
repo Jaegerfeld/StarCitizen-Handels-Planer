@@ -186,7 +186,7 @@ Neben `kontostand.jsonl` schreibt der Rekorder etwa alle 2 Sekunden `zustand.jso
 | Knopf | Wirkung |
 |---|---|
 | **📁 Log-Ordner laden …** | Liest Game.log und die neuesten Logs aus `logbackups`, zusammen höchstens 25 Dateien. |
-| **📌 Ordner merken …** | Merkt den Ordner dauerhaft (Chrome und Edge). Liegt Star Citizen unter `C:\Program Files`, lässt Chrome das nicht zu. Dann lädst du bei jedem Besuch neu. |
+| **📌 Ordner merken …** | Merkt den Ordner dauerhaft (Chrome und Edge). Liegt Star Citizen unter `C:\Program Files`, lässt Chrome das nicht zu. Dann lädst du bei jedem Besuch neu. Ab 1.47.0 geht auch der Ordner `StarCitizen` darüber: Dann kommen Logs aus `LIVE` und die Kontostand-Datei aus `SC-Cockpit` von selbst, und beides wird alle 15 bis 30 Sekunden neu gelesen, wenn sich etwas geändert hat. Im SC Cockpit verwaltet das Feld **📡 Datenquellen** in der Übersicht dieselben Verbindungen. |
 | **💰 Kontostand-Datei laden …** | Liest `kontostand.jsonl`. Chrome und Edge merken sich die Datei. |
 | **Messung ab jetzt**, **ab hier messen**, **Messung beenden**, **Messung verwerfen** | Setzen Start und Ende einer Messung. Die Messung bleibt im Browser gespeichert, bis du sie verwirfst oder eine neue startest. |
 

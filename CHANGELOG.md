@@ -2,6 +2,17 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.47.0] – 2026-12-01
+
+### Hinzugefügt
+- **Sitzungen: Ordner „StarCitizen“ statt LIVE.** „Ordner merken …“ nimmt jetzt auch den Ordner `StarCitizen` (darüber). Die Seite liest dann die Logs aus `LIVE` (sonst `PTU`) und findet die Kontostand-Datei des Rekorders in `SC-Cockpit\kontostand.jsonl` von selbst. Eine einzeln gewählte Kontostand-Datei geht weiter vor.
+- **Automatisch neu lesen.** Mit gemerktem Ordner und Erlaubnis liest der Reiter die Kontostand-Datei alle 15 Sekunden und die Logs alle 30 Sekunden neu, jeweils nur, wenn sich eine Datei geändert hat und die Seite sichtbar ist. „Neu einlesen“ braucht es dafür nicht mehr.
+- TELEMETRIE.md/TELEMETRY.md, ANLEITUNG und MANUAL beschreiben den Ordner `StarCitizen` und das automatische Lesen.
+- Schnittstelle für die Datenquellen des SC Cockpits (ab 0.25.0): Zustand der Quellen, Ordner setzen, alle Erlaubnisse in einem Klick, Kontostand aus dem Ordner oder als eigene Datei, Dateien aus `SC-Cockpit\` (für `zustand.json`).
+
+### Behoben
+- Im SC Cockpit suchten die Reiter Sitzungen und Ruf ihre Elemente im ganzen Dokument. Lief das Einlesen noch, während schon ein anderer Bereich offen war, gab es Fehler in der Konsole („Cannot read properties of null“). Beide suchen jetzt in ihrer eigenen Ansicht.
+
 ## [1.46.0] – 2026-12-01
 
 ### Hinzugefügt

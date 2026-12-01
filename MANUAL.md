@@ -134,7 +134,7 @@ Goal: you see per organisation how far you are from the next rank.
 
 ### Why do I have to load the log folder every time?
 
-If Star Citizen is installed under `C:\Program Files` (the default), Chrome does not allow lasting access. If it is elsewhere, **Remember folder …** links the folder for good (Chrome and Edge only). The tab reads the newest 25 log files.
+If Star Citizen is installed under `C:\Program Files` (the default), Chrome does not allow lasting access. If it is elsewhere, **Remember folder …** links the folder for good (Chrome and Edge only). Best pick the `StarCitizen` folder (it holds `LIVE` and `SC-Cockpit`): the tab then also finds the recorder's balance file by itself and reads logs and balance again every 15 to 30 seconds, without **Read again**. The tab reads the newest 25 log files.
 
 ### How much did a session really earn me?
 
