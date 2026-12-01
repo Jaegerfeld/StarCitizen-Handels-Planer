@@ -312,7 +312,10 @@ const cleanFav=a=>Array.isArray(a)?[...new Set(a.filter(h=>cleanHome(h)))]:[];
 const cleanAt=o=>{const out={}; if(o&&typeof o==='object') for(const k in o){const v=o[k]; if(v&&cleanHome(v.l)) out[String(k)]={l:v.l,t:typeof v.t==='string'?v.t:''};} return out;};
 // Trades from the log: on = from when they are offered (switch-on time), auto = take ready ones without asking,
 // done = keys taken over ('u') or dropped ('x'); keys older than 120 days are forgotten (they are past "on" anyway).
-const cleanLg=o=>{const out={on:null,auto:false,done:{},inv:{}}; if(!o||typeof o!=='object') return out;
+// box: what each SCU box holds (from the log) and in which storage it was counted; fok: hide consumables.
+const cleanBox=o=>{const out={}; if(!o||typeof o!=='object') return out; for(const id of Object.keys(o).slice(-60)){const b=o[id]; if(!b||typeof b!=='object') continue;
+  const it={}; if(b.it&&typeof b.it==='object') for(const c in b.it) if(b.it[c]>0) it[c]=Math.floor(b.it[c]); out[String(id)]={c:String(b.c||''),it,l:cleanHome(b.l)?b.l:null};} return out;};
+const cleanLg=o=>{const out={on:null,auto:false,done:{},inv:{},box:{},fok:true}; if(!o||typeof o!=='object') return out; out.box=cleanBox(o.box); out.fok=o.fok!==false;
   if(typeof o.on==='string') out.on=o.on; out.auto=!!o.auto; const lim=new Date(Date.now()-120*864e5).toISOString();
   // Inventory: item events count from ion on (set when they arrived, so older ones do not flood in); inv: storage
   // number of the game -> ledger place, confirmed once by the player.
@@ -622,30 +625,62 @@ let IGF='all';
 const IKEY='scha_logitems_v1', IED={};
 function logItems(){try{const o=JSON.parse(localStorage.getItem(IKEY)||'null'); return o&&Array.isArray(o.ev)?o:null;}catch(e){return null;}}
 function iPending(){const o=logItems(); if(!o||!S.lg.on) return []; const from=S.lg.ion||S.lg.on;
-  return o.ev.filter(e=>e&&e.k&&e.t>=from&&!S.lg.done[e.k]&&Array.isArray(e.it)&&(e.it.length||e.u>0));}
+  return o.ev.filter(e=>e&&e.k&&e.t>=from&&!S.lg.done[e.k]&&Array.isArray(e.it)&&(e.it.length||e.u>0||e.kind==='boxat'));}
+/* SCU boxes: the log tells what goes into a box and out of it, and when it is opened at a storage terminal; not how
+   it got there (the freight elevator writes nothing). boxSync keeps S.lg.box up to date without asking; a box seen in
+   a storage is offered once ("boxat"), then its content counts there like stored items. */
+const boxOf=id=>S.lg.box[id]||(S.lg.box[id]={c:'',it:{},l:null});
+const boxAdd=(b,it,sg)=>{for(const [c,n] of it){b.it[c]=(b.it[c]||0)+sg*n; if(b.it[c]<=0) delete b.it[c];}};
+const boxName=c=>{const n=(/(\d+)SCU/i.exec(c||'')||[])[1]; return n?T(`Box ${n} SCU`,`${n} SCU box`):T('Box','Box');};
+const boxList=b=>Object.entries(b.it);
+function boxSync(){const o=logItems(); if(!o||!S.lg.on) return false; const from=S.lg.ion||S.lg.on; let ch=false;
+  for(const e of o.ev){if(!e||!e.k||e.t<from||S.lg.done[e.k]) continue;
+    if(e.kind==='bin'||e.kind==='bout'){const b=boxOf(e.box); if(e.cls) b.c=e.cls; boxAdd(b,e.it,e.kind==='bin'?1:-1); S.lg.done[e.k]='u'; ch=true; continue;}
+    // A storage move from/into a box already counted in that storage only moves things inside it: no stock change.
+    if(e.bx&&S.lg.box[e.bx]&&S.lg.box[e.bx].l&&e.inv&&S.lg.inv[e.inv]===S.lg.box[e.bx].l){boxAdd(S.lg.box[e.bx],e.it,e.kind==='in'?-1:1); S.lg.done[e.k]='u'; ch=true; continue;}
+    if(e.kind==='boxat'){const b=boxOf(e.box); if(e.cls) b.c=e.cls; const l=e.inv?S.lg.inv[e.inv]:null;
+      if(l&&b.l===l||!boxList(b).length){if(l) b.l=l; S.lg.done[e.k]='u'; ch=true;}}}
+  if(ch) save(); return ch;}
+// Consumables (ammunition, food, medicine): with fok on, the box leaves them out; the important items stay.
+const isCons=c=>{const x=kItem(c); return !!x&&(x[3]==='essen'||(x[3]==='waffe'&&/^(Magazine|Grenade)$/.test(x[4]||'')));};
+const iImportant=e=>e.kind==='boxat'?boxList(S.lg.box[e.box]||{it:{}}).some(([c])=>!isCons(c)):e.u>0||e.it.some(([c])=>!isCons(c));
+const iShown=()=>{const l=iPending(); return S.lg.fok&&KAT?l.filter(iImportant):l;};
 // Stock at a place for picking what an elevator order took out (the log gives only the count): key -> name.
 const stockAt=l=>{const m=new Map(); for(const y of S.items) if(y.l===l&&y.k&&!m.has(y.k.toLowerCase())) m.set(y.k.toLowerCase(),[y.k,y.n]); return [...m.values()];};
 // Picked items of an event as [[class,n]] (choice '-' = not in the inventory, nothing taken off).
-const iPicks=e=>{const p=((IED[e.k]||{}).p||[]).filter(c=>c&&c!=='-'), m={}; for(const c of p) m[c]=(m[c]||0)+1; return Object.entries(m);};
-const iAll=e=>{const m=new Map(e.it.map(([c,n])=>[c,n])); for(const [c,n] of iPicks(e)) m.set(c,(m.get(c)||0)+n); return [...m.entries()];};
+// Each unnamed stack: the chosen item and how many pieces (default 1).
+const iPicks=e=>{const ed=IED[e.k]||{}, p=ed.p||[], q=ed.q||[], m={}; p.forEach((c,i)=>{if(c&&c!=='-'&&!c.startsWith('box:')) m[c]=(m[c]||0)+Math.max(1,Math.floor(+q[i]||1));}); return Object.entries(m);};
+// Boxes chosen for unnamed elevator stacks: their content leaves the storage with them.
+const iBoxPicks=e=>[...new Set(((IED[e.k]||{}).p||[]).filter(c=>c&&c.startsWith('box:')).map(c=>c.slice(4)))];
+const iAll=e=>{const m=new Map(e.it.map(([c,n])=>[c,n])); for(const [c,n] of iPicks(e)) m.set(c,(m.get(c)||0)+n);
+  for(const id of iBoxPicks(e)) for(const [c,n] of boxList(S.lg.box[id]||{it:{}})) m.set(c,(m.get(c)||0)+n); return [...m.entries()];};
 const clsName=c=>{const x=kItem(c); return x?kName(x):String(c).replace(/_/g,' ');};
 const haveAt=(l,c)=>S.items.filter(y=>y.l===l&&String(y.k||'').toLowerCase()===String(c).toLowerCase()).reduce((a,y)=>a+y.c,0);
 // Where an event happened and what it still needs: a buy goes to the storage of the place of the session; a move
 // names the storage by number (learned once, G-D6); taking out more than is listed asks first (G-D7).
 function iState(e){const ed=IED[e.k]||{}, need=[]; let l=ed.l||null, sug=null;
-  if(e.kind==='buy'){if(!l&&e.pl&&PL[e.pl]) l='p:'+e.pl;}
+  if(e.kind==='boxat'){if(!l&&e.inv&&S.lg.inv[e.inv]) l=S.lg.inv[e.inv]; if(!l){sug=e.pl&&PL[e.pl]?'p:'+e.pl:null; need.push('inv');} return {l,need,sug,miss:[]};}
+  if(e.kind==='buy'){if(!ed.dest) need.push('dest'); if(ed.dest==='bag') return {l:null,need,sug,miss:[],bag:true}; if(!l&&e.pl&&PL[e.pl]) l='p:'+e.pl;}
   else if(!l&&e.inv&&S.lg.inv[e.inv]) l=S.lg.inv[e.inv];
   if(!l){sug=e.pl&&PL[e.pl]?'p:'+e.pl:null; need.push(e.kind!=='buy'&&e.inv?'inv':'loc');}
   const miss=e.kind==='out'&&l?e.it.filter(([c,n])=>haveAt(l,c)<n):[];
   if(miss.length&&!ed.ok) need.push('alt');
   if(e.u>0&&l&&((ed.p||[]).filter(Boolean).length<e.u)) need.push('pick');
   return {l,need,sug,miss};}
-function iApply(e,st){const l=st.l, all=iAll(e), unk=e.u>0?e.u-iPicks(e).reduce((a,x)=>a+x[1],0):0;
-  const txt=all.map(([c,n])=>`${n}× ${clsName(c)}`).concat(unk>0?[T(`${unk}× nicht im Inventar`,`${unk}× not in the inventory`)]:[]).join(', ');
+function iApply(e,st){if(e.kind==='boxat'){const b=boxOf(e.box), it=boxList(b), txt=it.map(([c,n])=>`${n}× ${clsName(c)}`).join(', ');
+    if(b.l&&b.l!==st.l) for(const [c,n] of it){let rest=n; for(const y of S.items.filter(y=>y.l===b.l&&String(y.k||'').toLowerCase()===c.toLowerCase())){const d=Math.min(y.c,rest); y.c-=d; rest-=d; if(!rest) break;}}
+    for(const [c,n] of it){const y=S.items.find(y=>y.l===st.l&&String(y.k||'').toLowerCase()===c.toLowerCase()&&!y.q); if(y) y.c+=n; else S.items.push({l:st.l,n:clsName(c),k:c,c:n});}
+    S.items=S.items.filter(y=>y.c>0); b.l=st.l; S.lg.done[e.k]='u';
+    log(T(`Aus dem Log: ${boxName(b.c)} im Lager ${locName(st.l)}, Inhalt übernommen: ${txt}`,`From the log: ${boxName(b.c)} in storage ${locName(st.l)}, content taken over: ${txt}`)); return;}
+  for(const id of iBoxPicks(e)) if(S.lg.box[id]) S.lg.box[id].l=null;
+  if(e.bx) boxAdd(boxOf(e.bx),e.it,e.kind==='in'?-1:1);
+  const l=st.l, all=iAll(e), unk=e.u>0?((IED[e.k]||{}).p||[]).filter(c=>c==='-').length:0;
+  const txt=all.map(([c,n])=>`${n}× ${clsName(c)}`).concat(unk>0?[T(`${unk} ${unk===1?'Stapel':'Stapel'} nicht im Inventar`,`${unk} ${unk===1?'stack':'stacks'} not in the inventory`)]:[]).join(', ');
   if(e.kind==='out'){for(const [c,n] of all){let rest=n;
       for(const y of S.items.filter(y=>y.l===l&&String(y.k||'').toLowerCase()===c.toLowerCase())){const d=Math.min(y.c,rest); y.c-=d; rest-=d; if(!rest) break;}}
     S.items=S.items.filter(y=>y.c>0);
     log(T(`Aus dem Log: ausgelagert ${txt} ← ${locName(l)}${e.via==='aufzug'?' (Frachtaufzug)':''}`,`From the log: taken out ${txt} ← ${locName(l)}${e.via==='aufzug'?' (freight elevator)':''}`));}
+  else if(st.bag) log(T(`Aus dem Log: gekauft ${txt} für ${nf(e.v)} aUEC, getragen (nicht im Lager)`,`From the log: bought ${txt} for ${nf(e.v)} aUEC, carried (not in storage)`));
   else{const each=e.kind==='buy'&&e.v&&e.it[0]?Math.round(e.v/Math.max(1,e.it[0][1])):0;
     for(const [c,n] of e.it){const y=S.items.find(y=>y.l===l&&String(y.k||'').toLowerCase()===c.toLowerCase()&&!y.q);
       if(y){y.c+=n; if(each) y.bp=each;} else S.items.push({l,n:clsName(c),k:c,c:n,...(each?{bp:each}:{})});}
@@ -657,25 +692,32 @@ function iTake(list,auto){if(!list.some(e=>!iState(e).need.length)) return false
   snap(); const go=[]; for(const e of [...list].sort((a,b)=>a.t.localeCompare(b.t))){const st=iState(e); if(st.need.length) continue; iApply(e,st); delete IED[e.k]; go.push(e);}
   save(); render();
   toastUndo((auto?T('Automatisch aus dem Log übernommen: ','Taken over from the log automatically: '):T('Aus dem Log übernommen: ','Taken over from the log: '))+`${go.length} ${T(go.length===1?'Bewegung':'Bewegungen',go.length===1?'movement':'movements')}`); return true;}
-function iAuto(){if(!S.lg.on||!S.lg.auto) return false; return iTake(iPending(),true);}
-function iRow(e,st){const k=esc(e.k), icon={buy:'🛒',in:'⬇',out:'⬆'}[e.kind];
+function iAuto(){if(!S.lg.on) return false; const ch=boxSync(); if(!S.lg.auto) return false; return iTake(iShown(),true)||(ch&&false);}
+function iRow(e,st){const k=esc(e.k), icon={buy:'🛒',in:'⬇',out:'⬆',boxat:'📦'}[e.kind];
+  if(e.kind==='boxat'){const b=S.lg.box[e.box]||{it:{}}, items=boxList(b).map(([c,n])=>`${nf(n)}× ${esc(clsName(c))}`).join(', ');
+    const inv=st.need.includes('inv')?`<label>${T(`Lager Nr. ${esc(e.inv)} – welche Station?`,`Storage no. ${esc(e.inv)} – which station?`)}<select data-iinvsel="${k}"><option value="">${T('bitte wählen','please choose')}</option>${placeOptions((IED[e.k]||{}).s||st.sug)}</select></label><button type="button" class="btn" data-iinv="${k}">✓ ${T('Merken','Remember')}</button>`:'';
+    return `<li class="lb-tr"><div class="lb-trx"><small>${lgTime(e.t)}</small> <b>📦 ${T(`${boxName(b.c)} im Lager geöffnet`,`${boxName(b.c)} opened in storage`)}: ${items}</b>${st.l?' · '+esc(locName(st.l)):''}</div>
+      <p class="lb-need">${T('Der Inhalt stammt aus dem Log (eingelegt, herausgenommen). Übernehmen zählt ihn in diesem Lager.','The content comes from the log (put in, taken out). Taking over counts it in this storage.')}${b.l&&st.l&&b.l!==st.l?' '+T(`Bisher gezählt in ${esc(locName(b.l))}, dort wird er abgezogen.`,`So far counted in ${esc(locName(b.l))}; it is taken off there.`):''}</p>${inv}
+      <button type="button" class="btn" data-itake="${k}"${st.need.length?' disabled':''}>${T('Übernehmen','Take over')}</button><button type="button" class="lb-quiet" data-idrop="${k}">${T('Verwerfen','Drop')}</button></li>`;}
   const what=e.kind==='buy'?T('Kauf','Buy'):e.kind==='in'?T('Eingelagert','Stored'):e.via==='aufzug'?T('Ausgelagert (Frachtaufzug)','Taken out (freight elevator)'):T('Ausgelagert','Taken out');
-  const items=e.it.map(([c,n])=>`${nf(n)}× ${esc(clsName(c))}`).concat(e.u>0?[T(`${e.u} ${e.u===1?'Gegenstand':'Gegenstände'} ohne Namen im Log`,`${e.u} ${e.u===1?'item':'items'} without a name in the log`)]:[]).join(', ');
+  const items=e.it.map(([c,n])=>`${nf(n)}× ${esc(clsName(c))}`).concat(e.u>0?[T(`${e.u} Stapel ohne Namen im Log`,`${e.u} ${e.u===1?'stack':'stacks'} without a name in the log`)]:[]).join(', ');
   const where=st.l?' · '+esc(locName(st.l)):'', extra=e.kind==='buy'&&e.v?` · ${nf(e.v)} aUEC`:'';
   let inputs='';
   if(st.need.includes('inv')) inputs+=`<label>${T(`Lager Nr. ${esc(e.inv)} – welche Station?`,`Storage no. ${esc(e.inv)} – which station?`)}<select data-iinvsel="${k}"><option value="">${T('bitte wählen','please choose')}</option>${placeOptions((IED[e.k]||{}).s||st.sug)}</select></label><button type="button" class="btn" data-iinv="${k}">✓ ${T('Merken','Remember')}</button>`;
   else if(st.need.includes('loc')) inputs+=`<label>${T('Ort','Place')}<select data-iloc="${k}"><option value="">${T('bitte wählen','please choose')}</option>${placeOptions((IED[e.k]||{}).l||st.sug)}</select></label>`;
-  if(e.u>0&&st.l){const opts=stockAt(st.l), p=(IED[e.k]||{}).p||[];
-    inputs+=`<p class="lb-need">${T('Welche? Das Spiel nennt hier nur die Anzahl.','Which ones? The game logs only the count here.')}</p>`+Array.from({length:e.u},(_,i)=>`<label>${T('Gegenstand','Item')} ${i+1}<select data-ipick="${k}" data-i="${i}"><option value="">${T('bitte wählen','please choose')}</option>${opts.map(([c,n])=>`<option value="${esc(c)}"${p[i]===c?' selected':''}>${esc(clsName(c)||n)}</option>`).join('')}<option value="-"${p[i]==='-'?' selected':''}>${T('steht nicht im Inventar','not in the inventory')}</option></select></label>`).join('');}
+  if(e.u>0&&st.l){const opts=stockAt(st.l), p=(IED[e.k]||{}).p||[], q=(IED[e.k]||{}).q||[];
+    inputs+=`<p class="lb-need">${T('Welche? Das Spiel nennt hier nur die Zahl der Stapel. Hebst du die Gegenstände im Spiel einzeln auf, erkennt die Seite sie selbst. Hast du sie per Aufzug wieder eingelagert, „Verwerfen“: Das Zurückschicken steht nicht im Log.','Which ones? The game logs only the number of stacks here. If you pick the items up one by one in the game, the page recognises them itself. If you sent them back down with the elevator, “Drop”: sending back is not in the log.')}</p>`+Array.from({length:e.u},(_,i)=>`<label>${T('Stück','Pieces')}<input type="number" min="1" step="1" inputmode="numeric" class="lb-qty" data-ipq="${k}" data-i="${i}" value="${esc(q[i]||1)}"></label><label>${T('Stapel','Stack')} ${i+1}<select data-ipick="${k}" data-i="${i}"><option value="">${T('bitte wählen','please choose')}</option>${opts.map(([c,n])=>`<option value="${esc(c)}"${p[i]===c?' selected':''}>${esc(clsName(c)||n)}</option>`).join('')}${Object.entries(S.lg.box).filter(([,b])=>b.l===st.l&&boxList(b).length).map(([id,b])=>`<option value="box:${esc(id)}"${p[i]==='box:'+id?' selected':''}>📦 ${esc(boxName(b.c))} · ${esc(boxList(b).map(([c,n])=>`${n}× ${clsName(c)}`).join(', ').slice(0,60))}</option>`).join('')}<option value="-"${p[i]==='-'?' selected':''}>${T('steht nicht im Inventar','not in the inventory')}</option></select></label>`).join('');}
+  if(st.need.includes('dest')) inputs+=`<p class="lb-need">${T('Wohin ging der Kauf? Das wählst du am Kiosk, das Log nennt es nicht.','Where did the buy go? You choose that at the kiosk; the log does not say.')}</p><button type="button" class="btn" data-idest="lager" data-k="${k}">🏬 ${T('Ins Lager','Into storage')}${st.sug||st.l?' · '+esc(locName(st.l||st.sug)):''}</button><button type="button" class="btn" data-idest="bag" data-k="${k}">🎒 ${T('Getragen (Rucksack, Panzerung)','Carried (backpack, armour)')}</button>`;
   if(st.need.includes('alt')) inputs+=`<p class="lb-need">⚠ ${T(`Laut Inventar lag dort weniger: ${st.miss.map(([c,n])=>`${n}× ${esc(clsName(c))}`).join(', ')}. War das schon vorher dort?`,`Per the inventory there was less: ${st.miss.map(([c,n])=>`${n}× ${esc(clsName(c))}`).join(', ')}. Was it there before?`)} <button type="button" class="btn" data-iok="${k}">${T('Ja, übernehmen','Yes, take over')}</button></p>`;
   return `<li class="lb-tr"><div class="lb-trx"><small>${lgTime(e.t)}</small> <b>${icon} ${what}: ${items}</b>${where}${extra}</div>${inputs}
-    <button type="button" class="btn" data-itake="${k}"${st.need.length?' disabled':''}>${T('Übernehmen','Take over')}</button><button type="button" class="lb-quiet" data-idrop="${k}">${T('Verwerfen','Drop')}</button></li>`;}
+    ${st.need.includes('dest')?'':`<button type="button" class="btn" data-itake="${k}"${st.need.length?' disabled':''}>${T('Übernehmen','Take over')}</button>`}<button type="button" class="lb-quiet" data-idrop="${k}">${T('Verwerfen','Drop')}</button></li>`;}
 function iInboxHtml(){const o=logItems();
   if(!S.lg.on) return o&&o.ev.length?`<div class="lb-inbox quiet"><div class="lb-ibh"><span>📒 ${T('Der Reiter „Sitzungen“ erkennt Käufe im Laden sowie Ein- und Auslagern ins Stationslager im Game.log. Das Inventar kann sie dir zum Übernehmen anbieten, wie beim Fracht-Abgleich und mit demselben Schalter.','The “Sessions” tab recognises shop buys and storing into or taking out of a station storage in the game log. The inventory can offer them for you to take over, as with the cargo matching and with the same switch.')}</span><button type="button" class="btn pri" data-ilg="on">${T('Abgleich einschalten','Turn on')}</button></div></div>`:'';
-  const list=iPending();
-  if(!list.length) return `<div class="lb-inbox quiet"><div class="lb-ibh"><span>📒 ${T(`Abgleich mit dem Game.log an. Nichts Neues im Inventar${o?` (zuletzt gelesen ${hm(o.at)})`:''}.`,`Log matching on. Nothing new for the inventory${o?` (last read ${hm(o.at)})`:''}.`)}</span></div></div>`;
+  boxSync(); const all=iPending(), list=iShown(), hid=all.length-list.length;
+  const fok=`<label class="lb-auto"><input type="checkbox" data-ifok${S.lg.fok?' checked':''}> ${T('nur Wichtiges (ohne Munition, Essen, Medizin)','important only (no ammunition, food, medicine)')}</label>${hid?` <small>${T(`${hid} Verbrauchsgüter ausgeblendet`,`${hid} consumables hidden`)}</small>`:''}`;
+  if(!list.length) return `<div class="lb-inbox quiet"><div class="lb-ibh"><span>📒 ${T(`Abgleich mit dem Game.log an. Nichts Neues im Inventar${o?` (zuletzt gelesen ${hm(o.at)})`:''}.`,`Log matching on. Nothing new for the inventory${o?` (last read ${hm(o.at)})`:''}.`)}</span>${fok}</div></div>`;
   const st=list.map(iState), ready=st.filter(s=>!s.need.length).length;
-  return `<div class="lb-inbox"><div class="lb-ibh"><h3>📒 ${T('Aus dem Log erkannt','Recognised in the log')} (${list.length})</h3><label class="lb-auto"><input type="checkbox" data-ilga${S.lg.auto?' checked':''}> ${T('automatisch übernehmen','take over automatically')}</label><button type="button" class="btn pri" data-ilg="all"${ready?'':' disabled'}>${T(`Alle übernehmen (${ready})`,`Take over all (${ready})`)}</button></div>
+  return `<div class="lb-inbox"><div class="lb-ibh"><h3>📒 ${T('Aus dem Log erkannt','Recognised in the log')} (${list.length})</h3><label class="lb-auto"><input type="checkbox" data-ilga${S.lg.auto?' checked':''}> ${T('automatisch übernehmen','take over automatically')}</label><button type="button" class="btn pri" data-ilg="all"${ready?'':' disabled'}>${T(`Alle übernehmen (${ready})`,`Take over all (${ready})`)}</button>${fok}</div>
     <ol>${list.map((e,i)=>iRow(e,st[i])).join('')}</ol><div class="lb-ibf"><button type="button" class="lb-quiet" data-ilg="drop">${T('alle verwerfen','drop all')}</button></div></div>`;}
 // New item events from the sessions tab (this page or another tab): take what is ready, else redraw.
 document.addEventListener('sc:logitems',()=>{if(!iAuto()&&MODE==='items') render();});
@@ -1192,8 +1234,10 @@ view.addEventListener('submit',e=>{if(e.target.id==='lb-iform'){e.preventDefault
   if(e.target.classList.contains('lb-parkadd')){e.preventDefault(); const s=$l('parksel'); if(s&&s.value) park(s.value,e.target.dataset.loc);}});
 view.addEventListener('change',e=>{const s=e.target.closest('select[data-park]'); if(s) park(s.dataset.park,s.value||null);
   const il=e.target.closest('select[data-iloc]'); if(il){(IED[il.dataset.iloc]=IED[il.dataset.iloc]||{}).l=il.value||null; render(); return;}
+  const iq=e.target.closest('input[data-ipq]'); if(iq){const ed=IED[iq.dataset.ipq]=IED[iq.dataset.ipq]||{}; (ed.q=ed.q||[])[+iq.dataset.i]=Math.max(1,Math.floor(+iq.value||1)); return;}
   const ip=e.target.closest('select[data-ipick]'); if(ip){const ed=IED[ip.dataset.ipick]=IED[ip.dataset.ipick]||{}; (ed.p=ed.p||[])[+ip.dataset.i]=ip.value; render(); return;}
   const iv=e.target.closest('select[data-iinvsel]'); if(iv){(IED[iv.dataset.iinvsel]=IED[iv.dataset.iinvsel]||{}).s=iv.value||null; return;}  // only a choice until “Remember”
+  if(e.target.matches('[data-ifok]')){S.lg.fok=e.target.checked; save(); render(); return;}
   if(e.target.matches('[data-ilga]')){S.lg.auto=e.target.checked; save(); if(!iAuto()&&!lgAuto()) render();}});
 view.addEventListener('input',e=>{
   if(e.target.id==='lb-in'&&e.target.closest('#lb-iform')){itemSuggest(e.target.value);
@@ -1210,6 +1254,8 @@ view.addEventListener('click',e=>{const t=e.target;
   const g=t.closest('[data-grp]'); if(g){IGRP=g.dataset.grp; render(); return;}
   const gf=t.closest('[data-igf]'); if(gf){IGF=gf.dataset.igf; render(); view.querySelector(`[data-igf="${IGF}"]`)?.focus(); return;}
   // Inventory log box (ipick selects: see the change listener): take over, drop, remember a storage number, confirm what was there before.
+  const dd=t.closest('[data-idest]'); if(dd){const e=iPending().find(x=>x.k===dd.dataset.k); if(!e) return; (IED[e.k]=IED[e.k]||{}).dest=dd.dataset.idest;
+    if(!iState(e).need.length) iTake([e],false); else render(); return;}
   const it=t.closest('[data-itake]'); if(it&&!it.disabled){const e=iPending().find(x=>x.k===it.dataset.itake); if(e) iTake([e],false); return;}
   const id=t.closest('[data-idrop]'); if(id){const e=iPending().find(x=>x.k===id.dataset.idrop); if(!e) return; snap(); S.lg.done[e.k]='x'; delete IED[e.k];
     commit(T(`Aus dem Log verworfen: ${e.it.map(([c,n])=>`${n}× ${clsName(c)}`).join(', ')}`,`Dropped from the log: ${e.it.map(([c,n])=>`${n}× ${clsName(c)}`).join(', ')}`)); return;}
@@ -1218,8 +1264,8 @@ view.addEventListener('click',e=>{const t=e.target;
   const ok=t.closest('[data-iok]'); if(ok){(IED[ok.dataset.iok]=IED[ok.dataset.iok]||{}).ok=true; render(); return;}
   const il=t.closest('[data-ilg]'); if(il){const a=il.dataset.ilg;
     if(a==='on'){snap(); S.lg.on=new Date().toISOString(); S.lg.ion=new Date(Date.now()-864e5).toISOString(); S.lg.iv=2; commit(T('Abgleich mit dem Game.log eingeschaltet: Fracht ab jetzt, Inventar ab den letzten 24 Stunden','Log matching turned on: cargo from now on, inventory from the last 24 hours'));}
-    else if(a==='all') iTake(iPending(),false);
-    else if(a==='drop'){const list=iPending(); if(!list.length) return; snap(); for(const e of list){S.lg.done[e.k]='x'; delete IED[e.k];}
+    else if(a==='all') iTake(iShown(),false);
+    else if(a==='drop'){const list=iShown(); if(!list.length) return; snap(); for(const e of list){S.lg.done[e.k]='x'; delete IED[e.k];}
       commit(T(`Aus dem Log verworfen: ${list.length} ${list.length===1?'Bewegung':'Bewegungen'}`,`Dropped from the log: ${list.length} ${list.length===1?'movement':'movements'}`));}
     return;}
   if(t.closest('[data-iall]')){S.sel=null; IEDIT=null; IKEEP=false; save(); render(); return;}
