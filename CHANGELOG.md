@@ -2,6 +2,16 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.46.0] – 2026-12-01
+
+### Hinzugefügt
+- **Kontostand-Rekorder: Live-Zustand für die Bordanzeige.** Neben `kontostand.jsonl` schreibt der Rekorder etwa alle 2 Sekunden `zustand.json`, den letzten Stand aus dem Telemetrie-Strom: Schiffsklasse, Treibstoff und Flugwerte, Waffen, Täuschkörper, Vitalwerte, Haltung, Kontostand und Umgebung. Die Feldbedeutungen legt das SC Cockpit fest (ab 0.24.0). Objektname mit Kennung und Sitzname werden nicht geschrieben. Endet der Strom, steht `"verbunden": false` in der Datei.
+- **Autostart mit Windows.** Beim ersten Start fragt der Rekorder einmal, ob er automatisch mit Windows starten soll. Bei Ja legt er einen Eintrag im Autostart-Ordner an, der die Aufzeichnung minimiert startet und bei jedem Start auf den aktuellen Ordner zeigt. Neu im Paket: `Rekorder_Autostart.bat` zum Ändern, dazu `--autostart fragen|an|aus`.
+
+### Geändert
+- Der Decoder des Rekorders liest jetzt auch Gleitkommazahlen und wiederholte Felder (vorher nur Ganzzahlen und Texte).
+- TELEMETRIE.md/TELEMETRY.md und `werkzeuge/README.md` beschreiben `zustand.json`, den Autostart und wie man beides wieder entfernt.
+
 ## [1.45.0] – 2026-12-01
 
 ### Hinzugefügt

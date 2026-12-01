@@ -77,7 +77,7 @@ You need Windows and Python 3.10 or newer.
 
 1. **Check Python.** Open PowerShell and type `py --version`. If it shows 3.10 or higher, go on with step 2. Otherwise install Python from [python.org](https://www.python.org/downloads/) and tick "Add python.exe to PATH", or type `winget install Python.Python.3.12` in PowerShell.
 2. **Get the package.** Open the [Trade Planner](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/) or the [SC Cockpit](https://jaegerfeld.github.io/sc-cockpit/) (area **Pilot**), then the **Sessions** tab, and click **⬇ Balance recorder (Windows)**. Or download [SC_Kontostand_Rekorder.zip](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/SC_Kontostand_Rekorder.zip) directly.
-3. **Unzip.** Unzip the folder `SC-Kontostand-Rekorder` to a fixed place, for example under Documents. It holds three start files, the program, this guide and the licence.
+3. **Unzip.** Unzip the folder `SC-Kontostand-Rekorder` to a fixed place, for example under Documents. It holds four start files, the program, this guide and the licence.
 4. **Set up.** Double-click `Telemetrie_einrichten.bat`. The window works through three steps and reports each (in German):
    - `[1/3]` creates a separate Python environment in `%USERPROFILE%\.venvs\sc-telemetrie`. The rest of your Python stays untouched.
    - `[2/3]` installs the package `grpcio` there, which can read the data stream. This needs internet.
@@ -152,6 +152,8 @@ This part only needs the Game.log, no recorder.
 | `Kontostand_Speicherort_waehlen.bat` | Opens a folder picker. The choice is remembered (in `%APPDATA%\SC-Cockpit\rekorder.json`) and beats the default. If a file already exists at the old place, it is copied along. |
 | Moving the game | The tool remembers the file it wrote last. If the target is elsewhere at the next start (new LIVE folder, other chosen folder), it carries the history into the new file once, sorted by time, and says so in its window. The old file stays. If the chosen folder is gone, it writes next to the LIVE folder it finds and tells you why. In the **Sessions** tab, then use “Other balance file …” and pick the new file; if the loaded file ends long before the newest session, the page points this out. |
 | `Kontostand_aufzeichnen.bat --datei D:\path\kontostand.jsonl` | Another location for this one run only, without changing the remembered choice. |
+| Autostart (from 1.46.0) | At the first start the window asks once whether the recording should start with Windows (minimised) [j/N]. On **j** it puts an entry into the Windows startup folder (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\SC-Kontostand-Rekorder.bat`). It starts `Kontostand_aufzeichnen.bat` minimised after you sign in; the window then waits for the game. On every start the entry points to the current folder again, also after you moved the recorder. The answer is kept in `rekorder.json`. |
+| `Rekorder_Autostart.bat` | Asks again and turns the autostart on or off. Without a question: `Kontostand_aufzeichnen.bat --autostart an` or `--autostart aus`. |
 | Old file in `%USERPROFILE%\SC-Cockpit\` (up to version 1.35.0) | Copied once to the new place on first start. The old one stays. |
 
 The order is: `--datei`, then the chosen folder, then next to LIVE, then `%LOCALAPPDATA%`.
@@ -169,6 +171,15 @@ Each line is a JSON object, times in UTC (example values):
 - `verbunden` (connected) marks the start of a stream, usually a game start.
 - A new line appears when the balance **or** the ship class changes. If you only switch ships, the same number appears with another ship.
 - The file grows slowly, by one line per change. You can delete it at any time. The history then starts anew, and older sessions show "No balance recording for this session.".
+
+### The file `zustand.json` (from 1.46.0)
+
+Next to `kontostand.jsonl` the recorder writes `zustand.json` about every 2 seconds: the latest state from the stream for the board of the SC Cockpit. The file is replaced each time; it does not grow.
+
+- It holds only these parts of the stream, as a tree by field number: ship class, flight values (fuel, heading, warning lights), power groups, weapons, decoys, vitals, posture, balance and environment.
+- It does **not** hold the ship's object name with its ID, the seat name or anything else.
+- What the field numbers mean we worked out in a probe on 29 Nov, not from documentation. The mapping lives in the cockpit. If a patch moves a field, the board shows nothing or nonsense there until we adjust it.
+- `"verbunden": false` means the game was closed or the stream broke. If `t` is older than a few seconds, the recorder is not running.
 
 ### In the Sessions tab
 
@@ -206,7 +217,7 @@ The ledger remembers what was taken over or dropped. Reading the same log again 
 ## Privacy
 
 - The data stream only goes over `127.0.0.1`, that is, within your computer.
-- The recorder only writes **time, balance and ship class**. It does not write the player name and IDs that the stream also contains. It sends nothing to the internet. Only during setup does `pip` download the `grpcio` package.
+- The recorder only writes **time, balance and ship class** to `kontostand.jsonl`, and only the parts listed above to `zustand.json`. It does not write the player name and IDs that the stream also contains. It sends nothing to the internet. Only during setup does `pip` download the `grpcio` package.
 - The web page reads Game.log and `kontostand.jsonl` only in your browser. Data is stored in the browser (ledger, measurement, session cache), not on a server.
 - If you share screenshots or files, keep in mind: the Game.log contains player name, account and server addresses.
 
@@ -220,9 +231,10 @@ We have not walked through these steps ourselves. They undo exactly what the set
    ```
    Then quit the launcher from the notification area icon again and restart it. We have not checked whether setting the variable to `false` is enough.
 2. **Remove the Python environment:** delete the folder `%USERPROFILE%\.venvs\sc-telemetrie`.
-3. **Remove the remembered location:** delete `%APPDATA%\SC-Cockpit\rekorder.json`.
-4. **Remove the recording:** delete `kontostand.jsonl` (location as above).
-5. **In the browser:** in the cargo ledger, **Turn off**. Discard a measurement with **Discard measurement**.
+3. **Autostart off:** run `Rekorder_Autostart.bat` and answer **n**, or delete `SC-Kontostand-Rekorder.bat` from the startup folder (Windows key + R, `shell:startup`).
+4. **Remove the remembered location and autostart answer:** delete `%APPDATA%\SC-Cockpit\rekorder.json`.
+5. **Remove the recording:** delete `kontostand.jsonl` and `zustand.json` (location as above).
+6. **In the browser:** in the cargo ledger, **Turn off**. Discard a measurement with **Discard measurement**.
 
 ## Limits and outlook
 

@@ -30,6 +30,7 @@ FILES = {
     "Telemetrie_einrichten.bat": HERE / "Telemetrie_einrichten.bat",
     "Kontostand_aufzeichnen.bat": HERE / "Kontostand_aufzeichnen.bat",
     "Kontostand_Speicherort_waehlen.bat": HERE / "Kontostand_Speicherort_waehlen.bat",
+    "Rekorder_Autostart.bat": HERE / "Rekorder_Autostart.bat",
     "kontostand_aufzeichnen.py": HERE / "kontostand_aufzeichnen.py",
     "README.md": HERE / "README.md",
     "TELEMETRIE.md": ROOT / "TELEMETRIE.md",
