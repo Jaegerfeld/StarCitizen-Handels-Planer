@@ -150,6 +150,7 @@ Dieser Teil braucht nur das Game.log, keinen Rekorder.
 |---|---|
 | Standard-Speicherort | Ein Ordner `SC-Cockpit` neben dem LIVE-Ordner, zum Beispiel `C:\Program Files\Roberts Space Industries\StarCitizen\SC-Cockpit\`. Das Programm sucht Star Citizen an den üblichen Orten auf allen Laufwerken. Findet es nichts oder darf es dort nicht schreiben, nimmt es `%LOCALAPPDATA%\SC-Cockpit\`. |
 | `Kontostand_Speicherort_waehlen.bat` | Öffnet eine Ordnerauswahl. Die Wahl bleibt gespeichert (in `%APPDATA%\SC-Cockpit\rekorder.json`) und gilt vor dem Standard. Liegt am bisherigen Ort schon eine Datei, wird sie mitkopiert. |
+| Umzug des Spiels | Das Programm merkt sich die zuletzt beschriebene Datei. Liegt das Ziel beim nächsten Start woanders (neuer LIVE-Ordner, anderer gewählter Ordner), übernimmt es den bisherigen Verlauf einmal in die neue Datei, nach Zeit sortiert, und sagt es im Fenster. Die alte Datei bleibt liegen. Fehlt der gewählte Ordner, schreibt es neben den gefundenen LIVE-Ordner und nennt den Grund. Im Reiter **Sitzungen** dann „Andere Kontostand-Datei …“ und die neue Datei wählen; endet die geladene Datei lange vor der neuesten Sitzung, weist die Seite darauf hin. |
 | `Kontostand_aufzeichnen.bat --datei D:\pfad\kontostand.jsonl` | Anderer Ort nur für diesen einen Lauf, ohne die gemerkte Wahl zu ändern. |
 | Alte Datei unter `%USERPROFILE%\SC-Cockpit\` (bis Version 1.35.0) | Wird beim ersten Start einmal an den neuen Ort kopiert. Die alte bleibt liegen. |
 

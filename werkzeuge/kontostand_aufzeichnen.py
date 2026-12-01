@@ -21,13 +21,18 @@
 #   Speicherort (erste passende Regel gilt):
 #   1. --datei für diesen einen Lauf,
 #   2. der mit Kontostand_Speicherort_waehlen.bat gewählte Ordner
-#      (gemerkt in %APPDATA%\SC-Cockpit\rekorder.json),
+#      (gemerkt in %APPDATA%\SC-Cockpit\rekorder.json), solange es ihn gibt;
+#      fehlt er (z. B. nach einem Umzug des Spiels), gilt Regel 3 mit Hinweis,
 #   3. neben dem LIVE-Ordner von Star Citizen: <StarCitizen>\SC-Cockpit\,
 #      wenn der Ordner gefunden wird und beschreibbar ist,
 #   4. sonst %LOCALAPPDATA%\SC-Cockpit\.
 #   Bis 1.35.0 lag die Datei unter %USERPROFILE%\SC-Cockpit\. Unter Windows
 #   ist das derselbe Ordner wie ein Klon des Repos sc-cockpit. Gibt es am neuen
 #   Ort noch keine Datei, wird die alte einmal dorthin kopiert.
+#   Umzug: rekorder.json merkt sich auch die zuletzt beschriebene Datei. Liegt
+#   das Ziel woanders (Spiel umgezogen, anderer Ordner gewählt), übernimmt das
+#   Programm deren Verlauf einmal ins neue Ziel (zusammengeführt nach Zeit);
+#   die alte Datei bleibt liegen.
 #
 #   Datenschutz: geschrieben werden nur Uhrzeit, Kontostand und Schiffsklasse.
 #   Kein Spielername, keine Kennungen; das Programm sendet nichts nach außen.
@@ -95,19 +100,84 @@ def writable(folder: Path) -> bool:
         return False
 
 
-def load_choice(config: Path | None = None) -> Path | None:
-    config = config or CONFIG
+def _load_config(config: Path | None = None) -> dict:
     try:
-        folder = json.loads(config.read_text(encoding="utf-8")).get("ordner")
-        return Path(folder) if folder else None
-    except (OSError, ValueError, AttributeError):
-        return None
+        d = json.loads((config or CONFIG).read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_config(update: dict, config: Path | None = None) -> None:
+    """Write keys into rekorder.json and keep the others."""
+    config = config or CONFIG
+    d = _load_config(config)
+    d.update(update)
+    config.parent.mkdir(parents=True, exist_ok=True)
+    config.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+
+
+def load_choice(config: Path | None = None) -> Path | None:
+    folder = _load_config(config).get("ordner")
+    return Path(folder) if isinstance(folder, str) and folder else None
 
 
 def save_choice(folder: Path, config: Path | None = None) -> None:
-    config = config or CONFIG
-    config.parent.mkdir(parents=True, exist_ok=True)
-    config.write_text(json.dumps({"ordner": str(folder)}, ensure_ascii=False), encoding="utf-8")
+    _save_config({"ordner": str(folder)}, config)
+
+
+def load_last(config: Path | None = None) -> Path | None:
+    """The file the recorder wrote to last time (to carry the history along after a move)."""
+    f = _load_config(config).get("zuletzt")
+    return Path(f) if isinstance(f, str) and f else None
+
+
+def save_last(target: Path, config: Path | None = None) -> None:
+    try:
+        _save_config({"zuletzt": str(target)}, config)
+    except OSError:
+        pass
+
+
+def _rows(path: Path) -> list[str]:
+    try:
+        return [ln for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    except (OSError, UnicodeDecodeError):
+        return []
+
+
+def _time_of(line: str) -> str:
+    try:
+        t = json.loads(line).get("t")
+        return t if isinstance(t, str) else ""
+    except (ValueError, AttributeError):
+        return ""
+
+
+def carry_over(source: Path, target: Path) -> int:
+    """Merge the lines of source into target (by time, each line once). Returns the number of lines added.
+
+    The source file stays as it is. Used when the target moved since the last run.
+    """
+    try:
+        if not source.is_file() or (target.exists() and source.resolve() == target.resolve()):
+            return 0
+    except OSError:
+        return 0
+    old, cur = _rows(source), _rows(target)
+    have = set(cur)
+    new = [ln for ln in old if ln not in have]
+    if not new:
+        return 0
+    merged = sorted(cur + new, key=_time_of)
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp = target.with_suffix(".tmp")
+        tmp.write_text("\n".join(merged) + "\n", encoding="utf-8")
+        tmp.replace(target)
+    except OSError:
+        return 0
+    return len(new)
 
 
 def default_target(sc_dir: Path | None, fallback: Path = FALLBACK_DIR) -> tuple[Path, str]:
@@ -125,9 +195,13 @@ def resolve(explicit: Path | None, config: Path | None = None, sc_dir: Path | No
     if explicit is not None:
         return explicit, "für diesen Lauf mit --datei angegeben"
     chosen = load_choice(config)
-    if chosen is not None:
+    if chosen is not None and chosen.is_dir() and writable(chosen):
         return chosen / FILE_NAME, "von dir gewählt"
-    return default_target(sc_dir if sc_dir is not None or not search else find_sc_dir(), fallback)
+    target, why = default_target(sc_dir if sc_dir is not None or not search else find_sc_dir(), fallback)
+    if chosen is not None:
+        why = (f"dein gewählter Ordner {chosen} fehlt oder ist nicht beschreibbar (Spiel umgezogen?), "
+               f"deshalb automatisch: {why}; neu wählen mit Kontostand_Speicherort_waehlen.bat")
+    return target, why
 
 
 def adopt_old(target: Path, old: Path | None = None) -> bool:
@@ -167,8 +241,10 @@ def choose_folder(current: Path) -> int:
     save_choice(folder)
     target = folder / FILE_NAME
     source = current if current.is_file() else OLD_FILE
-    if adopt_old(target, source):
-        print(f"Bisherige Datei kopiert: {source} → {target} (die alte bleibt liegen).")
+    n = carry_over(source, target)
+    if n:
+        print(f"Bisherige Einträge übernommen: {n} aus {source} → {target} (die alte Datei bleibt liegen).")
+    save_last(target)
     print(f"Gemerkt. Die Aufzeichnung schreibt ab jetzt nach: {target}")
     print("Im Reiter „Sitzungen“ einmal diese Datei laden.")
     return 0
@@ -281,6 +357,13 @@ def main(argv: list[str]) -> int:
     if a.datei is None and adopt_old(target):
         print(f"Bisherige Datei übernommen: {OLD_FILE} → {target} (die alte bleibt liegen).")
         print("Im Reiter „Sitzungen“ einmal die neue Datei laden.")
+    if a.datei is None:
+        last = load_last()
+        n = carry_over(last, target) if last is not None else 0
+        if n:
+            print(f"Speicherort hat sich geändert: {n} Einträge aus {last} übernommen → {target} (die alte Datei bleibt liegen).")
+            print("Im Reiter „Sitzungen“ einmal „Andere Kontostand-Datei …“ und die neue Datei wählen.")
+        save_last(target)
     try:
         import grpc
     except ImportError:

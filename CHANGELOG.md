@@ -2,6 +2,15 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.42.0] – 2026-12-01
+
+### Hinzugefügt
+- **Kontostand-Rekorder zieht mit dem Spiel um.** Das Spiel kann jederzeit auf ein anderes Laufwerk oder an einen anderen Ort umziehen. Bisher begann die Aufzeichnung dann am neuen Ort mit einer leeren Datei, der Verlauf blieb am alten Ort liegen.
+  - Der Rekorder merkt sich die zuletzt beschriebene Datei (in `%APPDATA%\SC-Cockpit\rekorder.json`). Liegt das Ziel beim Start woanders, übernimmt er deren Einträge einmal in die neue Datei, nach Zeit sortiert, jede Zeile einmal, und sagt es im Fenster. Die alte Datei bleibt liegen.
+  - Fehlt der mit `Kontostand_Speicherort_waehlen.bat` gewählte Ordner, schreibt er neben den gefundenen LIVE-Ordner und nennt den Grund, statt ins Leere zu schreiben.
+  - Ein neu gewählter Ordner übernimmt die bisherigen Einträge auch dann, wenn dort schon eine Datei liegt (zusammengeführt statt übersprungen).
+- **Reiter Sitzungen: Hinweis bei veralteter Kontostand-Datei.** Endet die geladene Datei mehr als 10 Minuten vor dem Beginn der neuesten Sitzung, sagt die Seite das und wie du die richtige Datei findest (das Fenster des Rekorders zeigt sie).
+
 ## [1.41.3] – 2026-12-01
 
 ### Behoben
