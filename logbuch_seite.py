@@ -626,7 +626,8 @@ function iPending(){const o=logItems(); if(!o||!S.lg.on) return []; const from=S
 // Stock at a place for picking what an elevator order took out (the log gives only the count): key -> name.
 const stockAt=l=>{const m=new Map(); for(const y of S.items) if(y.l===l&&y.k&&!m.has(y.k.toLowerCase())) m.set(y.k.toLowerCase(),[y.k,y.n]); return [...m.values()];};
 // Picked items of an event as [[class,n]] (choice '-' = not in the inventory, nothing taken off).
-const iPicks=e=>{const p=((IED[e.k]||{}).p||[]).filter(c=>c&&c!=='-'), m={}; for(const c of p) m[c]=(m[c]||0)+1; return Object.entries(m);};
+// Each unnamed stack: the chosen item and how many pieces (default 1).
+const iPicks=e=>{const ed=IED[e.k]||{}, p=ed.p||[], q=ed.q||[], m={}; p.forEach((c,i)=>{if(c&&c!=='-') m[c]=(m[c]||0)+Math.max(1,Math.floor(+q[i]||1));}); return Object.entries(m);};
 const iAll=e=>{const m=new Map(e.it.map(([c,n])=>[c,n])); for(const [c,n] of iPicks(e)) m.set(c,(m.get(c)||0)+n); return [...m.entries()];};
 const clsName=c=>{const x=kItem(c); return x?kName(x):String(c).replace(/_/g,' ');};
 const haveAt=(l,c)=>S.items.filter(y=>y.l===l&&String(y.k||'').toLowerCase()===String(c).toLowerCase()).reduce((a,y)=>a+y.c,0);
@@ -640,8 +641,8 @@ function iState(e){const ed=IED[e.k]||{}, need=[]; let l=ed.l||null, sug=null;
   if(miss.length&&!ed.ok) need.push('alt');
   if(e.u>0&&l&&((ed.p||[]).filter(Boolean).length<e.u)) need.push('pick');
   return {l,need,sug,miss};}
-function iApply(e,st){const l=st.l, all=iAll(e), unk=e.u>0?e.u-iPicks(e).reduce((a,x)=>a+x[1],0):0;
-  const txt=all.map(([c,n])=>`${n}× ${clsName(c)}`).concat(unk>0?[T(`${unk}× nicht im Inventar`,`${unk}× not in the inventory`)]:[]).join(', ');
+function iApply(e,st){const l=st.l, all=iAll(e), unk=e.u>0?((IED[e.k]||{}).p||[]).filter(c=>c==='-').length:0;
+  const txt=all.map(([c,n])=>`${n}× ${clsName(c)}`).concat(unk>0?[T(`${unk} ${unk===1?'Stapel':'Stapel'} nicht im Inventar`,`${unk} ${unk===1?'stack':'stacks'} not in the inventory`)]:[]).join(', ');
   if(e.kind==='out'){for(const [c,n] of all){let rest=n;
       for(const y of S.items.filter(y=>y.l===l&&String(y.k||'').toLowerCase()===c.toLowerCase())){const d=Math.min(y.c,rest); y.c-=d; rest-=d; if(!rest) break;}}
     S.items=S.items.filter(y=>y.c>0);
@@ -660,13 +661,13 @@ function iTake(list,auto){if(!list.some(e=>!iState(e).need.length)) return false
 function iAuto(){if(!S.lg.on||!S.lg.auto) return false; return iTake(iPending(),true);}
 function iRow(e,st){const k=esc(e.k), icon={buy:'🛒',in:'⬇',out:'⬆'}[e.kind];
   const what=e.kind==='buy'?T('Kauf','Buy'):e.kind==='in'?T('Eingelagert','Stored'):e.via==='aufzug'?T('Ausgelagert (Frachtaufzug)','Taken out (freight elevator)'):T('Ausgelagert','Taken out');
-  const items=e.it.map(([c,n])=>`${nf(n)}× ${esc(clsName(c))}`).concat(e.u>0?[T(`${e.u} ${e.u===1?'Gegenstand':'Gegenstände'} ohne Namen im Log`,`${e.u} ${e.u===1?'item':'items'} without a name in the log`)]:[]).join(', ');
+  const items=e.it.map(([c,n])=>`${nf(n)}× ${esc(clsName(c))}`).concat(e.u>0?[T(`${e.u} Stapel ohne Namen im Log`,`${e.u} ${e.u===1?'stack':'stacks'} without a name in the log`)]:[]).join(', ');
   const where=st.l?' · '+esc(locName(st.l)):'', extra=e.kind==='buy'&&e.v?` · ${nf(e.v)} aUEC`:'';
   let inputs='';
   if(st.need.includes('inv')) inputs+=`<label>${T(`Lager Nr. ${esc(e.inv)} – welche Station?`,`Storage no. ${esc(e.inv)} – which station?`)}<select data-iinvsel="${k}"><option value="">${T('bitte wählen','please choose')}</option>${placeOptions((IED[e.k]||{}).s||st.sug)}</select></label><button type="button" class="btn" data-iinv="${k}">✓ ${T('Merken','Remember')}</button>`;
   else if(st.need.includes('loc')) inputs+=`<label>${T('Ort','Place')}<select data-iloc="${k}"><option value="">${T('bitte wählen','please choose')}</option>${placeOptions((IED[e.k]||{}).l||st.sug)}</select></label>`;
-  if(e.u>0&&st.l){const opts=stockAt(st.l), p=(IED[e.k]||{}).p||[];
-    inputs+=`<p class="lb-need">${T('Welche? Das Spiel nennt hier nur die Anzahl.','Which ones? The game logs only the count here.')}</p>`+Array.from({length:e.u},(_,i)=>`<label>${T('Gegenstand','Item')} ${i+1}<select data-ipick="${k}" data-i="${i}"><option value="">${T('bitte wählen','please choose')}</option>${opts.map(([c,n])=>`<option value="${esc(c)}"${p[i]===c?' selected':''}>${esc(clsName(c)||n)}</option>`).join('')}<option value="-"${p[i]==='-'?' selected':''}>${T('steht nicht im Inventar','not in the inventory')}</option></select></label>`).join('');}
+  if(e.u>0&&st.l){const opts=stockAt(st.l), p=(IED[e.k]||{}).p||[], q=(IED[e.k]||{}).q||[];
+    inputs+=`<p class="lb-need">${T('Welche? Das Spiel nennt hier nur die Zahl der Stapel. Hebst du die Gegenstände im Spiel einzeln auf, erkennt die Seite sie selbst.','Which ones? The game logs only the number of stacks here. If you pick the items up one by one in the game, the page recognises them itself.')}</p>`+Array.from({length:e.u},(_,i)=>`<label>${T('Stück','Pieces')}<input type="number" min="1" step="1" inputmode="numeric" class="lb-qty" data-ipq="${k}" data-i="${i}" value="${esc(q[i]||1)}"></label><label>${T('Stapel','Stack')} ${i+1}<select data-ipick="${k}" data-i="${i}"><option value="">${T('bitte wählen','please choose')}</option>${opts.map(([c,n])=>`<option value="${esc(c)}"${p[i]===c?' selected':''}>${esc(clsName(c)||n)}</option>`).join('')}<option value="-"${p[i]==='-'?' selected':''}>${T('steht nicht im Inventar','not in the inventory')}</option></select></label>`).join('');}
   if(st.need.includes('alt')) inputs+=`<p class="lb-need">⚠ ${T(`Laut Inventar lag dort weniger: ${st.miss.map(([c,n])=>`${n}× ${esc(clsName(c))}`).join(', ')}. War das schon vorher dort?`,`Per the inventory there was less: ${st.miss.map(([c,n])=>`${n}× ${esc(clsName(c))}`).join(', ')}. Was it there before?`)} <button type="button" class="btn" data-iok="${k}">${T('Ja, übernehmen','Yes, take over')}</button></p>`;
   return `<li class="lb-tr"><div class="lb-trx"><small>${lgTime(e.t)}</small> <b>${icon} ${what}: ${items}</b>${where}${extra}</div>${inputs}
     <button type="button" class="btn" data-itake="${k}"${st.need.length?' disabled':''}>${T('Übernehmen','Take over')}</button><button type="button" class="lb-quiet" data-idrop="${k}">${T('Verwerfen','Drop')}</button></li>`;}
@@ -1192,6 +1193,7 @@ view.addEventListener('submit',e=>{if(e.target.id==='lb-iform'){e.preventDefault
   if(e.target.classList.contains('lb-parkadd')){e.preventDefault(); const s=$l('parksel'); if(s&&s.value) park(s.value,e.target.dataset.loc);}});
 view.addEventListener('change',e=>{const s=e.target.closest('select[data-park]'); if(s) park(s.dataset.park,s.value||null);
   const il=e.target.closest('select[data-iloc]'); if(il){(IED[il.dataset.iloc]=IED[il.dataset.iloc]||{}).l=il.value||null; render(); return;}
+  const iq=e.target.closest('input[data-ipq]'); if(iq){const ed=IED[iq.dataset.ipq]=IED[iq.dataset.ipq]||{}; (ed.q=ed.q||[])[+iq.dataset.i]=Math.max(1,Math.floor(+iq.value||1)); return;}
   const ip=e.target.closest('select[data-ipick]'); if(ip){const ed=IED[ip.dataset.ipick]=IED[ip.dataset.ipick]||{}; (ed.p=ed.p||[])[+ip.dataset.i]=ip.value; render(); return;}
   const iv=e.target.closest('select[data-iinvsel]'); if(iv){(IED[iv.dataset.iinvsel]=IED[iv.dataset.iinvsel]||{}).s=iv.value||null; return;}  // only a choice until “Remember”
   if(e.target.matches('[data-ilga]')){S.lg.auto=e.target.checked; save(); if(!iAuto()&&!lgAuto()) render();}});
