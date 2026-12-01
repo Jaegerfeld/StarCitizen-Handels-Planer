@@ -61,7 +61,7 @@ Das Game.log ist ausführlich. Wir werten nur bestimmte Zeilen aus:
   - Verkauf (`SendCommoditySellRequest`): Betrag und Menge.
   - Nach jedem Kauf listet das Spiel die eigenen Kisten am Ort (`AddPlayerCommodityItem`). Aus dem Unterschied vorher/nachher ergeben sich die gekauften Kisten. Das übernehmen wir nur, wenn genau eine Ware zur gekauften Menge passt.
   - **Welche Ware es war**, ergibt sich auf vier Wegen, in dieser Reihenfolge:
-    1. aus der Tabelle [`waren_kennnummern.json`](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/waren_kennnummern.json), die jeder Bau mitbringt (Stand 30.11.2026: Taranit, Gold, Ranta-Dung, von Hand geprüft);
+    1. aus der Tabelle [`waren_kennnummern.json`](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/waren_kennnummern.json), die jeder Bau mitbringt (seit 1.44.0 alle 201 Waren des Spiels, aus den Spieldaten von Patch 4.10.3 gelesen; Taranit, Gold und Ranta-Dung zusätzlich von Hand geprüft);
     2. aus Kennnummern, die dein Logbuch bei früheren Übernahmen gemerkt hat (im Browser);
     3. aus der Warenliste, die das Spiel beim Öffnen des Terminals ins Log schreibt, wenn sie nur eine Ware zulässt, auch über mehrere Läden hinweg;
     4. als **Vorschlag nach dem Preis**: Passt der Preis je SCU an diesem Ort zu genau einer Ware in unseren Preisdaten (erst genau auf ±1 aUEC, sonst ±0,5 %), wählt das Logbuch sie vor. Das ist eine Vermutung, weil Community-Preise Tage alt sein können; du bestätigst sie einzeln.

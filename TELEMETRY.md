@@ -61,7 +61,7 @@ The Game.log is detailed. We only use certain lines:
   - Sale (`SendCommoditySellRequest`): sum and amount.
   - After each buy the game lists your own containers at the place (`AddPlayerCommodityItem`). The difference before/after gives the containers bought. We only use this when exactly one commodity matches the amount bought.
   - **Which commodity it was** comes from four sources, in this order:
-    1. the table [`waren_kennnummern.json`](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/waren_kennnummern.json) that every build brings along (as of 30 Nov 2026: Taranite, Gold, Ranta dung, checked by hand);
+    1. the table [`waren_kennnummern.json`](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/waren_kennnummern.json) that every build brings along (since 1.44.0 all 201 commodities of the game, read from the game data of patch 4.10.3; Taranite, Gold and Ranta dung also checked by hand);
     2. ids your ledger remembered from earlier takeovers (in the browser);
     3. the commodity list the game writes into the log when you open the terminal, if it leaves only one commodity, also across several shops;
     4. a **suggestion from the price**: if the price per SCU at this place matches exactly one commodity in our price data (first exactly to ±1 aUEC, otherwise ±0.5 %), the ledger preselects it. This is an assumption, because community prices can be days old; you confirm it row by row.
