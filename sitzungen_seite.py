@@ -409,6 +409,30 @@ function tradeHtml(x){if(!x) return ''; const p=x.loc?placeOf(x.loc):null, where
   return ` · <span class="sz-trd">${x.buy?'🛒 '+T('Kauf','Buy'):'📦 '+T('Verkauf','Sale')} ${esc(amt+what)}${where?' · '+esc(where):''}</span>`;}
 function labelOf(t,auec){return labels().get(t+'|'+auec);}
 
+/* ---------- short summary for the cockpit's board (sc_bord_v1) ---------- */
+// The newest session that joined a server, its balance changes with reason and its trades, in plain data.
+// Written whenever this tab draws; the SC Cockpit's overview reads it (same browser storage online).
+const BKEY='sc_bord_v1';
+// Region of a shard in both languages, so the cockpit shows it in the language chosen there.
+function regPair(shard){const m=/^pub_([a-z]+\d)/.exec(shard||''); if(!m) return null; const r=REG[m[1]]; return r?[`${r[0]} (${m[1]})`,`${r[1]} (${m[1]})`]:[m[1],m[1]];}
+function publishBord(s){if(!s) return; try{
+  const j=s.joins.length?s.joins[s.joins.length-1]:null, p=s.loc?placeOf(s.loc.raw):null, names=guidNames();
+  const where=raw=>{if(!raw) return ''; const q=placeOf(raw); return q?q.n:prettyLoc(raw);};
+  const out={v:1,at:new Date().toISOString(),
+    s:{start:s.start,end:s.end,ended:s.ended,shard:j?j.shard:'',sname:j?(SHARD_NAMES[j.shard]||''):'',reg:j?regPair(j.shard):null,
+      loc:s.loc?{n:p?p.n:prettyLoc(s.loc.raw),id:p?'p:'+p.id:'',t:s.loc.t}:null,
+      ship:s.ship?{raw:s.ship.raw,n:shipName(s.ship.raw),t:s.ship.t}:null,
+      jur:s.jur?{n:s.jur.n,t:s.jur.t}:null,
+      lost:(s.lost||[]).map(l=>({n:shipName(l.cls),lv:l.lv,why:l.why,t:l.t}))},
+    k:null,
+    tr:(s.tr||[]).filter(x=>x.scu>0).map(x=>({t:x.t,buy:x.buy,v:x.v,scu:x.scu,n:names[x.g]||'',w:where(x.loc)})).slice(-200)};
+  if(KROWS){const R=KROWS.filter(x=>Number.isFinite(x.auec)), l=R[R.length-1], k=acct(s);
+    if(l){const mid=new Date(); mid.setHours(0,0,0,0); const before=R.filter(x=>+new Date(x.t)<+mid), base=before.length?before[before.length-1]:R.find(x=>+new Date(x.t)>=+mid);
+      out.k={bal:l.auec,t:l.t,today:base?l.auec-base.auec:0,
+        sess:k?{from:k.from,to:k.to,d:k.d,t0:k.t0,t1:k.t1,small:k.small}:null,
+        rows:k?k.jumps.slice(-12).map(x=>{const lb=labelOf(x.t,x.auec); return {t:x.t,d:x.d,lab:lb?{buy:lb.buy,n:lb.name||'',scu:lb.scu||0,w:where(lb.loc)}:null};}):[]};}}
+  localStorage.setItem(BKEY,JSON.stringify(out)); document.dispatchEvent(new CustomEvent('sc:bord'));}catch(e){}}
+
 /* ---------- measurement: balance from a chosen reading (or now) to an end the player sets ---------- */
 let MESS=(()=>{try{return JSON.parse(localStorage.getItem(MKEY)||'null');}catch(e){return null;}})();
 function messSave(){try{if(MESS) localStorage.setItem(MKEY,JSON.stringify(MESS)); else localStorage.removeItem(MKEY);}catch(e){}}
@@ -499,6 +523,7 @@ function render(){const last=$z('last'), list=$z('list'), has=!!SESS.length; $z(
     :T('Lade den Log-Ordner von Star Citizen (LIVE oder PTU). Dann siehst du hier, auf welchem Server und wo du zuletzt warst, auch nach einem Absturz.','Load the Star Citizen log folder (LIVE or PTU). Then you see here which server you were on and where, also after a crash.')}</p>`; return;}
   // "Last" = the newest session that joined a server (menu-only sessions are skipped).
   const s=SESS.find(x=>x.joins.length)||SESS[0], j=s.joins[s.joins.length-1];
+  publishBord(s);
   // The newest crash, if it is not the session shown as "last": after a crash one usually starts again.
   const c=SESS.find(x=>x.ended==='crash'&&x.joins.length), cj=c&&c.joins[c.joins.length-1];
   const crashCard=c&&c!==s?`<div class="sz-last crash"><h3>⚠ ${T('Letzter Absturz','Last crash')} · ${fmtT(c.end)}</h3>
@@ -535,7 +560,7 @@ document.getElementById('view-sessions').addEventListener('click',async e=>{cons
   const l=e.target.closest('[data-loc]'); if(l&&typeof LB!=='undefined'&&LB.openLoc) LB.openLoc(l.dataset.loc);});
 let started=false;
 return {render(){if(!started){started=true; init();} else render();}, start(){if(!started){started=true; init();}},
-  pick, sessions:()=>SESS, ini:()=>INI, _setIni:f=>{INI=f;}, status:()=>$z('stat').textContent, _parse:parse, _placeOf:placeOf, _fromInput:filesFromInput, _read:readFiles, _shipName:shipName, _parseK:parseK, _acct:acct, _loadK:t=>{KROWS=parseK(t); render();}, _labels:()=>labels(), _publish:publishTrades, _boxDiff:boxDiff, _mess:()=>messData(), _load:(list)=>{SESS=list; render(); loaded();}};
+  pick, sessions:()=>SESS, ini:()=>INI, _setIni:f=>{INI=f;}, status:()=>$z('stat').textContent, _parse:parse, _placeOf:placeOf, _fromInput:filesFromInput, _read:readFiles, _shipName:shipName, _parseK:parseK, _acct:acct, _loadK:t=>{KROWS=parseK(t); render();}, _labels:()=>labels(), _publish:publishTrades, _bord:()=>{const s=SESS.find(x=>x.joins.length)||SESS[0]; publishBord(s); try{return JSON.parse(localStorage.getItem(BKEY)||'null');}catch(e){return null;}}, _boxDiff:boxDiff, _mess:()=>messData(), _load:(list)=>{SESS=list; render(); loaded();}};
 })();
 """
 
