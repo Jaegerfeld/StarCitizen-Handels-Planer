@@ -174,7 +174,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 // v4: sessions also carry the commodity trades (labels for the balance changes).
 // v5: trades also carry shop, autoLoading and container sizes (cargo ledger takes them over).
 // TKEY: the recognised trades for the cargo ledger (also in the cockpit, where the ledger runs in another area).
-const MAXF=25, CKEY='scha_sessions_cache_v9', MKEY='scha_messung_v1', TKEY='scha_logtrades_v1';
+const MAXF=25, CKEY='scha_sessions_cache_v10', MKEY='scha_messung_v1', TKEY='scha_logtrades_v1';
 const DIR_OK=typeof window.showDirectoryPicker==='function';
 let DIR=null, PERM=false, SESS=[], BUSY=false, SRC='', INI=null;
 // Balance file (kontostand.jsonl): rows, the remembered handle (Chrome/Edge) and whether it may be read.
@@ -203,7 +203,7 @@ const RE={join:/^<([^>]+)> \[Notice\] <Join PU> address\[([^\]]*)\] port\[(\d+)\
   trd:/^<([^>]+)> [^\n]*?<CEntityComponentCommodityUIProvider::(LoadShopInventoryData|SendCommodityBuyRequest|SendCommoditySellRequest|AddPlayerCommodityItem)[^\n]*/gm,
   // Inventory (since 1.49.0): item buys at shops, moves into and out of a place's storage (terminal), freight
   // elevator orders and the items it hands out.
-  itm:/^<([^>]+)> [^\n]*?<(CEntityComponentShoppingProvider::SendStandardItemBuyRequest|CEntityComponentShopUIProvider::SendShopBuyRequest|CEntityComponent(?:Shop(?:ping)?|ShopUI)Provider::RmShopFlowResponse|Add Inventory Management Move|Inventory Mgmt Request Queued|Player Inventory Request Complete|Update Inventory Location|UnstowPendingEntities|CEntityComponentFreightElevatorUIProvider::FillUnstowRequest)>[^\n]*/gm};
+  itm:/^<([^>]+)> [^\n]*?<(CEntityComponentShoppingProvider::SendStandardItemBuyRequest|CEntityComponentShopUIProvider::SendShopBuyRequest|CEntityComponent(?:Shop(?:ping)?|ShopUI)Provider::RmShopFlowResponse|Add Inventory Management Move|Inventory Mgmt Request Queued|Player Inventory Request Complete|Update Inventory Location|InventoryManagement|UnstowPendingEntities|CEntityComponentFreightElevatorUIProvider::FillUnstowRequest)>[^\n]*/gm};
 function all(re,text){re.lastIndex=0; const out=[]; let m; while((m=re.exec(text))) out.push(m); return out;}
 function parse(text,name){
   const ts=all(RE.ts,text.slice(0,20000)), tail=all(RE.ts,text.slice(-60000));
@@ -261,25 +261,41 @@ const clsOf=s=>String(s||'').replace(/_\d{6,}$/,'');
 // Freight elevator (probe runs 01.12.2026): "Entities: N" counts stacks, not pieces; the elevator lays the items out
 // one by one, and each one the player picks up is a "Type[Store]" from nowhere (SourceInventory[INVALID]) with its
 // class. Those pickups after an order, until the next order, a change of location or 10 minutes, are its items.
-function itemEvents(text,locs){const out=[], pm={}; let li=-1, fill=null;
+// SCU boxes (probe run Levski, 01.12.2026): a box is a container with its own number; the log names its class
+// ("Carryable_…InventoryContainer_1SCU_<number>") when it is opened, and every move into it or out of it like the
+// backpack's. Storing it via the freight elevator writes nothing, but opening it at a storage terminal requests
+// "Inventory[<number>:Container:0]" right after that storage: then the box lies in that storage (boxat).
+const BOXRE=/Inventory\[(Carryable_[^,\]]*InventoryContainer[^,\]]*?)_(\d{6,}), \d+\]/g;
+function itemEvents(text,locs){const out=[], pm={}, BOX={}; let li=-1, fill=null, store=null;
+  for(const m of text.matchAll(BOXRE)) BOX[m[2]]=m[1];
+  const cid=s=>(/^(\d+):Container:/.exec(s)||[])[1]||'';
   for(const m of all(RE.itm,text)){const t=m[1], k=m[2], ln=m[0];
     while(li+1<locs.length&&locs[li+1][1]<=t) li++; const loc=li>=0?locs[li][2]:'';
     if(k.endsWith('RmShopFlowResponse')){const r=/result\[([^\]]+)\]/.exec(ln), last=out[out.length-1];
       if(r&&r[1]!=='Success'&&!/type\[Selling\]/.test(ln)&&last&&last.kind==='buy'&&+new Date(t)-+new Date(last.t)<=15000) out.pop(); continue;}
     if(k.endsWith('SendStandardItemBuyRequest')||k.endsWith('SendShopBuyRequest')){const c=/itemName\[([^\]]+)\]/.exec(ln), q=/quantity\[(\d+)\]/.exec(ln), p=/client_price\[([\d.]+)\]/.exec(ln), sh=/shopName\[([^\]]*)\]/.exec(ln);
       if(c) out.push({k:`${t}|ib|${out.length}`,t,kind:'buy',it:[[c[1],q?+q[1]||1:1]],v:p?Math.round(+p[1]):0,shop:sh?sh[1]:'',loc}); continue;}
-    if(k==='Update Inventory Location'){fill=null; continue;}
+    if(k==='Update Inventory Location'){fill=null; store=null; continue;}
+    if(k==='InventoryManagement'){const g=/Freight Inventory Grid Requesting Inventory\[([^\]]+)\] for [^:]*$/.exec(ln.replace(/ \[Team_.*$/,'')); if(!g) continue;
+      const sl=/:Location:(\d+)/.exec(g[1]); if(sl){store={inv:sl[1],t:+new Date(t)}; continue;}
+      const b=cid(g[1]); if(b&&BOX[b]&&store&&+new Date(t)-store.t<=300000){const last=out.findLast(e=>e.kind==='boxat'&&e.box===b);
+        if(!last||last.inv!==store.inv) out.push({k:`${t}|ibx|${b}`,t,kind:'boxat',box:b,cls:BOX[b],it:[],inv:store.inv,loc});}
+      continue;}
     if(k==='Add Inventory Management Move'&&fill&&!fill.spawn&&/Type\[Store\] SourceInventory\[INVALID\] TargetInventory\[INVALID\]/.test(ln)&&+new Date(t)-fill.t<=600000){
       const c=(/ItemClass\[([^\]\s]+)\]/.exec(ln)||[])[1], r=(/New Request\[(\d+)\]/.exec(ln)||[])[1]; if(!c) continue;
       const x=fill.ev.it.find(y=>y[0]===c); if(x) x[1]++; else fill.ev.it.push([c,1]); fill.ev.u=0; if(r) pm[r]={ev:fill.ev,c,t:+new Date(t)}; continue;}
-    if(k==='Add Inventory Management Move'){if(!/Type\[Move\]/.test(ln)) continue;
+    if(k==='Add Inventory Management Move'){if(!/Type\[(Move|Stack)\]/.test(ln)) continue;
       const s=(/SourceInventory\[([^\]]*)\]/.exec(ln)||[])[1]||'', d=(/TargetInventory\[([^\]]*)\]/.exec(ln)||[])[1]||'', r=(/New Request\[(\d+)\]/.exec(ln)||[])[1]||out.length;
-      const sl=/:Location:(\d+)/.exec(s), dl=/:Location:(\d+)/.exec(d), kind=/:Container:/.test(s)&&dl?'in':sl&&/:Container:/.test(d)?'out':'';
+      const sl=/:Location:(\d+)/.exec(s), dl=/:Location:(\d+)/.exec(d), sb=BOX[cid(s)]?cid(s):'', db=BOX[cid(d)]?cid(d):'';
+      // Into or out of a box (not a storage): bin/bout; a box on one side of a storage move: bx.
+      const kind=/:Container:/.test(s)&&dl?'in':sl&&/:Container:/.test(d)?'out':db&&!sb&&/:Container:/.test(s)?'bin':sb&&!db&&/:Container:/.test(d)?'bout':'';
       if(!kind) continue;
       const ic=(/ItemClass\[(.*?)\] StoredEntity/.exec(ln)||[])[1]||'', list=ic.startsWith('[')?[...ic.matchAll(/\[([^\]\s]+)\]/g)].map(x=>x[1]):ic.trim()?[ic.trim()]:[];
       if(!list.length) continue; const cnt={}; for(const c of list) cnt[c]=(cnt[c]||0)+1;
-      const ev={k:`${t}|i${kind}|${r}`,t,kind,it:Object.entries(cnt),inv:(kind==='in'?dl:sl)[1],via:'terminal',loc}; out.push(ev); pm[r]={ev,t:+new Date(t)}; continue;}
-    if(k==='Inventory Mgmt Request Queued'||k==='Player Inventory Request Complete'){if(!/Type\[(Move|Store)\]/.test(ln)) continue;
+      const ev=kind==='bin'||kind==='bout'?{k:`${t}|i${kind}|${r}`,t,kind,it:Object.entries(cnt),box:db||sb,cls:BOX[db||sb],loc}
+        :{k:`${t}|i${kind}|${r}`,t,kind,it:Object.entries(cnt),inv:(kind==='in'?dl:sl)[1],via:'terminal',loc,...((kind==='in'?sb:db)?{bx:kind==='in'?sb:db}:{})};
+      out.push(ev); pm[r]={ev,t:+new Date(t)}; continue;}
+    if(k==='Inventory Mgmt Request Queued'||k==='Player Inventory Request Complete'){if(!/Type\[(Move|Store|Stack)\]/.test(ln)) continue;
       const r=(/Request\[(\d+)\]/.exec(ln)||[])[1], p=r&&pm[r]; if(!p||+new Date(t)-p.t>30000) continue;
       if(p.c){if(k==='Player Inventory Request Complete'){const res=(/Result\[(\w+)\]/.exec(ln)||[])[1];
           if(res&&res!=='Succeed'){const x=p.ev.it.find(y=>y[0]===p.c); if(x&&--x[1]<=0) p.ev.it.splice(p.ev.it.indexOf(x),1);} delete pm[r];}

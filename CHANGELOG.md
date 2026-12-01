@@ -10,13 +10,16 @@ Grundlage sind drei Probeläufe von Robert am 01.12.2026 (MIC-L1, Port Tressler,
 - **Frachtaufzug mit Namen:** Der Aufzug legt entnommene Stapel einzeln aus. Jedes Stück, das man aufhebt, steht mit Klasse im Log (`Type[Store]` ohne Quelle). Diese Aufheben-Zeilen nach einem Aufzug-Auftrag gelten jetzt als dessen Gegenstände, bis zum nächsten Auftrag, einem Ortswechsel oder nach 10 Minuten. Im Probelauf ergab das genau 5× Godmother Sandwich und 9× Scalpel-Magazin. Über alle 534 Logs hat sich die Zahl der benannten Aufzug-Aufträge von 13 auf 26 verdoppelt. Meldet das Spiel ein Aufheben als fehlgeschlagen, fällt es heraus.
 - **Kaufziel wählen:** Ein Kauf geht dorthin, wohin man es am Kiosk wählt: ins Lager der Station oder getragen (Rucksack, Brust-, Beinpanzerung). Das Log nennt das Ziel nicht. Eine Abfrage des Rucksacks nach dem Kauf passte in zwei Fällen, im dritten nicht. Deshalb fragt das Inventar bei jedem Kauf „Ins Lager“ oder „Getragen“. Getragenes ändert den Lagerbestand nicht, es zählt erst beim Einlagern. Automatisch übernommen werden Käufe nicht mehr.
 
+- **SCU-Boxen merken:** Was man in eine Box legt oder herausnimmt, steht mit Box-Nummer, Gegenstand und Menge im Log. Das Inventar merkt sich daraus den Inhalt jeder Box, ohne Rückfrage. Öffnet man die Box später an einem Lagerterminal, steht sie dort zur Übernahme bereit („📦 Box 1 SCU im Lager geöffnet: …“). Ihr Inhalt zählt dann in diesem Lager. Lag sie vorher in einem anderen Lager, wird er dort abgezogen. Räumt man am Terminal zwischen der gezählten Box und demselben Lager um, ändert sich der Bestand nicht. Holt man die Box per Frachtaufzug wieder heraus, steht sie bei den unbenannten Stapeln zur Auswahl und nimmt ihren Inhalt mit.
+- **Nur Wichtiges:** Ein Schalter im Abgleich (vorgegeben: an) blendet Bewegungen aus, die nur Verbrauchsgüter betreffen: Munition und Granaten, Essen, Trinken, Medizin. Komponenten, Ressourcen, Waffen, Rüstung und Wikelo- oder Bauplan-Gegenstände bleiben. „Alle übernehmen“ und „automatisch“ gelten nur für das Angezeigte.
+
 ### Behoben
 - **„Entities“ zählt Stapel, nicht Stücke:** Ein Aufzug-Auftrag mit „Entities: 3“ hieß bisher „3 Gegenstände ohne Namen“, im Probelauf waren es 14 Stück in 3 Stapeln. Jetzt heißt es „3 Stapel ohne Namen“, und zu jedem Stapel trägt man neben dem Gegenstand die Stückzahl ein.
 - **Doppelt gezählte Käufe:** Ein Kauf in den Rucksack wurde bisher ins Lager gebucht und beim Einlagern ein zweites Mal.
 
 ### Bekannte Grenzen
 - **Einlagern über den Frachtaufzug** schreibt keine einzige Zeile ins Log, weder für lose Gegenstände noch für eine Box. Belegt im Probelauf in Levski.
-- Was in eine SCU-Box gelegt wird, steht mit Box-Nummer und Menge im Log. Die Box selbst lässt sich aber nicht bis ins Lager verfolgen. Deshalb zählt das Inventar Box-Inhalte nicht.
+- Wie eine Box ins Lager kommt, steht nicht im Log. Erst beim Öffnen am Lagerterminal sieht die Seite, wo sie liegt. Was vor dem Einschalten des Abgleichs in eine Box kam, kennt die Seite nicht.
 - Gegenstände, die man am Terminal direkt aus dem Lager an die Ausrüstung nimmt (`Type[Interaction]`), zählen noch nicht als Auslagern.
 
 ## [1.49.2] – 2026-12-01
