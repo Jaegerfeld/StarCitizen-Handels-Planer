@@ -94,7 +94,7 @@ SZ_HTML = r"""
       <span class="sz-stat" id="sz-stat" role="status"></span>
       <span class="sz-stat" id="sz-kstat" role="status"></span>
     </div>
-    <div class="sz-hint" role="note"><span class="de"><b>Bei jedem Besuch neu laden:</b> Liegt Star Citizen unter <code>C:\Programme</code> (Standard), kann sich der Browser den Ordner nicht merken – Chrome sperrt dort den dauerhaften Zugriff. Wähle dann bei jedem Besuch einmal „Log-Ordner laden …“ und den Ordner <code>…\Roberts Space Industries\StarCitizen\LIVE</code> (oder <code>PTU</code>). Liegt Star Citizen woanders, verknüpft „Ordner merken …“ ihn dauerhaft.</span><span class="en"><b>Load again on every visit:</b> If Star Citizen is installed under <code>C:\Program Files</code> (the default), the browser cannot remember the folder – Chrome blocks lasting access there. Then choose “Load log folder …” once per visit and pick <code>…\Roberts Space Industries\StarCitizen\LIVE</code> (or <code>PTU</code>). If Star Citizen is elsewhere, “Remember folder …” links it for good.</span></div>
+    <div class="sz-hint" role="note"><span class="de"><b>Bei jedem Besuch neu laden:</b> Liegt Star Citizen unter <code>C:\Programme</code> (Standard), kann sich der Browser den Ordner nicht merken – Chrome sperrt dort den dauerhaften Zugriff. Wähle dann bei jedem Besuch einmal „Log-Ordner laden …“ und den Ordner <code>…\Roberts Space Industries\StarCitizen\LIVE</code> (oder <code>PTU</code>). Liegt Star Citizen woanders, verknüpft „Ordner merken …“ ihn dauerhaft; nach einem Umzug des Spiels wählst du mit „Anderen Ordner merken …“ den neuen Ordner.</span><span class="en"><b>Load again on every visit:</b> If Star Citizen is installed under <code>C:\Program Files</code> (the default), the browser cannot remember the folder – Chrome blocks lasting access there. Then choose “Load log folder …” once per visit and pick <code>…\Roberts Space Industries\StarCitizen\LIVE</code> (or <code>PTU</code>). If Star Citizen is elsewhere, “Remember folder …” links it for good; after moving the game, pick the new folder with “Remember other folder …”.</span></div>
     <p class="sz-note"><span class="de">Chrome fragt beim Laden „Dateien hochladen?“: Die Dateien bleiben trotzdem auf deinem Rechner, die Seite liest nur <code>Game.log</code> und <code>logbackups</code> und sendet nichts. Die Logs enthalten deinen Spielernamen und Server-Adressen.</span><span class="en">Chrome asks “Upload files?” when loading: the files still stay on your computer, the page only reads <code>Game.log</code> and <code>logbackups</code> and sends nothing. The logs contain your player name and server addresses.</span></p>
     <p class="sz-note" id="sz-khint"><span class="de"><b>Kontoverlauf je Sitzung:</b> „Kontostand-Rekorder“ herunterladen und entpacken, einmal <code>Telemetrie_einrichten.bat</code> starten, dann beim Spielen <code>Kontostand_aufzeichnen.bat</code> laufen lassen (<a href="https://jaegerfeld.github.io/sc-guides/SC_Telemetrie_Fracht_Logbuch_Guide.html" target="_blank" rel="noopener">Kurzanleitung</a>, <a href="https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/TELEMETRIE.md" target="_blank" rel="noopener">ausführliche Anleitung</a>). Danach „Kontostand-Datei laden …“ und <code>kontostand.jsonl</code> wählen; wo sie liegt, zeigt das Fenster der Aufzeichnung.</span><span class="en"><b>Balance per session:</b> download and unzip the “Balance recorder”, run <code>Telemetrie_einrichten.bat</code> once, then keep <code>Kontostand_aufzeichnen.bat</code> running while you play (<a href="https://jaegerfeld.github.io/sc-guides/SC_Telemetrie_Fracht_Logbuch_Guide.html?lang=en" target="_blank" rel="noopener">quick guide</a>, <a href="https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/TELEMETRY.md" target="_blank" rel="noopener">full guide</a>). Then “Load balance file …” and choose <code>kontostand.jsonl</code>; the recorder window shows where it is.</span></p>
     <div id="sz-mess" hidden></div>
@@ -288,9 +288,11 @@ function prettyLoc(raw){return String(raw).replace(/^RR_/,'').replace(/_/g,' ').
 /* ---------- reading the folder ---------- */
 function cacheGet(){try{return JSON.parse(localStorage.getItem(CKEY)||'{}');}catch(e){return {};}}
 function cacheSet(c){try{const keys=Object.keys(c); if(keys.length>80) for(const k of keys.slice(0,keys.length-80)) delete c[k]; localStorage.setItem(CKEY,JSON.stringify(c));}catch(e){}}
-// The newest MAXF log files of a folder: Game.log plus logbackups/*.log.
+// Current logs: Game.log, and Game(1).log etc., which the game writes when it cannot move the old Game.log aside.
+const GAMELOG=/^Game ?\(\d+\)\.log$|^Game\.log$/i;
+// The newest MAXF log files of a folder: Game.log (and Game(1).log …) plus logbackups/*.log.
 async function filesFromDir(dir){const out=[];
-  try{const g=await dir.getFileHandle('Game.log'); out.push(await g.getFile());}catch(e){}
+  try{for await (const [n,h] of dir.entries()) if(h.kind==='file'&&GAMELOG.test(n)) out.push(await h.getFile());}catch(e){}
   try{const b=await dir.getDirectoryHandle('logbackups'); for await (const [n,h] of b.entries()) if(h.kind==='file'&&n.endsWith('.log')) out.push(await h.getFile());}catch(e){}
   return out;}
 // Language file of the game (data/Localization/<language>/global.ini) in the chosen folder; German first.
@@ -301,19 +303,21 @@ async function iniFromDir(dir){try{const loc=await (await dir.getDirectoryHandle
     return first;}catch(e){return null;}}
 // Accept the LIVE/PTU folder (Game.log + logbackups/*.log) or the logbackups folder itself.
 function filesFromInput(list){return [...list].filter(f=>{const p=(f.webkitRelativePath||f.name).split('/');
-  return (p.length===2&&p[1]==='Game.log')||(p.length===2&&p[0]==='logbackups'&&p[1].endsWith('.log'))||(p.length===3&&p[1]==='logbackups'&&p[2].endsWith('.log'));});}
+  return (p.length===2&&GAMELOG.test(p[1]))||(p.length===2&&p[0]==='logbackups'&&p[1].endsWith('.log'))||(p.length===3&&p[1]==='logbackups'&&p[2].endsWith('.log'));});}
 async function readFiles(files,label,once){if(BUSY) return; BUSY=true; SRC=label;
   const pick=files.sort((a,b)=>b.lastModified-a.lastModified).slice(0,MAXF), all=files.length;
   if(!pick.length){BUSY=false; stat(T(`⚠ Im Ordner „${label}“ liegen keine Game.log und kein logbackups-Ordner. Bitte den Ordner LIVE (oder PTU) wählen.`,`⚠ No Game.log or logbackups folder in “${label}”. Please choose the LIVE (or PTU) folder.`)); render(); loaded(); return;}
   const cache=cacheGet(); SESS=[]; let i=0;
   for(const f of pick){i++; stat(T(`Lese ${i} von ${pick.length} Sitzungen …`,`Reading ${i} of ${pick.length} sessions …`));
     const key=f.name+'|'+f.size+'|'+f.lastModified; let s=cache[key];
-    if(!s){s=parse(await f.text(),f.name); if(f.name!=='Game.log') cache[key]=s;}
+    if(!s){s=parse(await f.text(),f.name); if(!GAMELOG.test(f.name)) cache[key]=s;}
     SESS.push(s); await new Promise(r=>setTimeout(r,0));}
+  // The same session can be both a current log and, later, a copy in logbackups: keep it once (the newest file read first).
+  const seen=new Set(); SESS=SESS.filter(s=>{if(!s.start) return true; if(seen.has(s.start)) return false; seen.add(s.start); return true;});
   cacheSet(cache); SESS.sort((a,b)=>(b.start||'').localeCompare(a.start||'')); BUSY=false;
   // What was loaded: the folder (browsers give no full path), the files and when.
-  const nG=pick.filter(f=>f.name==='Game.log').length, nB=pick.length-nG, hm=l=>new Date().toLocaleTimeString(l,{hour:'2-digit',minute:'2-digit'});
-  const what=()=>[nG?'Game.log':'',nB?T(`${nB} ${nB===1?'Datei':'Dateien'} aus logbackups`,`${nB} ${nB===1?'file':'files'} from logbackups`):''].filter(Boolean).join(' + ')+(all>pick.length?T(` (die neuesten ${pick.length} von ${all})`,` (newest ${pick.length} of ${all})`):'');
+  const gl=pick.filter(f=>GAMELOG.test(f.name)).map(f=>f.name).sort(), nG=gl.length, nB=pick.length-nG, hm=l=>new Date().toLocaleTimeString(l,{hour:'2-digit',minute:'2-digit'});
+  const what=()=>[gl.join(' + '),nB?T(`${nB} ${nB===1?'Datei':'Dateien'} aus logbackups`,`${nB} ${nB===1?'file':'files'} from logbackups`):''].filter(Boolean).join(' + ')+(all>pick.length?T(` (die neuesten ${pick.length} von ${all})`,` (newest ${pick.length} of ${all})`):'');
   stat(T(`✓ Geladen: Ordner „${label}“ – ${what()} · ${SESS.length} ${SESS.length===1?'Sitzung':'Sitzungen'} · ${hm('de-DE')}`,`✓ Loaded: folder “${label}” – ${what()} · ${SESS.length} ${SESS.length===1?'session':'sessions'} · ${hm('en-GB')}`)+(once?T(' · beim nächsten Besuch erneut laden (Ordner wird nicht gemerkt)',' · load again on your next visit (folder is not remembered)'):'')); render(); loaded();}
 function stat(t){$z('stat').textContent=t;}
 // Tell other tabs (reputation) that the sessions changed.
@@ -478,7 +482,8 @@ function locHtml(l){if(!l) return '–'; const p=placeOf(l.raw);
   return p?`<button type="button" class="sz-loc" data-loc="p:${esc(p.id)}" title="${T('Im Fracht-Logbuch öffnen','Open in the cargo ledger')}">${esc(p.n)}</button>`:`<span title="${esc(l.raw)}">${esc(prettyLoc(l.raw))}</span>`;}
 function render(){const last=$z('last'), list=$z('list'), has=!!SESS.length; $z('khint').hidden=!!KROWS; messRender();
   $z('kpick').innerHTML=KFILE&&!KPERM?`🔓 ${T('Kontostand-Datei: Zugriff erlauben','Balance file: allow access')}`:`💰 ${T(KROWS?'Andere Kontostand-Datei …':'Kontostand-Datei laden …',KROWS?'Other balance file …':'Load balance file …')}`;
-  $z('pick').classList.toggle('pri',!has&&!(DIR&&!PERM&&!/^⚠/.test($z('stat').textContent))); $z('reload').hidden=!DIR; $z('remember').hidden=!DIR_OK||!!DIR;
+  $z('pick').classList.toggle('pri',!has&&!(DIR&&!PERM&&!/^⚠/.test($z('stat').textContent))); $z('reload').hidden=!DIR; $z('remember').hidden=!DIR_OK;
+  $z('remember').innerHTML=`📌 ${DIR?T('Anderen Ordner merken …','Remember other folder …'):T('Ordner merken …','Remember folder …')}`;
   $z('reload').innerHTML=DIR&&!PERM?`🔓 ${T('Zugriff erlauben und einlesen','Allow access and read')}`:`⟳ ${T('Neu einlesen','Read again')}`;
   $z('reload').classList.toggle('pri',!!(DIR&&!PERM&&!/^⚠/.test($z('stat').textContent)));
   if(!has){last.innerHTML=''; list.innerHTML=`<p class="sz-empty">${DIR&&!PERM?T(`Der Ordner „${esc(DIR.name)}“ ist gemerkt; der Browser braucht nach dem Neuladen einmal deine Erlaubnis.`,`The folder “${esc(DIR.name)}” is remembered; after reloading, the browser needs your permission once.`)
