@@ -52,7 +52,7 @@ LB_HTML = r"""
   <section class="panel hide" id="view-ledger">
     <div class="lb-mode" id="lb-mode" role="group" aria-label="Logbuch / Ledger">
       <button type="button" class="btn" data-mode="cargo"><span class="de">Fracht</span><span class="en">Cargo</span></button>
-      <button type="button" class="btn" data-mode="items"><span class="de">Gegenstände</span><span class="en">Items</span></button>
+      <button type="button" class="btn" data-mode="items"><span class="de">Inventar</span><span class="en">Inventory</span></button>
     </div>
     <div class="lb-bar">
       <button type="button" class="btn" id="lb-undo" disabled>↶ <span class="de">Rückgängig</span><span class="en">Undo</span></button>
@@ -110,6 +110,12 @@ LB_CSS = r"""
   #view-ledger .lb-ierr{grid-column:1/-1;margin:0;color:var(--bad,#c0392b);font-weight:600;min-height:0}
   #view-ledger .lb-ierr:empty{display:none}
   #view-ledger .lb-iform .bad{outline:2px solid var(--bad,#c0392b);outline-offset:1px}
+  #view-ledger .lb-imeta{display:block;color:var(--muted);font-size:12px;font-weight:400}
+  #view-ledger .lb-ihint{grid-column:1/-1;margin:-4px 0 2px;color:var(--muted);font-size:12.5px}
+  #view-ledger .lb-iqbox{display:contents}
+  #view-ledger .lb-gchips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px} #view-ledger .lb-gchip{min-height:36px}
+  #view-ledger .lb-gchip[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:700}
+  @media (pointer:coarse){#view-ledger .lb-gchip{min-height:44px}}
   #view-ledger .lb-itools{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;margin:12px 0 10px}
   #view-ledger .lb-itools .lb-f{margin:0;flex:1 1 220px} #view-ledger .lb-itools input{width:100%;min-height:38px}
   #view-ledger .lb-igrp{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:14px} #view-ledger .lb-igrp .btn{min-height:36px}
@@ -297,7 +303,7 @@ const NOTE_ALL='*';
 const cleanNotes=o=>{const out={}; if(o&&typeof o==='object') for(const k in o) if(typeof o[k]==='string'&&o[k].trim()) out[k]=o[k].slice(0,4000); return out;};
 // Items (see "important items"): keep only complete entries, texts cut to a sane length.
 const cleanItems=a=>Array.isArray(a)?a.filter(x=>x&&typeof x.l==='string'&&typeof x.n==='string'&&x.n.trim()&&x.c>=1)
-  .map(x=>({l:x.l,n:x.n.trim().slice(0,80),c:Math.floor(x.c),...(x.q?{q:String(x.q).slice(0,30)}:{}),...(x.x?{x:String(x.x).slice(0,200)}:{})})):[];
+  .map(x=>({l:x.l,n:x.n.trim().slice(0,80),c:Math.floor(x.c),...(x.k?{k:String(x.k).slice(0,120)}:{}),...(x.q?{q:String(x.q).slice(0,30)}:{}),...(x.x?{x:String(x.x).slice(0,200)}:{})})):[];
 // Home base: one place ('p:<id>') that leads every place list and target choice; unknown places are dropped.
 const cleanHome=h=>typeof h==='string'&&h.slice(0,2)==='p:'&&PL[h.slice(2)]?h:null;
 // Favourite places: known places only, each once, in the order they were marked.
@@ -558,6 +564,55 @@ function renderFound(){const q=normN($l('fq').value), box=$l('found'); if(q.leng
       `<button type="button" class="lb-floc" data-loc="${esc(l)}">${l[0]==='s'?'🚀 ':''}${esc(locName(l))} · ${ps.map(p=>`${p.z}×${p.n}`).join(', ')}${val(worth(ps))}</button>`).join('')}</div>`;}).join('');}
 function select(loc){S.sel=loc; save(); render(); if(matchMedia('(max-width:900px)').matches) $l('mid').scrollIntoView({behavior:'smooth',block:'start'});}
 
+/* ---------- item catalogue (inventory, since 1.48.0) ---------- */
+// Built per patch from the game data (werkzeuge/spieldaten/katalog_bauen.py → gegenstaende_katalog.json); the
+// build puts it next to the page as a script (window.SC_KATALOG), loaded on the first visit of the inventory.
+// items: [key, name EN, name DE ('' = as EN), group, sub-type, size, grade]; key = class name as in the game log,
+// 'res:<ResourceType>' for resources. baender: quality bands (0–1000) of the resources in mit_band.
+let KAT=null, KATP=null, KBY=null, KNAME=null, KBAND=null;
+const KAT_URL=typeof LB_KATALOG_URL==='string'?LB_KATALOG_URL:'gegenstaende_katalog.js';
+function katLoad(){if(KATP) return KATP;
+  KATP=new Promise(ok=>{if(window.SC_KATALOG){ok(window.SC_KATALOG); return;}
+    const s=document.createElement('script'); s.src=KAT_URL; s.onload=()=>ok(window.SC_KATALOG||null); s.onerror=()=>ok(null); document.head.appendChild(s);})
+  .then(k=>{if(!k||!Array.isArray(k.items)) return null; KAT=k; KBY=new Map(k.items.map(x=>[x[0].toLowerCase(),x])); KNAME=new Map(); KBAND=new Set(k.mit_band||[]);
+    for(const x of k.items) for(const nm of [x[1],x[2]]) if(nm){const l=nm.toLowerCase(); if(!KNAME.has(l)) KNAME.set(l,[]); if(!KNAME.get(l).includes(x)) KNAME.get(l).push(x);}
+    katMigrate(); if(MODE==='items') render(); return k;});
+  return KATP;}
+const kItem=k=>k&&KBY?KBY.get(String(k).toLowerCase())||null:null;
+// Paints keep their English name: only it names the ship ("300 Series Gilded Night Paint" vs "Goldene Nacht").
+const kName=x=>x?(L()==='de'&&x[2]&&x[3]!=='paint'?x[2]:x[1]):'';
+const kGroup=g=>KAT&&KAT.gruppen&&KAT.gruppen[g]?T(KAT.gruppen[g][0],KAT.gruppen[g][1]):'';
+// What a catalogue entry is, in a few words: group, sub-type or size, grade (raw number from the game data).
+function kMeta(x){if(!x) return ''; const b=[kGroup(x[3])];
+  if(x[3]==='komponente'){if(x[5]) b.push('S'+x[5]); if(x[6]) b.push(T('Güte ','grade ')+x[6]);}
+  else if(x[4]) b.push(x[4]);
+  return b.filter(Boolean).join(' · ');}
+// A typed name -> catalogue entry: exact name (DE or EN, any case), else null. Several with the same name: the first.
+const kByName=n=>{const a=KNAME&&KNAME.get(String(n||'').trim().toLowerCase()); return a&&a.length?a[0]:null;};
+const bandsOf=x=>x&&KBAND&&KBAND.has(x[0])?((KAT.baender_abw||{})[x[0]]||KAT.baender||[]):null;
+const bandTxt=b=>`${b[0]}–${b[1]}`;
+// Old free-text entries: give them their catalogue entry where the name is unique there.
+function katMigrate(){let n=0; for(const x of S.items){if(x.k) continue; const a=KNAME.get(x.n.toLowerCase()); if(a&&a.length===1){x.k=a[0][0]; n++;}} if(n) save();}
+const dispName=x=>{const c=kItem(x.k); return c?kName(c):x.n;};
+const nameCell=x=>{const c=kItem(x.k), m=kMeta(c); return `<b>${esc(dispName(x))}</b>${m?`<small class="lb-imeta">${esc(m)}</small>`:''}`;};
+const groupOf=x=>{const c=kItem(x.k); return c?c[3]:'frei';};
+// Suggestions while typing: the catalogue (40 best: name starts with the text first), else the old lists.
+function itemSuggest(q){if(!KAT||String(q||'').trim().length<2){itemLists(); return;}
+  // Spaces, hyphens and other signs do not count ("adrenapen" finds "Adrena-Pen").
+  const nz=v=>String(v||'').toLowerCase().replace(/[^a-z0-9äöüß]/g,''), s=nz(q), hit=[], more=[]; if(!s){itemLists(); return;}
+  for(const x of KAT.items){const a=nz(x[1]), b=nz(x[2]);
+    if(a.startsWith(s)||b.startsWith(s)) hit.push(x); else if(a.includes(s)||b.includes(s)) more.push(x); if(hit.length>=40) break;}
+  // The exact name first, then shorter names (the plain item before its variants).
+  const rank=x=>(nz(x[1])===s||nz(x[2])===s?0:1)*1000+Math.min(x[1].length,(x[2]||x[1]).length);
+  const list=hit.sort((u,v)=>rank(u)-rank(v)).concat(more).slice(0,40), seen=new Set();
+  $l('ilist').innerHTML=list.filter(x=>{const k=kName(x).toLowerCase(); if(seen.has(k)) return false; seen.add(k); return true;})
+    .map(x=>`<option value="${esc(kName(x))}">${esc(kMeta(x))}</option>`).join('');}
+// Quality: a resource with bands gets the bands to choose from, anything else free text (optional).
+function qualField(n,q){const x=kByName(n), bs=bandsOf(x);
+  if(bs) return `<label class="lb-f lb-i-q">${T('Qualitätsband','Quality band')}<select id="lb-iq"><option value="">${T('– nicht angegeben –','– not given –')}</option>${bs.map(b=>`<option${bandTxt(b)===q?' selected':''}>${bandTxt(b)}</option>`).join('')}</select></label>`;
+  return `<label class="lb-f lb-i-q">${T('Qualität (optional)','Quality (optional)')}<input id="lb-iq" list="lb-qlist" autocomplete="off" maxlength="30" value="${esc(q||'')}"></label>`;}
+let IGF='all';
+
 /* ---------- important items (medals, scrip, resources with a quality): what lies where ---------- */
 // One entry {l:place or ship ('p:…' / 's:…' as for cargo), n:name, c:count, q:quality (free text), x:note}.
 // The items view uses the ledger's own selection: ships on the left, places on the right; the middle shows
@@ -617,7 +672,7 @@ function setHome(loc){const old=S.home; if((loc||null)===(old||null)) return; sn
 // Switch between cargo and items; the selected place stays. The host page (cockpit) follows the event with its own tabs.
 // Setting the view that is already shown changes nothing (the cockpit sets it on every redraw of its area,
 // which must not throw away an entry being edited).
-function mode(m){const next=m==='items'?'items':'cargo', ch=next!==MODE; MODE=next; if(ch){IEDIT=null; IKEEP=false;}
+function mode(m){const next=m==='items'?'items':'cargo', ch=next!==MODE; MODE=next; if(ch){IEDIT=null; IKEEP=false;} if(MODE==='items') katLoad();
   view.classList.toggle('lb-items-on',MODE==='items');
   for(const b of $l('mode').querySelectorAll('button')) b.setAttribute('aria-pressed',String(b.dataset.mode===MODE));
   if(ch){render(); view.dispatchEvent(new CustomEvent('lb-mode',{detail:MODE,bubbles:true}));}}
@@ -629,28 +684,35 @@ function itemLists(){const wk=M.wikelo||[], wkSet=new Set(wk.map(n=>n.toLowerCas
 function itemFormHtml(){const e=IEDIT!=null?S.items[IEDIT]:null;
   return `<form class="lb-iform" id="lb-iform" novalidate>
     <h3>${e?T('Eintrag ändern','Change entry'):T('Gegenstand hier eintragen','Add an item here')}</h3>
+    <p class="lb-ihint">${KAT?T(`Tipp: Beim Tippen schlägt der Katalog Gegenstände aus dem Spiel vor (${nf(KAT.items.length)}, Patch ${esc(KAT.patch||'')}). Anderes geht als freier Text.`,`Tip: while you type, the catalogue suggests items from the game (${nf(KAT.items.length)}, patch ${esc(KAT.patch||'')}). Anything else works as free text.`):T('Der Katalog lädt …','Loading the catalogue …')}</p>
     <label class="lb-f lb-i-n">${T('Gegenstand','Item')}<input id="lb-in" list="lb-ilist" autocomplete="off" maxlength="80" value="${esc(e?e.n:'')}"></label>
     <label class="lb-f lb-i-c">${T('Stück','Count')}<input id="lb-ic" inputmode="numeric" autocomplete="off" value="${e?e.c:1}"></label>
-    <label class="lb-f lb-i-q">${T('Qualität (optional)','Quality (optional)')}<input id="lb-iq" list="lb-qlist" autocomplete="off" maxlength="30" value="${esc(e&&e.q||'')}"></label>
+    <span id="lb-iqbox" class="lb-iqbox">${qualField(e?e.n:'',e&&e.q||'')}</span>
     <label class="lb-f lb-i-x">${T('Notiz (optional)','Note (optional)')}<input id="lb-ix" autocomplete="off" maxlength="200" value="${esc(e&&e.x||'')}"></label>
     ${e?`<label class="lb-f lb-i-l">${T('Liegt an (zum Verschieben ändern)','Is at (change it to move the item)')}<select id="lb-il">${targetOptions(null)}</select></label>`:''}
     <div class="lb-ibtn"><button type="submit" class="btn pri">${e?T('Speichern','Save'):T('Eintragen','Add')}</button>${e?`<button type="button" class="btn" id="lb-icancel">${T('Abbrechen','Cancel')}</button>`:''}</div>
     <p class="lb-ierr" id="lb-ierr" role="alert"></p></form>`;}
 const qual=x=>x.q?`<span class="lb-iq">${esc(x.q)}</span>`:'<span class="note">–</span>';
 const itemAct=r=>`<td class="act"><button type="button" class="btn" data-iedit="${r.i}" aria-label="${esc(T('Ändern','Change')+': '+r.x.n)}">${T('Ändern','Change')}</button><button type="button" class="btn lb-idel" data-idel="${r.i}" aria-label="${esc(T('Entfernen','Remove')+': '+r.x.n)}">${T('Entfernen','Remove')}</button></td>`;
+// Group filter of the overview: the groups that occur, with their count; "free" = entries without the catalogue.
+function groupChips(){const by={}; for(const x of S.items){const g=groupOf(x); by[g]=(by[g]||0)+1;}
+  const keys=Object.keys(KAT&&KAT.gruppen||{}).filter(g=>by[g]); if(by.frei) keys.push('frei'); if(keys.length<2&&IGF==='all') return '';
+  if(IGF!=='all'&&!by[IGF]) IGF='all';
+  const b=(k,txt,n)=>`<button type="button" class="btn lb-gchip" data-igf="${k}" aria-pressed="${IGF===k}">${esc(txt)}${n!=null?` <small>${nf(n)}</small>`:''}</button>`;
+  return `<div class="lb-gchips" role="group" aria-label="${T('Nach Gruppe filtern','Filter by group')}">${b('all',T('Alle','All'),S.items.length)}${keys.map(k=>b(k,k==='frei'?T('Ohne Katalog','Not in the catalogue'):kGroup(k),by[k])).join('')}</div>`;}
 // All items, grouped by item or by place; the home base leads where places are ordered.
 function itemOverview(){const q=ISQ.trim().toLowerCase();
-  const rows=S.items.map((x,i)=>({x,i,ln:locName(x.l)})).filter(r=>!q||[r.x.n,r.x.q||'',r.ln,r.x.x||''].join(' ').toLowerCase().includes(q));
+  const rows=S.items.map((x,i)=>({x,i,ln:locName(x.l)})).filter(r=>(IGF==='all'||groupOf(r.x)===IGF)&&(!q||[r.x.n,dispName(r.x),kMeta(kItem(r.x.k)),r.x.q||'',r.ln,r.x.x||''].join(' ').toLowerCase().includes(q)));
   if(!rows.length) return `<p class="lb-iempty">${T('Kein Eintrag passt zu dieser Suche.','No entry matches this search.')}</p>`;
-  const byItem=IGRP==='item', gk=r=>byItem?r.x.n.toLowerCase():r.x.l, groups=new Map(), hf=l=>isHome(l)?0:1;
+  const byItem=IGRP==='item', gk=r=>byItem?(r.x.k||r.x.n).toLowerCase():r.x.l, groups=new Map(), hf=l=>isHome(l)?0:1;
   for(const r of rows){const k=gk(r); if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(r);}
-  const order=[...groups.values()].sort((a,b)=>byItem?a[0].x.n.localeCompare(b[0].x.n):hf(a[0].x.l)-hf(b[0].x.l)||a[0].ln.localeCompare(b[0].ln));
+  const order=[...groups.values()].sort((a,b)=>byItem?dispName(a[0].x).localeCompare(dispName(b[0].x)):hf(a[0].x.l)-hf(b[0].x.l)||a[0].ln.localeCompare(b[0].ln));
   const locBtn=r=>`<button type="button" class="lb-iloc" data-goloc="${esc(r.x.l)}">${isHome(r.x.l)?'🏠 ':r.x.l[0]==='s'?'🚀 ':'📍 '}${esc(r.ln)}</button>`;
   const body=order.map(g=>{const sum=g.reduce((a,r)=>a+r.x.c,0), np=new Set(g.map(r=>r.x.l)).size;
-    g.sort((a,b)=>byItem?hf(a.x.l)-hf(b.x.l)||a.ln.localeCompare(b.ln)||String(a.x.q||'').localeCompare(String(b.x.q||'')):a.x.n.localeCompare(b.x.n)||String(a.x.q||'').localeCompare(String(b.x.q||'')));
-    const head=byItem?`${esc(g[0].x.n)}<small>${pcs(sum)} · ${nf(np)} ${T(np===1?'Ort':'Orte',np===1?'place':'places')}</small>`
+    g.sort((a,b)=>byItem?hf(a.x.l)-hf(b.x.l)||a.ln.localeCompare(b.ln)||String(a.x.q||'').localeCompare(String(b.x.q||'')):dispName(a.x).localeCompare(dispName(b.x))||String(a.x.q||'').localeCompare(String(b.x.q||'')));
+    const head=byItem?`${nameCell(g[0].x)}<small>${pcs(sum)} · ${nf(np)} ${T(np===1?'Ort':'Orte',np===1?'place':'places')}</small>`
       :`${locBtn(g[0])}<small>${nf(g.length)} ${T(g.length===1?'Eintrag':'Einträge',g.length===1?'entry':'entries')} · ${pcs(sum)}</small>`;
-    return `<tr class="grp"><td colspan="5">${head}</td></tr>`+g.map(r=>`<tr><td>${byItem?locBtn(r):esc(r.x.n)}</td><td>${qual(r.x)}</td><td class="num">${nf(r.x.c)}</td><td class="note-col">${esc(r.x.x||'')}</td>${itemAct(r)}</tr>`).join('');}).join('');
+    return `<tr class="grp"><td colspan="5">${head}</td></tr>`+g.map(r=>`<tr><td>${byItem?locBtn(r):nameCell(r.x)}</td><td>${qual(r.x)}</td><td class="num">${nf(r.x.c)}</td><td class="note-col">${esc(r.x.x||'')}</td>${itemAct(r)}</tr>`).join('');}).join('');
   return `<div class="tablewrap"><table class="lb-itab"><thead><tr><th>${byItem?T('Ort','Place'):T('Gegenstand','Item')}</th><th>${T('Qualität','Quality')}</th><th class="num">${T('Stück','Count')}</th><th class="note-col">${T('Notiz','Note')}</th><th></th></tr></thead><tbody>${body}</tbody></table></div>`;}
 // Middle column of the items view.
 function renderMidItems(){const box=$l('mid'), loc=S.sel, a=document.activeElement;
@@ -659,21 +721,22 @@ function renderMidItems(){const box=$l('mid'), loc=S.sel, a=document.activeEleme
     if(isShip&&!s||!isShip&&!p){S.sel=null; renderMidItems(); return;}
     const list=S.items.map((x,i)=>({x,i})).filter(r=>r.x.l===loc).sort((u,v)=>u.x.n.localeCompare(v.x.n)||String(u.x.q||'').localeCompare(String(v.x.q||''))), sum=list.reduce((n,r)=>n+r.x.c,0);
     const meta=isShip?esc(SH[s.t]?.n||'?'):`${esc(p.sys)}${p.body?' · '+esc(p.body):''}`, u=used(loc);
-    box.innerHTML=`<p class="lb-iback"><button type="button" class="lb-link" data-iall>← ${T('Alle Gegenstände','All items')}</button></p>
+    box.innerHTML=`<p class="lb-iback"><button type="button" class="lb-link" data-iall>← ${T('Ganzes Inventar','Whole inventory')}</button></p>
       <h2>${isHome(loc)?'🏠 ':isFav(loc)?'★ ':''}${esc(isShip?s.n:p.n)}</h2><div class="lb-meta">${meta}${list.length?` · ${nf(list.length)} ${T(list.length===1?'Eintrag':'Einträge',list.length===1?'entry':'entries')}, ${pcs(sum)}`:''}</div>
       <div class="lb-acts">${homeBtn(loc)}<button type="button" class="btn" data-mode2="cargo">📦 ${u?`${nf(u)} SCU `:''}${T('Fracht an diesem Ort','Cargo at this place')} →</button></div>
       ${itemFormHtml()}
-      ${list.length?`<div class="tablewrap"><table class="lb-itab"><thead><tr><th>${T('Gegenstand','Item')}</th><th>${T('Qualität','Quality')}</th><th class="num">${T('Stück','Count')}</th><th class="note-col">${T('Notiz','Note')}</th><th></th></tr></thead><tbody>${list.map(r=>`<tr><td><b>${esc(r.x.n)}</b></td><td>${qual(r.x)}</td><td class="num">${nf(r.x.c)}</td><td class="note-col">${esc(r.x.x||'')}</td>${itemAct(r)}</tr>`).join('')}</tbody></table></div>`
+      ${list.length?`<div class="tablewrap"><table class="lb-itab"><thead><tr><th>${T('Gegenstand','Item')}</th><th>${T('Qualität','Quality')}</th><th class="num">${T('Stück','Count')}</th><th class="note-col">${T('Notiz','Note')}</th><th></th></tr></thead><tbody>${list.map(r=>`<tr><td>${nameCell(r.x)}</td><td>${qual(r.x)}</td><td class="num">${nf(r.x.c)}</td><td class="note-col">${esc(r.x.x||'')}</td>${itemAct(r)}</tr>`).join('')}</tbody></table></div>`
         :`<p class="lb-empty">${T('Hier liegt noch kein Gegenstand. Trag oben ein, was du hier abgelegt hast.','No item here yet. Enter above what you stored here.')}</p>`}`;
     const e=IEDIT!=null?S.items[IEDIT]:null; if(e&&$l('il')) $l('il').value=e.l;
     if(keep&&keep.loc===loc&&keep.ed===IEDIT) ['in','ic','iq','ix'].forEach((i,k)=>{if($l(i)&&keep.v[k]!=null) $l(i).value=keep.v[k];});
   } else {
     const all=S.items.reduce((n,x)=>n+x.c,0);
-    box.innerHTML=`<div class="lb-empty"><h2>${T('Gegenstände','Items')}</h2><p>${T('Wähle rechts einen Ort oder links ein Schiff, um dort einen Gegenstand einzutragen: Medaillen, Scrips, Tauschware, Ressourcen mit Qualität.','Pick a place on the right or a ship on the left to add an item there: medals, scrip, trade goods, resources with a quality.')}</p></div>
+    box.innerHTML=`<div class="lb-empty"><h2>${T('Inventar','Inventory')}</h2><p>${T('Wähle rechts einen Ort oder links ein Schiff, um dort einen Gegenstand einzutragen: Waffen, Rüstung, Essen, Werkzeuge, Schiffskomponenten, Paints, Ressourcen mit Qualität, Medaillen und Scrips.','Pick a place on the right or a ship on the left to add an item there: weapons, armour, food, tools, ship components, paints, resources with a quality, medals and scrip.')}</p></div>
       ${S.items.length?`<div class="lb-itools"><label class="lb-f">${T('Gegenstände suchen (Name, Qualität, Ort)','Search items (name, quality, place)')}<input type="search" id="lb-isq" autocomplete="off" value="${esc(ISQ)}"></label>
         <div class="lb-igrp" role="group" aria-label="${T('Gruppieren nach','Group by')}"><span>${T('Gruppieren nach:','Group by:')}</span>
           <button type="button" class="btn" data-grp="item" aria-pressed="${IGRP==='item'}">${T('Gegenstand','Item')}</button><button type="button" class="btn" data-grp="loc" aria-pressed="${IGRP==='loc'}">${T('Ort','Place')}</button></div>
         <span class="lb-isum">${nf(new Set(S.items.map(x=>x.n.toLowerCase())).size)} ${T(new Set(S.items.map(x=>x.n.toLowerCase())).size===1?'Gegenstand':'Gegenstände',new Set(S.items.map(x=>x.n.toLowerCase())).size===1?'item':'items')} · ${pcs(all)} · ${nf(new Set(S.items.map(x=>x.l)).size)} ${T(new Set(S.items.map(x=>x.l)).size===1?'Ort':'Orte',new Set(S.items.map(x=>x.l)).size===1?'place':'places')}</span></div>
+        ${groupChips()}
         <div id="lb-ibox">${itemOverview()}</div>`
        :`<p class="lb-iempty">${T('Noch kein Gegenstand eingetragen.','No item entered yet.')}</p>`}`;
   }
@@ -688,7 +751,7 @@ function itemSubmit(){const ed=IEDIT!=null&&S.items[IEDIT]?IEDIT:null;
   if(!l) bad.push(['il',T('Wähl den Ort oder das Schiff, wo der Gegenstand liegt.','Choose the place or ship where the item is.')]);
   for(const id of ['in','ic','il']) $l(id)?.classList.toggle('bad',bad.some(b=>b[0]===id));
   if(bad.length){$l('ierr').textContent=bad.map(b=>b[1]).join(' '); $l(bad[0][0])?.focus(); return;}
-  snap(); const e={l,n,c,...(q?{q}:{}),...(x?{x}:{})}; IKEEP=false;
+  const ki=kByName(n); snap(); const e={l,n:ki?kName(ki):n,c,...(ki?{k:ki[0]}:{}),...(q?{q}:{}),...(x?{x}:{})}; IKEEP=false;
   if(ed!=null){const dup=S.items.findIndex((y,i)=>i!==ed&&iKey(y.l,y.n,y.q)===iKey(l,n,q));
     if(dup>=0){S.items[dup].c+=c; if(x) S.items[dup].x=x; S.items.splice(ed,1);} else S.items[ed]=e;
     IEDIT=null; commit(T(`Geändert: ${pcs(c)} ${n}${q?` (${q})`:''} · ${locName(l)}`,`Changed: ${pcs(c)} ${n}${q?` (${q})`:''} · ${locName(l)}`)); return;}
@@ -1060,13 +1123,20 @@ $l('mode').addEventListener('click',e=>{const b=e.target.closest('button[data-mo
 view.addEventListener('submit',e=>{if(e.target.id==='lb-iform'){e.preventDefault(); itemSubmit();}
   if(e.target.classList.contains('lb-parkadd')){e.preventDefault(); const s=$l('parksel'); if(s&&s.value) park(s.value,e.target.dataset.loc);}});
 view.addEventListener('change',e=>{const s=e.target.closest('select[data-park]'); if(s) park(s.dataset.park,s.value||null);});
-view.addEventListener('input',e=>{if(e.target.id!=='lb-isq') return; ISQ=e.target.value; const b=$l('ibox'); if(b) b.innerHTML=itemOverview();});
+view.addEventListener('input',e=>{
+  if(e.target.id==='lb-in'&&e.target.closest('#lb-iform')){itemSuggest(e.target.value);
+    // The quality field follows the item: bands for a resource, else free text (what is typed stays).
+    const box=$l('iqbox'), cur=$l('iq'), want=bandsOf(kByName(e.target.value))?'SELECT':'INPUT';
+    if(box&&cur&&cur.tagName!==want) box.innerHTML=qualField(e.target.value,want==='INPUT'&&cur.tagName==='INPUT'?cur.value:'');
+    return;}
+  if(e.target.id!=='lb-isq') return; ISQ=e.target.value; const b=$l('ibox'); if(b) b.innerHTML=itemOverview();});
 view.addEventListener('click',e=>{const t=e.target;
   if(t.closest('#lb-icancel')){IEDIT=null; IKEEP=false; render(); return;}
   const ed=t.closest('[data-iedit]'); if(ed){itemEdit(+ed.dataset.iedit); return;}
   const dl=t.closest('[data-idel]'); if(dl){itemDel(+dl.dataset.idel); return;}
   const up=t.closest('[data-unpark]'); if(up){park(up.dataset.unpark,null); return;}
   const g=t.closest('[data-grp]'); if(g){IGRP=g.dataset.grp; render(); return;}
+  const gf=t.closest('[data-igf]'); if(gf){IGF=gf.dataset.igf; render(); view.querySelector(`[data-igf="${IGF}"]`)?.focus(); return;}
   if(t.closest('[data-iall]')){S.sel=null; IEDIT=null; IKEEP=false; save(); render(); return;}
   const m2=t.closest('[data-mode2]'); if(m2){mode(m2.dataset.mode2); return;}
   const go=t.closest('[data-goloc]'); if(go){IEDIT=null; IKEEP=false; select(go.dataset.goloc);}});

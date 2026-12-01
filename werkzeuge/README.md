@@ -1,5 +1,15 @@
 # Werkzeuge
 
+## Spieldaten lesen (`spieldaten/`)
+
+`katalog_bauen.py` baut aus der `Data.p4k` von Star Citizen den Gegenstands-Katalog `gegenstaende_katalog.json` für das Inventar (Namen DE/EN, Gruppe, Größe, Güteklasse, Qualitätsbänder der Ressourcen). Bei jedem neuen Patch einmal laufen lassen und die JSON committen:
+
+```
+py werkzeuge/spieldaten/katalog_bauen.py --p4k "F:\Roberts Space Industries\StarCitizen\LIVE\Data.p4k"
+```
+
+`p4k.py` liest einzelne Dateien aus der p4k (zstd, Python 3.14+), `dcb.py` die Spieldatenbank `Game2.dcb` (DataCore Version 8). Beide lesen nur und verändern nichts.
+
 Ausführlich mit Tutorial, allen Einstellungen, Fehlerhilfe und Ausschalten: [TELEMETRIE.md](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/TELEMETRIE.md) (liegt auch im Paket). English: [TELEMETRY.md](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/TELEMETRY.md).
 
 ## Kontostand-Aufzeichnung (`Kontostand_aufzeichnen.bat`)

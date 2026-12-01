@@ -2,6 +2,17 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.48.0] – 2026-12-01
+
+### Hinzugefügt
+- **Inventar mit Katalog aus dem Spiel (Stufe G1 des Konzepts „Gegenstände“).** Der Umschalter „Gegenstände“ im Fracht-Logbuch heißt jetzt **Inventar**.
+  - Beim Eintragen schlägt ein Katalog aus den Spieldaten passende Gegenstände vor: 7.839 Einträge aus Patch 4.10.3, gruppiert in Waffen & Zubehör, Rüstung & Kleidung, Essen/Trinken/Medizin, Werkzeuge & Geräte, Schiffskomponenten, Paints, Ressourcen und Sonstiges. Jeder Vorschlag zeigt Gruppe, Untertyp oder Größe und Güteklasse. Die besten 40 Treffer stehen vorn, ein exakter Name zuerst. Leerzeichen und Bindestriche spielen keine Rolle.
+  - **Ressourcen mit Qualitätsband:** Ist der Gegenstand eine Ressource mit Bändern (56 Ressourcen), wählt man das Band (0–399, 400–599 … 999–1000), sonst bleibt die Qualität freier Text.
+  - Einträge merken sich ihren Katalogschlüssel (Klassenname wie im Game.log) und zeigen Namen und Gruppe in der gewählten Sprache. Paints zeigen ihren englischen Namen, denn nur der nennt das Schiff.
+  - Bestehende Einträge werden dem Katalog zugeordnet, wo der Name eindeutig passt. Freitext bleibt möglich und steht im Filter unter „Ohne Katalog“.
+  - Über der Gesamtliste filtern Gruppen-Knöpfe nach Gruppe.
+- **Spieldaten-Werkzeuge** in `werkzeuge/spieldaten/`: `p4k.py` (liest einzelne Dateien aus der Data.p4k), `dcb.py` (Spieldatenbank Game2.dcb) und `katalog_bauen.py` (baut `gegenstaende_katalog.json`, bei jedem Patch neu). Der Bau legt den Katalog als `gegenstaende_katalog.js` neben die Seite, sie lädt ihn erst beim ersten Öffnen des Inventars.
+
 ## [1.47.0] – 2026-12-01
 
 ### Hinzugefügt

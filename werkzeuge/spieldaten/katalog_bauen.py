@@ -1,0 +1,234 @@
+# =============================================================================
+# Autor:          Robert Seebauer
+# Repository:     https://github.com/Jaegerfeld/StarCitizen-Handels-Planer
+# KI-Unterstützung: Erstellt mit Unterstützung von Claude (Anthropic)
+# Erstellt:       01.12.2026
+# Lizenz:         BSD-3-Clause (siehe LICENSE)
+#
+# Fachliche Funktion:
+#   Baut aus den Spieldaten von Star Citizen den Gegenstands-Katalog für das
+#   Inventar (gegenstaende_katalog.json im Repo-Wurzelordner): alles, was ein
+#   Spieler tragen oder einlagern kann, mit Anzeigenamen DE/EN, Gruppe,
+#   Untertyp, Größe und Güteklasse, dazu die Ressourcen mit ihren
+#   Qualitätsbändern (0–1000). Standardfracht ist nicht dabei.
+#
+#   Quelle: Data.p4k → Data\Game2.dcb (Datensätze EntityClassDefinition mit
+#   SAttachableComponentParams.AttachDef, ResourceType,
+#   CraftingQualityQuantizationRecord) und Data\Localization\*\global.ini.
+#   Bei jedem neuen Patch einmal laufen lassen und die JSON committen.
+#
+#   Aufruf:
+#     py werkzeuge/spieldaten/katalog_bauen.py --p4k "F:\...\StarCitizen\LIVE\Data.p4k"
+#     py werkzeuge/spieldaten/katalog_bauen.py --ordner "E:\ssc data\_claude_extrakt"
+#       (Ordner mit Game2.dcb, global_en.ini, global_de.ini)
+#
+#   Benötigt: Python 3.14+ (für die p4k).
+# =============================================================================
+"""Build the item catalogue (gegenstaende_katalog.json) from Star Citizen's game data."""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import struct
+import sys
+from datetime import date
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path.insert(0, str(HERE))
+import dcb as dcbmod  # noqa: E402
+
+OUT = ROOT / "gegenstaende_katalog.json"
+#: Groups of the inventory: key -> (German, English).
+GROUPS = {
+    "waffe": ("Waffen & Zubehör", "Weapons & attachments"),
+    "ruestung": ("Rüstung & Kleidung", "Armour & clothing"),
+    "essen": ("Essen, Trinken, Medizin", "Food, drink, medicine"),
+    "werkzeug": ("Werkzeuge & Geräte", "Tools & gadgets"),
+    "komponente": ("Schiffskomponenten", "Ship components"),
+    "paint": ("Paints", "Paints"),
+    "ressource": ("Ressourcen", "Resources"),
+    "sonstiges": ("Sonstiges", "Other"),
+}
+#: Item type (AttachDef.Type) -> group. Types not listed (doors, seats, displays, thrusters …) stay out.
+TYPES = {"WeaponPersonal": "waffe", "WeaponAttachment": "waffe",
+         "Food": "essen", "Drink": "essen", "FPS_Consumable": "essen",
+         "Gadget": "werkzeug", "MiningModifier": "werkzeug",
+         "Shield": "komponente", "Cooler": "komponente", "PowerPlant": "komponente", "QuantumDrive": "komponente",
+         "WeaponGun": "komponente", "MissileLauncher": "komponente", "Missile": "komponente", "Radar": "komponente",
+         "TractorBeam": "komponente", "WeaponMining": "komponente", "SalvageModifier": "komponente",
+         "SalvageHead": "komponente", "EMP": "komponente", "QuantumInterdictionGenerator": "komponente",
+         "Paints": "paint"}
+#: Misc sub-types that are things a player carries (medals, coins, plushies, harvestables, trophies, junk …).
+MISC = {"Harvestable", "Utility", "Personal", "Trophy", "Junk", "Consumable", "Mission", "Flair_Wall_Picture",
+        "Flair_Static", "Magazine", "UNDEFINED"}
+#: Class names that are test, template or AI items.
+SKIP_CLASS = re.compile(r"(?i)(_test\b|test_|_template|_ai_|^ai_|_npc\b|_dummy|_unmanned|_fake|placeholder)")
+#: Resource types that are no goods (placeholders, ship-system resources).
+SKIP_RES = {"EvidenceBox", "VIPCryopod", "Vlk_Limpet", "Electricity", "cold", "hot"}
+
+
+def ini(text: str) -> dict[str, str]:
+    out = {}
+    for line in text.splitlines():
+        if "=" in line:
+            k, v = line.split("=", 1)
+            out[k.lower().split(",")[0].lstrip("\ufeff")] = v
+    return out
+
+
+def group_of(t: str, sub: str) -> str | None:
+    if t in TYPES:
+        return TYPES[t]
+    if t.startswith(("Char_Armor_", "Char_Clothing_")):
+        return "ruestung"
+    if t == "Misc" and sub in MISC:
+        return "sonstiges"
+    return None
+
+
+def _attach(db, r) -> dict | None:
+    """AttachDef of an item record (type, sub-type, size, grade, localisation), or None."""
+    d = db.d
+    soff, _ = db.arr["st"]
+    v = db.read(r["struct"], r["inst"])
+    comps = v.get("Components")
+    if not (isinstance(comps, tuple) and comps[0] == "arr"):
+        return None
+    _, _t, cnt, first, _psi = comps
+    for i in range(cnt):
+        si, ii = struct.unpack_from("<II", d, soff + (first + i) * 8)
+        if si != 0xFFFFFFFF and db.bstr(db.structs[si][0]) == "SAttachableComponentParams":
+            return db.read(si, ii, 3).get("AttachDef")
+    return None
+
+
+def _bands(db, recs) -> dict[str, list]:
+    """Quality bands per resource (normalised name -> [[start, end], …])."""
+    out = {}
+    for r in recs:
+        if r["sname"] != "CraftingQualityQuantizationRecord" or r["name"].endswith("TEMPLATE"):
+            continue
+        p = db.read(r["struct"], r["inst"]).get("qualityQuantization")
+        if not (isinstance(p, tuple) and p[0] == "ptr") or p[1] == 0xFFFFFFFF:
+            continue
+        arr = db.read(p[1], p[2], 3).get("bands")
+        if isinstance(arr, tuple) and arr[0] == "arr":
+            _, _t, cnt, first, psi = arr
+            out[_norm(r["name"].split("Quantization_", 1)[-1])] = [
+                [b["start"], b["end"]] for b in (db.read(psi, first + i, 2) for i in range(cnt))]
+    return out
+
+
+def _norm(s: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", s.lower())
+
+
+def build(db, en: dict, de: dict) -> dict:
+    """Return the catalogue as a dict ready for JSON."""
+    def attach(r):
+        return _attach(db, r)
+
+    def names(key: str) -> tuple[str, str]:
+        k = key.lstrip("@").lower()
+        e, g = en.get(k, ""), de.get(k, "")
+        # The German file marks missing translations with "! … TRANSLATION NOT FOUND … !": use the English name.
+        if g.startswith("!") or "TRANSLATION NOT FOUND" in g.upper():
+            g = ""
+        return e, (g if g and g != e else "")
+
+    recs = list(db.records())
+    items, seen = [], set()
+    for r in recs:
+        if r["sname"] != "EntityClassDefinition" or not r["file"].startswith("libs/foundry/records/entities/scitem"):
+            continue
+        a = attach(r)
+        if not a:
+            continue
+        t, sub = a.get("Type") or "", a.get("SubType") or ""
+        g = group_of(t, sub)
+        cls = r["name"].split(".", 1)[1]
+        if not g or SKIP_CLASS.search(cls):
+            continue
+        e, gde = names((a.get("Localization") or {}).get("Name", ""))
+        if not e or "PLACEHOLDER" in e.upper() or e.startswith("@") or cls.lower() in seen:
+            continue
+        seen.add(cls.lower())
+        items.append([cls, e, gde, g, "" if sub == "UNDEFINED" else sub, a.get("Size") or 0, a.get("Grade") or 0])
+    bands = _bands(db, recs)
+    default = max(bands.values(), key=lambda b: sum(1 for x in bands.values() if x == b)) if bands else []
+    other, with_band = {}, []
+    for r in recs:
+        if r["sname"] != "ResourceType":
+            continue
+        rid = r["name"].split(".", 1)[1]
+        v = db.read(r["struct"], r["inst"])
+        e, gde = names(v.get("displayName") or "")
+        if rid in SKIP_RES or not e or "PLACEHOLDER" in e.upper() or e.endswith(":"):
+            continue
+        e = re.sub(r"<[^>]*>", "", e).strip()
+        key = "res:" + rid
+        items.append([key, e, gde, "ressource", "", 0, 0])
+        b = bands.get(_norm(rid))
+        if b:
+            with_band.append(key)
+            if b != default:
+                other[key] = b
+    items.sort(key=lambda x: (x[3], x[1].lower()))
+    return {"gruppen": {k: list(v) for k, v in GROUPS.items()}, "baender": default, "baender_abw": other,
+            "mit_band": sorted(with_band), "items": items}
+
+
+def main(argv: list[str]) -> int:
+    for s in (sys.stdout, sys.stderr):
+        if hasattr(s, "reconfigure"):
+            s.reconfigure(errors="replace")
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--p4k", type=Path, help="Data.p4k von Star Citizen (LIVE)")
+    ap.add_argument("--ordner", type=Path, help="Ordner mit Game2.dcb, global_en.ini, global_de.ini")
+    ap.add_argument("--aus", type=Path, default=OUT, help="Zieldatei (Standard: gegenstaende_katalog.json)")
+    a = ap.parse_args(argv)
+    build_info = ""
+    if a.ordner:
+        dcb_bytes = (a.ordner / "Game2.dcb").read_bytes()
+        en_t = (a.ordner / "global_en.ini").read_text(encoding="utf-8-sig", errors="replace")
+        de_t = (a.ordner / "global_de.ini").read_text(encoding="utf-8-sig", errors="replace")
+    elif a.p4k:
+        import p4k
+        got = p4k.get(a.p4k, ["Data\\Game2.dcb", "Data\\Localization\\english\\global.ini",
+                              "Data\\Localization\\german_(germany)\\global.ini"])
+        dcb_bytes = got["Data\\Game2.dcb"]
+        en_t = got["Data\\Localization\\english\\global.ini"].decode("utf-8-sig", "replace")
+        de_t = got["Data\\Localization\\german_(germany)\\global.ini"].decode("utf-8-sig", "replace")
+        man = a.p4k.parent / "build_manifest.id"
+        if man.exists():
+            try:
+                m = json.loads(man.read_text(encoding="utf-8"))["Data"]
+                build_info = f'{m.get("Branch", "")} {m.get("Version", "")} ({m.get("BuildDateStamp", "")})'.strip()
+            except (ValueError, KeyError):
+                pass
+    else:
+        ap.error("--p4k oder --ordner angeben")
+    sys.path.insert(0, str(ROOT))
+    from version import PATCH
+    cat = build(dcbmod.DCB(dcb_bytes), ini(en_t), ini(de_t))
+    out = {"_info": "Gegenstands-Katalog für das Inventar, aus den Spieldaten gelesen (werkzeuge/spieldaten/"
+                    "katalog_bauen.py). items: [Schlüssel, Name EN, Name DE (leer = wie EN), Gruppe, Untertyp, Größe, "
+                    "Güteklasse]; Schlüssel = Klassenname wie im Game.log, bei Ressourcen 'res:<ResourceType>'. "
+                    "baender: Qualitätsbänder 0–1000 der Ressourcen in mit_band (Abweichungen in baender_abw). "
+                    "Bei jedem neuen Patch neu bauen.",
+           "patch": PATCH, "build": build_info, "erstellt": date.today().isoformat(), **cat}
+    a.aus.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8", newline="\n")
+    by = {}
+    for it in cat["items"]:
+        by[it[3]] = by.get(it[3], 0) + 1
+    print(f"Geschrieben: {a.aus} ({a.aus.stat().st_size // 1024} KB, {len(cat['items'])} Einträge)")
+    print("  " + ", ".join(f"{GROUPS[k][0]} {v}" for k, v in by.items()))
+    print(f"  Ressourcen mit Qualitätsbändern: {len(cat['mit_band'])}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

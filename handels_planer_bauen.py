@@ -58,6 +58,9 @@ HERE = pathlib.Path(__file__).resolve().parent
 OUT_HTML = HERE / "SC_Handels_Planer.html"
 #: Same data as the page; fetched by the in-app refresh button.
 OUT_JSON = HERE / "data.json"
+#: Item catalogue of the inventory (from gegenstaende_katalog.json), loaded by the page on first use.
+KATALOG_JSON = HERE / "gegenstaende_katalog.json"
+OUT_KATALOG = HERE / "gegenstaende_katalog.js"
 #: Route guide as Markdown.
 OUT_MD = HERE / "SC_Waren_Top_Handelsrouten.md"
 #: Excel overview (only with --xlsx).
@@ -196,6 +199,15 @@ def fill_header(html):
                         + kz.changelog_script(HERE / "CHANGELOG.md"))
 
 
+def write_katalog(src: pathlib.Path = KATALOG_JSON, out: pathlib.Path = OUT_KATALOG) -> bool:
+    """Write the item catalogue as a script next to the page (window.SC_KATALOG); False if there is none."""
+    if not src.exists():
+        print(f"  WARNUNG: {src.name} fehlt, das Inventar arbeitet ohne Katalog.")
+        return False
+    out.write_text("window.SC_KATALOG=" + src.read_text(encoding="utf-8").strip() + ";\n", encoding="utf-8", newline="\n")
+    return True
+
+
 def main(argv):
     """Fetch, merge own data and write the page, data.json, Markdown and optional Excel.
 
@@ -236,6 +248,7 @@ def main(argv):
     html = html.replace("/*__DATA__*/{}", payload).replace("__DATA_URL__", DATA_URL)
     OUT_HTML.write_text(html, encoding="utf-8")
     OUT_JSON.write_text(payload, encoding="utf-8")
+    write_katalog()
     stamp = data["generated"][:10]
     OUT_MD.write_text(hc.routes_md(summary, stamp, PATCH), encoding="utf-8")
     print(f"Geschrieben: {OUT_HTML.name} ({OUT_HTML.stat().st_size // 1024} KB), {OUT_JSON.name}, {OUT_MD.name}")
