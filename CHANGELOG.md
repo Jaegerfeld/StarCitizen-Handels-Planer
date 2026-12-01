@@ -18,7 +18,7 @@ Grundlage sind drei Probeläufe von Robert am 01.12.2026 (MIC-L1, Port Tressler,
 - **Doppelt gezählte Käufe:** Ein Kauf in den Rucksack wurde bisher ins Lager gebucht und beim Einlagern ein zweites Mal.
 
 ### Bekannte Grenzen
-- **Einlagern über den Frachtaufzug** schreibt keine einzige Zeile ins Log, weder für lose Gegenstände noch für eine Box. Belegt im Probelauf in Levski.
+- **Einlagern über den Frachtaufzug** schreibt keine einzige Zeile ins Log, weder für lose Gegenstände noch für eine Box noch für Komponenten. Belegt in zwei Probeläufen in Levski. Im zweiten wurden 20 Kühler hochgeholt („Entities: 6“, keine Namen) und gleich wieder hinuntergeschickt, ohne eine Zeile. Ein solcher Auftrag erscheint deshalb als Auslagern. Die Zeile weist darauf hin, ihn zu verwerfen, wenn die Gegenstände wieder eingelagert wurden.
 - Wie eine Box ins Lager kommt, steht nicht im Log. Erst beim Öffnen am Lagerterminal sieht die Seite, wo sie liegt. Was vor dem Einschalten des Abgleichs in eine Box kam, kennt die Seite nicht.
 - Gegenstände, die man am Terminal direkt aus dem Lager an die Ausrüstung nimmt (`Type[Interaction]`), zählen noch nicht als Auslagern.
 
