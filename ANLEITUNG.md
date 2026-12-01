@@ -91,7 +91,7 @@ Kurz und mit Schema: [Guide „Telemetrie & Fracht-Logbuch“](https://jaegerfel
 - **Ware im Logbuch suchen** zeigt, wo eine Ware überall liegt. Ein Klick auf einen Treffer öffnet den Ort.
 - **Gegenstände** (Umschalter über dem Logbuch) ist das Buch für alles, was keine Container-Fracht ist: Medaillen, MG Scrip, Tauschware, Ressourcen mit Qualität. Wähl wie bei der Fracht links ein Schiff oder rechts einen Ort und trag in der Mitte Gegenstand und Stückzahl ein; Qualität und Notiz sind freiwillig. Beim Tippen schlägt das Feld Namen vor, darunter die Zutaten der Tauschangebote aus dem Wikelo-Planer (mit „Wikelo-Zutat“ markiert); jeder andere Name geht auch. Die Suche findet einen Gegenstand an allen Orten, **Gruppieren nach** ordnet die Liste nach Gegenstand oder Ort. Ein Klick auf einen Ort öffnet ihn in der Frachtansicht.
 - Warnungen (Laderaum voll, Container zu groß, illegal, verdirbt) sperren nie. Sie weisen dich nur darauf hin.
-- **alle Verkaufsorte ↗** springt zu **Alle Waren** mit dieser Ware.
+- Der **Name der Ware** (gepunktet unterstrichen) und **alle Verkaufsorte ↗** springen zu **Alle Waren**: Suche auf diese Ware, ihre Zeile aufgeklappt mit allen Kauf- und Verkaufsorten. Waren ohne Handelspreise (z. B. Rohstoffe, die kein Terminal handelt) haben keinen Link.
 - Sichere dein Logbuch mit **Export JSON** und lies es mit **JSON einlesen** wieder ein. **Export XLSX** erzeugt eine Excel-Datei.
 - In Chrome und Edge legt **Speicherort …** das Logbuch zusätzlich in eine Datei, z. B. auf einem USB-Stick.
 - **☆ Als Favorit merken** stellt einen Ort direkt nach der Homebase in alle Ortslisten.

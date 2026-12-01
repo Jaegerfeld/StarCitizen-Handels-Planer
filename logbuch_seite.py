@@ -234,7 +234,9 @@ LB_CSS = r"""
   .lb-ware{border-top:1px solid var(--line);padding:10px 0 6px}
   .lb-ware:first-of-type{border-top:0}
   .lb-wh{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
-  .lb-wh b{font-family:var(--disp);font-size:16.5px} .lb-wh .lb-tot{margin-left:auto;font-family:var(--disp);font-weight:700}
+  .lb-wh b,.lb-wname{font-family:var(--disp);font-size:16.5px;font-weight:700}
+  .lb-wname{background:none;border:0;padding:2px 0;min-height:28px;color:var(--ink);cursor:pointer;text-align:left;text-decoration:underline dotted;text-underline-offset:4px;text-decoration-color:var(--muted)}
+  .lb-wname:hover,.lb-wname:focus-visible{color:var(--accent);text-decoration:underline solid} .lb-wh .lb-tot{margin-left:auto;font-family:var(--disp);font-weight:700}
   .lb-tag{font-size:11px;font-weight:700;border-radius:20px;padding:0 8px;border:1px solid var(--line);color:var(--muted)}
   .lb-tag.il{border-color:var(--bad);color:var(--bad)} .lb-tag.vol{border-color:var(--accent2);color:var(--accent2)}
   .lb-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
@@ -527,7 +529,8 @@ function renderMid0(){if(MODE==='items'){renderMidItems(); return;} const box=$l
   for(const w of ws){const list=byW[w].sort((a,b)=>b.z-a.z||(a.bp??-1)-(b.bp??-1)), tot=list.reduce((a,q)=>a+q.z*q.n,0), si=sell(+w), ww=worth(list);
     const sellTxt=si?(si.src==='sh'?`${T('Bester Verkauf','Best sell')}: ${esc(si.at)}${si.sys?` (${esc(si.sys)})`:''} · ${nf(si.p)} aUEC/SCU`
       :`${T('UEX-Durchschnittspreis','UEX average price')} ${nf(si.p)} aUEC/SCU`):T('Kein Verkaufspreis bekannt.','No sell price known.');
-    html+=`<div class="lb-ware"><div class="lb-wh"><b>${esc(WA[w]?.n||'?')}</b>${wTags(WA[w])}<span class="lb-tot">${nf(tot)} SCU${si?` · ≈ ${nf(ww.v)} aUEC`:''}</span></div>
+    const wn=si?.src==='sh'&&si.name?si.name:wareLinkName(WA[w]?.n);
+    html+=`<div class="lb-ware"><div class="lb-wh">${wn?`<button type="button" class="lb-wname" data-wares="${esc(wn)}" title="${esc(T(`Alle Kauf- und Verkaufsorte von ${wn}`,`All buy and sell places of ${wn}`))}">${esc(WA[w]?.n||wn)}</button>`:`<b>${esc(WA[w]?.n||'?')}</b>`}${wTags(WA[w])}<span class="lb-tot">${nf(tot)} SCU${si?` · ≈ ${nf(ww.v)} aUEC`:''}</span></div>
       <div class="lb-sell">${sellTxt}${ww.hasBp?` · ${T('Gewinn','profit')} ≈ ${profitTxt(ww.pr)}`:''}${si?.src==='sh'?` <button type="button" class="lb-link" data-wares="${esc(si.name)}">${T('alle Verkaufsorte ↗','all sell places ↗')}</button>`:''}</div>
       <div class="lb-chips">${list.map(q=>
       `<button type="button" class="lb-chip" draggable="true" data-i="${S.stock.indexOf(q)}" title="${T('Klicken: verschieben oder ausbuchen · Ziehen: auf ein Schiff oder einen Ort','Click: move or book out · Drag: onto a ship or place')}">${q.z} SCU × ${q.n}<small>= ${nf(q.z*q.n)}${q.bp!=null?` · ${T('à','at')} ${nf(q.bp)}`:''}</small></button>`).join('')}</div></div>`;}
@@ -986,9 +989,27 @@ window.addEventListener('storage',e=>{if(e.key===TKEY&&!lgAuto()) renderInbox();
 
 /* ---------- events ---------- */
 const view=document.getElementById('view-ledger');
+// Jump to "All commodities" of the trade planner (here: the own page; in the cockpit: its "Routes & commodities"
+// tool, root = the tool's shadow root): filters cleared, search set to the commodity, its row opened with all
+// buy and sell places. Returns false if the view is not there.
+// Name under which "All commodities" lists a ledger commodity: only commodities with trade prices (M.px, from the
+// same star-head data) get a link; the others would land on an empty list. Without price data: the name itself.
+let PXN=null;
+function wareLinkName(n){if(!n) return ''; const px=M.px&&M.px.n; if(!px) return n;
+  if(!PXN) PXN=new Map(px.map(x=>[String(x).toLowerCase(),x])); return PXN.get(n.toLowerCase())||'';}
+async function waresJump(root,name){const q=root.querySelector('#wQ'); if(!q) return false;
+  const tab=root.querySelector('.tab[data-view="wares"]'); if(tab&&tab.getAttribute('aria-selected')!=='true') tab.click();
+  for(const id of ['wTyp','wKs','wVs','wLeg']){const el=root.querySelector('#'+id), v=id==='wLeg'?'all':''; if(el&&el.value!==v){el.value=v; el.dispatchEvent(new Event('change',{bubbles:true}));}}
+  q.value=name; q.dispatchEvent(new Event('input',{bubbles:true}));
+  const lc=name.toLowerCase(), row=()=>[...root.querySelectorAll('#wares tr.row')].find(r=>(r.querySelector('td b')?.textContent||'').trim().toLowerCase()===lc);
+  // The search redraws the table after 130 ms; wait for that, then for the row (at most about 0.7 s).
+  await new Promise(r=>setTimeout(r,180)); for(let i=0;i<10&&!row();i++) await new Promise(r=>setTimeout(r,50));
+  const r=row(); if(r&&r.getAttribute('aria-expanded')!=='true') r.click();
+  const t=row()||root.querySelector('#wares'); if(t) t.scrollIntoView({block:'start',behavior:'smooth'});
+  return true;}
 view.addEventListener('click',e=>{const wl=e.target.closest('[data-wares]');
-  // Jump to "All commodities" filtered to this commodity: there are all sell places with price and stock.
-  if(wl){showView('wares'); const i=document.getElementById('wQ'); i.value=wl.dataset.wares; i.dispatchEvent(new Event('input',{bubbles:true})); window.scrollTo({top:tabsTop(),behavior:'smooth'}); return;}
+  // A commodity's name (and "all sell places"): all its buy and sell places in "All commodities".
+  if(wl){if(typeof openWares==='function') openWares(wl.dataset.wares); else waresJump(document,wl.dataset.wares); return;}
   const a=e.target.closest('[data-act]'); if(a){({in:openIn,addship:()=>openShip(false),editship:()=>openShip(true),home:()=>setHome(S.sel),unhome:()=>setHome(null),fav:()=>setFav(S.sel,true),unfav:()=>setFav(S.sel,false)})[a.dataset.act](); return;}
   const c=e.target.closest('.lb-chip'); if(c){openMove(+c.dataset.i); return;}
   // Only buttons open a place: the forms of a place carry data-loc too, and a click into their
@@ -1064,6 +1085,6 @@ function openLoc(loc){S.sel=loc; save(); mode('cargo'); showView('ledger'); wind
 // Take over fleet changes made in this page by another module (cockpit: component planner).
 function sync(){if(pullFleet()) save();}
 // ships: ledger ships with model name and cargo on board (the sessions tab names them after a loss).
-return {render, openLoc, sync, mode, findItem, places:M.places, ships:()=>S.ships.map(s=>({id:s.id,n:s.n,m:SH[s.t]?.n||'',scu:used('s:'+s.id)})), handyData, fromHandy, shopPlace, _state:()=>S, _lgState:lgState, _parseBoxes:parseBoxes, _sheets:ledgerSheets, _xlsx:xlsx, _pack:pack};
+return {render, openLoc, sync, mode, findItem, waresJump, places:M.places, ships:()=>S.ships.map(s=>({id:s.id,n:s.n,m:SH[s.t]?.n||'',scu:used('s:'+s.id)})), handyData, fromHandy, shopPlace, _state:()=>S, _lgState:lgState, _parseBoxes:parseBoxes, _sheets:ledgerSheets, _xlsx:xlsx, _pack:pack};
 })();
 """

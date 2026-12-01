@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.43.0] – 2026-12-01
+
+### Hinzugefügt
+- **Fracht-Logbuch: Warennamen führen zu allen Kauf- und Verkaufsorten.** Ein Klick auf den Namen einer Ware am Ort oder auf dem Schiff (z. B. „Beryl“) öffnet **Alle Waren**: Filter zurückgesetzt, Suche auf diese Ware, ihre Zeile aufgeklappt mit allen Kauforten (günstigster zuerst) und Verkaufsorten (teuerster zuerst). Bisher gab es dafür nur „alle Verkaufsorte ↗“, und nur wenn der Verkaufspreis von star-head kam. Im SC Cockpit öffnet der Name den Reiter **Routen & Waren** (ab Cockpit 0.22.0). Ein Link erscheint nur bei Waren, für die es Handelspreise gibt; die anderen (z. B. Rohstoffe, die man nicht am Terminal handelt) bleiben normaler Text.
+
 ## [1.42.0] – 2026-12-01
 
 ### Hinzugefügt
