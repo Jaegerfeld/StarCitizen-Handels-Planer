@@ -93,6 +93,7 @@ SZ_HTML = r"""
       <input type="file" id="sz-kinput" accept=".jsonl,.json" hidden>
       <span class="sz-stat" id="sz-stat" role="status"></span>
       <span class="sz-stat" id="sz-kstat" role="status"></span>
+      <span class="sz-stat sz-kstale" id="sz-kstale" role="status" hidden></span>
     </div>
     <div class="sz-hint" role="note"><span class="de"><b>Bei jedem Besuch neu laden:</b> Liegt Star Citizen unter <code>C:\Programme</code> (Standard), kann sich der Browser den Ordner nicht merken – Chrome sperrt dort den dauerhaften Zugriff. Wähle dann bei jedem Besuch einmal „Log-Ordner laden …“ und den Ordner <code>…\Roberts Space Industries\StarCitizen\LIVE</code> (oder <code>PTU</code>). Liegt Star Citizen woanders, verknüpft „Ordner merken …“ ihn dauerhaft; nach einem Umzug des Spiels wählst du mit „Anderen Ordner merken …“ den neuen Ordner.</span><span class="en"><b>Load again on every visit:</b> If Star Citizen is installed under <code>C:\Program Files</code> (the default), the browser cannot remember the folder – Chrome blocks lasting access there. Then choose “Load log folder …” once per visit and pick <code>…\Roberts Space Industries\StarCitizen\LIVE</code> (or <code>PTU</code>). If Star Citizen is elsewhere, “Remember folder …” links it for good; after moving the game, pick the new folder with “Remember other folder …”.</span></div>
     <p class="sz-note"><span class="de">Chrome fragt beim Laden „Dateien hochladen?“: Die Dateien bleiben trotzdem auf deinem Rechner, die Seite liest nur <code>Game.log</code> und <code>logbackups</code> und sendet nichts. Die Logs enthalten deinen Spielernamen und Server-Adressen.</span><span class="en">Chrome asks “Upload files?” when loading: the files still stay on your computer, the page only reads <code>Game.log</code> and <code>logbackups</code> and sends nothing. The logs contain your player name and server addresses.</span></p>
@@ -109,6 +110,7 @@ SZ_CSS = r"""
   #view-sessions .sz-bar .btn{min-height:44px}
   #view-sessions .sz-bar .btn.pri{background:var(--accent);border-color:var(--accent);color:var(--bg)}
   #view-sessions .sz-stat{color:var(--muted);font-size:13px}
+  #view-sessions .sz-kstale{color:var(--ink);flex-basis:100%}
   #view-sessions .sz-note{color:var(--muted);font-size:12.5px;margin:0 0 14px}
   #view-sessions [hidden]{display:none!important}
   #view-sessions .sz-hint{background:var(--panel2);border-left:4px solid var(--accent2);border-radius:0 8px 8px 0;padding:10px 12px;margin:4px 0 8px;font-size:14px}
@@ -480,7 +482,14 @@ function acctHtml(s){if(!KROWS) return ''; const k=acct(s);
     `<li>${tOnly(j.t)} · ${sgn(j.d)} aUEC${tradeHtml(labelOf(j.t,j.auec))||(j.ship?` · ${esc(shipName(j.ship))}`:'')}<button type="button" class="sz-from" data-from="${esc(j.t)}">⏱ ${T('ab hier messen','measure from here')}</button></li>`).join('')}${k.small.n?`<li>${T(k.small.n===1?'1 kleine Änderung unter 1.000':`${k.small.n} kleine Änderungen unter 1.000 zusammen`,k.small.n===1?'1 small change under 1,000':`${k.small.n} small changes under 1,000 together`)} ${sgn(k.small.sum)} aUEC</li>`:''}</ol></details>`:''}</div>`;}
 function locHtml(l){if(!l) return '–'; const p=placeOf(l.raw);
   return p?`<button type="button" class="sz-loc" data-loc="p:${esc(p.id)}" title="${T('Im Fracht-Logbuch öffnen','Open in the cargo ledger')}">${esc(p.n)}</button>`:`<span title="${esc(l.raw)}">${esc(prettyLoc(l.raw))}</span>`;}
-function render(){const last=$z('last'), list=$z('list'), has=!!SESS.length; $z('khint').hidden=!!KROWS; messRender();
+// The balance file ends well before the newest session began: recorder not running, or writing elsewhere (game moved).
+function kstale(){const el=$z('kstale'); let msg='';
+  if(KROWS&&SESS.length){const n=KROWS.filter(x=>Number.isFinite(x.auec)), l=n[n.length-1], s=SESS.find(x=>x.joins.length)||SESS[0];
+    if(l&&s&&s.start&&+new Date(s.start)-+new Date(l.t)>10*60000)
+      msg=T(`⚠ Die Kontostand-Datei endet am ${fmtT(l.t)}, die neueste Sitzung begann ${fmtT(s.start)}. Lief der Rekorder? Nach einem Umzug des Spiels schreibt er womöglich in eine andere Datei: Sein Fenster zeigt sie oben („Kontostand-Aufzeichnung → …“). Dann „Andere Kontostand-Datei …“ und diese wählen.`,
+        `⚠ The balance file ends at ${fmtT(l.t)}, the newest session began ${fmtT(s.start)}. Was the recorder running? After the game moved it may write to another file: its window shows it at the top (“Kontostand-Aufzeichnung → …”). Then “Other balance file …” and pick that one.`);}
+  el.textContent=msg; el.hidden=!msg;}
+function render(){const last=$z('last'), list=$z('list'), has=!!SESS.length; $z('khint').hidden=!!KROWS; messRender(); kstale();
   $z('kpick').innerHTML=KFILE&&!KPERM?`🔓 ${T('Kontostand-Datei: Zugriff erlauben','Balance file: allow access')}`:`💰 ${T(KROWS?'Andere Kontostand-Datei …':'Kontostand-Datei laden …',KROWS?'Other balance file …':'Load balance file …')}`;
   $z('pick').classList.toggle('pri',!has&&!(DIR&&!PERM&&!/^⚠/.test($z('stat').textContent))); $z('reload').hidden=!DIR; $z('remember').hidden=!DIR_OK;
   $z('remember').innerHTML=`📌 ${DIR?T('Anderen Ordner merken …','Remember other folder …'):T('Ordner merken …','Remember folder …')}`;

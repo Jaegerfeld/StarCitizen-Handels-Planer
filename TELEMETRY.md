@@ -150,6 +150,7 @@ This part only needs the Game.log, no recorder.
 |---|---|
 | Default location | A folder `SC-Cockpit` next to the LIVE folder, for example `C:\Program Files\Roberts Space Industries\StarCitizen\SC-Cockpit\`. The program looks for Star Citizen in the usual places on all drives. If it finds nothing or may not write there, it uses `%LOCALAPPDATA%\SC-Cockpit\`. |
 | `Kontostand_Speicherort_waehlen.bat` | Opens a folder picker. The choice is remembered (in `%APPDATA%\SC-Cockpit\rekorder.json`) and beats the default. If a file already exists at the old place, it is copied along. |
+| Moving the game | The tool remembers the file it wrote last. If the target is elsewhere at the next start (new LIVE folder, other chosen folder), it carries the history into the new file once, sorted by time, and says so in its window. The old file stays. If the chosen folder is gone, it writes next to the LIVE folder it finds and tells you why. In the **Sessions** tab, then use “Other balance file …” and pick the new file; if the loaded file ends long before the newest session, the page points this out. |
 | `Kontostand_aufzeichnen.bat --datei D:\path\kontostand.jsonl` | Another location for this one run only, without changing the remembered choice. |
 | Old file in `%USERPROFILE%\SC-Cockpit\` (up to version 1.35.0) | Copied once to the new place on first start. The old one stays. |
 
