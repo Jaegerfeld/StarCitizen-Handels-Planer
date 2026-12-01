@@ -2,6 +2,14 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.41.2] – 2026-12-01
+
+### Behoben
+- **„🔓 Zugriff erlauben“ gab keine Rückmeldung.** Nach dem Neuladen fragt der Browser bei gemerkten Dateien und Ordnern einmal nach. Lehnte er ab, war die Abfrage geschlossen oder ließ der Browser sie gar nicht zu, blieb die Seite unverändert: Schloss weiter offen, kein Wort. Jetzt steht sofort neben dem Knopf „Frage den Browser um Erlaubnis …“ und danach das Ergebnis mit dem nächsten Schritt, z. B. „Kein Zugriff … Klick noch einmal auf 🔓, oder nimm „Log-Ordner laden …““. Gilt für den Log-Ordner und die Kontostand-Datei im Reiter **Sitzungen** und für die Speicherdatei im **Fracht-Logbuch**.
+  - Kontostand-Datei: Gibt der Browser keinen Zugriff, öffnet sich nicht mehr ungefragt die Dateiauswahl; die Meldung sagt, wie du sie neu wählst.
+  - Log-Ordner: Nach einer Ablehnung ist „Log-Ordner laden …“ wieder der hervorgehobene Knopf.
+- **Hinweisfeld zur Speicherdatei im Fracht-Logbuch brach nicht um.** Eine allgemeine Regel für Warnungen hielt den Text in einer Zeile; lange Hinweise liefen rechts aus dem Bild, der Knopf daneben war nicht zu sehen. Jetzt bricht der Text um.
+
 ## [1.41.1] – 2026-11-30
 
 ### Hinzugefügt

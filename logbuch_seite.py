@@ -180,7 +180,8 @@ LB_CSS = r"""
   .lb-val{font-family:var(--disp);font-weight:700;font-size:15px;margin:0 0 6px}
   .lb-pos{color:var(--ok)} .lb-neg{color:var(--bad)}
   .lb-note .btn{min-height:36px;margin-left:8px;padding:4px 12px}
-  .lb-note.warn{color:var(--ink);background:var(--panel2);border-left:4px solid var(--accent2);border-radius:0 8px 8px 0;padding:8px 10px}
+  .lb-note.warn{color:var(--ink);background:var(--panel2);border-left:4px solid var(--accent2);border-radius:0 8px 8px 0;padding:8px 10px;white-space:normal;font-size:12.5px}
+  .lb-ask{display:block;margin:4px 0}
   .lb-dlg .lb-info{font-size:13.5px;margin:0 0 10px}
   .lb-link{font:inherit;font-size:13px;background:none;border:0;color:var(--accent);text-decoration:underline;cursor:pointer;min-height:32px;padding:0 4px}
   #view-ledger .lb-note{color:var(--muted);font-size:12.5px;margin:0 0 12px}
@@ -362,7 +363,10 @@ function storeBase(){const box=$l('storeinfo'); if(!box) return; box.classList.t
   if(!FH){box.innerHTML=T('Dein Logbuch wird in diesem Browser gespeichert. Unter „Speicherort …“ kannst du es zusätzlich in eine Datei legen, z. B. auf einen USB-Stick oder in einen geteilten Ordner.','Your ledger is stored in this browser. Under “Storage …” you can also keep it in a file, e.g. on a USB stick or in a shared folder.'); return;}
   const n=esc(FH.name);
   if(FSTATE==='conflict'){box.innerHTML=T(`Die Datei „${n}“ wurde inzwischen woanders geändert.`,`The file “${n}” was changed elsewhere in the meantime.`)+`<button type="button" class="btn" data-fs="load">${T('Aus Datei laden','Load from file')}</button><button type="button" class="btn" data-fs="over">${T('Datei überschreiben','Overwrite file')}</button>`; return;}
-  if(!FPERM){box.innerHTML=T(`Speicherdatei „${n}“ ist verknüpft, der Browser braucht nach dem Neuladen einmal deine Erlaubnis.`,`Storage file “${n}” is linked; after reloading, the browser needs your permission once.`)+`<button type="button" class="btn" data-fs="re">${T('Zugriff erlauben','Allow access')}</button>`; return;}
+  if(!FPERM){const ask=FASK==='ask'?`<b class="lb-ask" role="status">🔓 ${T('Frage den Browser um Erlaubnis … Die Abfrage erscheint oben im Browserfenster.','Asking the browser for access … The prompt appears at the top of the browser window.')}</b>`
+      :FASK==='no'?`<b class="lb-ask" role="status">⚠ ${T('Der Browser hat die Erlaubnis nicht erteilt (abgelehnt oder Abfrage geschlossen). Bis dahin speichert das Logbuch nur im Browser. Noch einmal versuchen, oder unter „Speicherort …“ die Datei neu wählen.','The browser did not grant access (refused or prompt closed). Until then the ledger saves only in the browser. Try again, or pick the file anew under “Storage …”.')}</b>`
+      :FASK?`<b class="lb-ask" role="status">⚠ ${T(`Der Browser lässt die Abfrage nicht zu (${esc(FASK.slice(4))}). Wähl die Datei unter „Speicherort …“ neu.`,`The browser does not allow the request (${esc(FASK.slice(4))}). Pick the file anew under “Storage …”.`)}</b>`:'';
+    box.innerHTML=T(`Speicherdatei „${n}“ ist verknüpft, der Browser braucht nach dem Neuladen einmal deine Erlaubnis.`,`Storage file “${n}” is linked; after reloading, the browser needs your permission once.`)+ask+`<button type="button" class="btn" data-fs="re"${FASK==='ask'?' disabled':''}>${FASK==='no'?T('Noch einmal erlauben','Allow again'):T('Zugriff erlauben','Allow access')}</button>`; return;}
   if(FSTATE==='err'){box.innerHTML=T(`Speicherdatei „${n}“ nicht erreichbar (z. B. Stick abgezogen). Im Browser ist alles gespeichert.`,`Storage file “${n}” not reachable (e.g. stick removed). Everything is saved in the browser.`)+`<button type="button" class="btn" data-fs="re">${T('Erneut versuchen','Try again')}</button>`; return;}
   box.innerHTML=T(`Gespeichert in diesem Browser und in der Datei „${n}“.`,`Saved in this browser and in the file “${n}”.`);}
 const PICK={types:[{description:'SC Fracht-Logbuch (JSON)',accept:{'application/json':['.json']}}]};
@@ -375,7 +379,12 @@ async function fsOpen(){try{const [h]=await window.showOpenFilePicker(PICK); if(
     toast(T(`Speicherdatei verknüpft: ${h.name}`,`Storage file linked: ${h.name}`));}
   catch(e){if(e.name!=='AbortError') toast(T('Datei nicht lesbar: keine Logbuch-JSON dieses Tools.','File not readable: not a ledger JSON of this tool.'));}}
 async function fsUnlink(){FH=null; FPERM=false; FSTATE=''; await idbSet(null); storeInfo(); toast(T('Verknüpfung gelöst. Das Logbuch bleibt im Browser; die Datei bleibt unverändert.','Link removed. The ledger stays in the browser; the file is left unchanged.'));}
-async function fsReconnect(){if(!FH) return; try{if(await FH.requestPermission({mode:'readwrite'})==='granted'){FPERM=true; await syncFile();}}catch(e){FSTATE='err'; storeInfo();}}
+// Ask for access again; the box says that it asks and, if not granted, why nothing changed.
+let FASK='';
+async function fsReconnect(){if(!FH) return; FASK='ask'; storeInfo(); let r='';
+  try{r=await FH.requestPermission({mode:'readwrite'});}catch(e){r='err:'+((e&&e.name)||'Error');}
+  if(r==='granted'){FASK=''; FPERM=true; try{await syncFile();}catch(e){FSTATE='err'; storeInfo();} return;}
+  FASK=r.startsWith('err:')?r:'no'; storeInfo();}
 async function fsInit(){storeInfo(); if(!FS_OK) return; const h=await idbGet(); if(!h) return; FH=h;
   try{FPERM=(await h.queryPermission({mode:'readwrite'}))==='granted';}catch(e){FPERM=false;}
   if(FPERM) await syncFile(); else storeInfo();}
