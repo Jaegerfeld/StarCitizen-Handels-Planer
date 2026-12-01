@@ -324,7 +324,19 @@ const cleanLg=o=>{const out={on:null,auto:false,done:{},inv:{},box:{},fok:true};
   return out;};
 const UNDO=[];
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY)||'null'); if(s&&s.v===1) S=Object.assign(S,s);}catch(e){} S.notes=cleanNotes(S.notes); S.items=cleanItems(S.items); S.home=cleanHome(S.home); S.fav=cleanFav(S.fav); S.at=cleanAt(S.at); S.lg=cleanLg(S.lg); if(S.lg.on&&S.lg.iv!==2){S.lg.ion=new Date(Math.max(Date.parse(S.lg.on)||0,Date.now()-864e5)).toISOString(); S.lg.iv=2;}}
-function save(){S.saved=new Date().toISOString(); try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){} pushFleet(); if(FH&&FPERM) scheduleWrite();}
+function save(){S.saved=new Date().toISOString(); try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){} pushFleet(); pubInv(); if(FH&&FPERM) scheduleWrite();}
+/* ---------- inventory for the other planners (G3, since 1.51.0) ---------- */
+// Blueprint and Wikelo planner (same origin, also inside the cockpit) read the stock from here: English catalogue
+// name, count (cSCU for resources), quality band, place. Written after every save and once the catalogue is there.
+const PKEY='sc_inventar_v1';
+let PUBT=0;
+function pubInv(){clearTimeout(PUBT); PUBT=setTimeout(()=>{
+  if(!KAT&&S.items.some(y=>y.k)){katLoad().then(()=>pubWrite()); return;} pubWrite();},300);}
+function pubWrite(){const items=S.items.map(y=>{const x=kItem(y.k)||kByName(y.n), m=/(\d+)\s*[–-]\s*(\d+)/.exec(y.q||'');
+    return {k:y.k||'',en:x?x[1]:y.n,c:y.c,b:m?[+m[1],+m[2]]:null,l:y.l,ln:locName(y.l)};});
+  try{localStorage.setItem(PKEY,JSON.stringify({v:1,at:new Date().toISOString(),items}));}catch(e){}
+  // On window: inside the cockpit each tool's "document" is its own shadow root, the window is shared.
+  window.dispatchEvent(new CustomEvent('sc:inventar'));}
 
 /* ---------- shared fleet (flotte.py) ---------- */
 // Own ships are the shared fleet of the SC tools (id, UEX model id, own name); type, overload and cargo stay here.
@@ -1274,7 +1286,7 @@ view.addEventListener('click',e=>{const t=e.target;
 
 // Top of the view tabs of the trade planner page (0 where the ledger runs without that page).
 const tabsTop=()=>{const t=document.querySelector('.tabs'); return t?t.offsetTop-8:0;};
-load(); if(pullFleet()) save(); else pushFleet(); fsInit(); mode('cargo'); lgAuto();
+load(); if(pullFleet()) save(); else pushFleet(); fsInit(); mode('cargo'); lgAuto(); setTimeout(pubInv,2000);
 // Another tab (trade planner or cockpit) saved the ledger: take its state over instead of overwriting it
 // with the older one here on the next save. The selection of this tab stays.
 window.addEventListener('storage',e=>{if(e.key!==KEY||$l('dlg').open||document.activeElement?.id==='lb-memo') return;

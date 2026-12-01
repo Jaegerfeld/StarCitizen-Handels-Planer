@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.51.0] – 2026-12-01
+
+### Hinzugefügt
+- **Inventar für die anderen Planer (Stufe G3):** Nach jedem Speichern legt das Inventar seinen Bestand zusätzlich als `sc_inventar_v1` ab: englischer Katalogname, Menge (bei Ressourcen in cSCU), Qualitätsband und Ort. Bauplan-Planer (ab 1.11.0) und Wikelo-Planer (ab 1.9.0) lesen ihn und rechnen ihn als Bestand mit. Auf jaegerfeld.github.io und im Cockpit teilen sich die Seiten denselben Speicher. Hat das Inventar Katalog-Einträge, lädt die Seite den Katalog dafür kurz nach dem Start, damit die Namen englisch ankommen.
+
 ## [1.50.0] – 2026-12-01
 
 Grundlage sind drei Probeläufe von Robert am 01.12.2026 (MIC-L1, Port Tressler, Levski).
