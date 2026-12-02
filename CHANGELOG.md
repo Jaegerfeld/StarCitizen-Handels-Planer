@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.55.0] – 2026-12-02
+
+### Geändert
+- **Kistengrößen nur noch auf Wunsch abfragen:** Nennt das Game.log die Kisten eines Kaufs nicht, fragte das Fracht-Logbuch bisher nach („3 × 8, 1 × 4“). Diese Zeile konnte auch „automatisch übernehmen“ nicht buchen. Jetzt verteilt das Logbuch die gekaufte Menge selbst auf die größten Kisten, die der Ort aufnimmt. Zeile und Journal zeigen das mit „Kisten geschätzt“. Wer die echten Größen führen will, schaltet neben „automatisch übernehmen“ **Kistengrößen abfragen** ein, dann fragt das Logbuch wie bisher. Nennt das Log die Kisten, gelten sie in beiden Fällen.
+- Bei geschätzten Kisten scheitert ein Verkauf aus dem Log nicht mehr an der Kistengröße. Reicht keine passende Kiste am Ort, öffnet das Logbuch die kleinste größere. Was nicht verkauft wurde, bleibt in kleineren Kisten dort.
+
 ## [1.54.0] – 2026-12-02
 
 ### Hinzugefügt
