@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.52.0] – 2026-12-02
+
+### Geändert
+- **Weniger Rückfragen (Stufe G4): Lagernummer automatisch.** In 534 Logs hatte jeder der 76 Orte genau eine Lagernummer. Ist der Ort der Sitzung bekannt, ordnet das Inventar die Nummer deshalb ohne „Lager Nr. … – welche Station?“ diesem Ort zu und merkt sie sich beim Übernehmen. Gefragt wird nur noch, wenn der Ort der Sitzung unbekannt ist. Das gilt auch für SCU-Boxen, die im Lager geöffnet werden.
+
 ## [1.51.0] – 2026-12-01
 
 ### Hinzugefügt
