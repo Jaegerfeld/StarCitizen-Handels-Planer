@@ -642,6 +642,9 @@ function iPending(){const o=logItems(); if(!o||!S.lg.on) return []; const from=S
    it got there (the freight elevator writes nothing). boxSync keeps S.lg.box up to date without asking; a box seen in
    a storage is offered once ("boxat"), then its content counts there like stored items. */
 const boxOf=id=>S.lg.box[id]||(S.lg.box[id]={c:'',it:{},l:null});
+// The place of a storage number: remembered, else the place of the session (G4, 02.12.2026: in 534 logs each of the
+// 76 places had exactly one storage number, so the session place is safe and no longer asked for; still changeable).
+const invPlace=e=>e.inv&&S.lg.inv[e.inv]?S.lg.inv[e.inv]:e.inv&&e.pl&&PL[e.pl]?'p:'+e.pl:null;
 const boxAdd=(b,it,sg)=>{for(const [c,n] of it){b.it[c]=(b.it[c]||0)+sg*n; if(b.it[c]<=0) delete b.it[c];}};
 const boxName=c=>{const n=(/(\d+)SCU/i.exec(c||'')||[])[1]; return n?T(`Box ${n} SCU`,`${n} SCU box`):T('Box','Box');};
 const boxList=b=>Object.entries(b.it);
@@ -649,8 +652,8 @@ function boxSync(){const o=logItems(); if(!o||!S.lg.on) return false; const from
   for(const e of o.ev){if(!e||!e.k||e.t<from||S.lg.done[e.k]) continue;
     if(e.kind==='bin'||e.kind==='bout'){const b=boxOf(e.box); if(e.cls) b.c=e.cls; boxAdd(b,e.it,e.kind==='bin'?1:-1); S.lg.done[e.k]='u'; ch=true; continue;}
     // A storage move from/into a box already counted in that storage only moves things inside it: no stock change.
-    if(e.bx&&S.lg.box[e.bx]&&S.lg.box[e.bx].l&&e.inv&&S.lg.inv[e.inv]===S.lg.box[e.bx].l){boxAdd(S.lg.box[e.bx],e.it,e.kind==='in'?-1:1); S.lg.done[e.k]='u'; ch=true; continue;}
-    if(e.kind==='boxat'){const b=boxOf(e.box); if(e.cls) b.c=e.cls; const l=e.inv?S.lg.inv[e.inv]:null;
+    if(e.bx&&S.lg.box[e.bx]&&S.lg.box[e.bx].l&&e.inv&&invPlace(e)===S.lg.box[e.bx].l){boxAdd(S.lg.box[e.bx],e.it,e.kind==='in'?-1:1); S.lg.done[e.k]='u'; ch=true; continue;}
+    if(e.kind==='boxat'){const b=boxOf(e.box); if(e.cls) b.c=e.cls; const l=invPlace(e);
       if(l&&b.l===l||!boxList(b).length){if(l) b.l=l; S.lg.done[e.k]='u'; ch=true;}}}
   if(ch) save(); return ch;}
 // Consumables (ammunition, food, medicine): with fok on, the box leaves them out; the important items stay.
@@ -671,15 +674,16 @@ const haveAt=(l,c)=>S.items.filter(y=>y.l===l&&String(y.k||'').toLowerCase()===S
 // Where an event happened and what it still needs: a buy goes to the storage of the place of the session; a move
 // names the storage by number (learned once, G-D6); taking out more than is listed asks first (G-D7).
 function iState(e){const ed=IED[e.k]||{}, need=[]; let l=ed.l||null, sug=null;
-  if(e.kind==='boxat'){if(!l&&e.inv&&S.lg.inv[e.inv]) l=S.lg.inv[e.inv]; if(!l){sug=e.pl&&PL[e.pl]?'p:'+e.pl:null; need.push('inv');} return {l,need,sug,miss:[]};}
+  if(e.kind==='boxat'){if(!l) l=invPlace(e); if(!l){sug=e.pl&&PL[e.pl]?'p:'+e.pl:null; need.push('inv');} return {l,need,sug,miss:[]};}
   if(e.kind==='buy'){if(!ed.dest) need.push('dest'); if(ed.dest==='bag') return {l:null,need,sug,miss:[],bag:true}; if(!l&&e.pl&&PL[e.pl]) l='p:'+e.pl;}
-  else if(!l&&e.inv&&S.lg.inv[e.inv]) l=S.lg.inv[e.inv];
+  else if(!l) l=invPlace(e);
   if(!l){sug=e.pl&&PL[e.pl]?'p:'+e.pl:null; need.push(e.kind!=='buy'&&e.inv?'inv':'loc');}
   const miss=e.kind==='out'&&l?e.it.filter(([c,n])=>haveAt(l,c)<n):[];
   if(miss.length&&!ed.ok) need.push('alt');
   if(e.u>0&&l&&((ed.p||[]).filter(Boolean).length<e.u)) need.push('pick');
   return {l,need,sug,miss};}
-function iApply(e,st){if(e.kind==='boxat'){const b=boxOf(e.box), it=boxList(b), txt=it.map(([c,n])=>`${n}× ${clsName(c)}`).join(', ');
+function iApply(e,st){if(e.inv&&st.l&&!S.lg.inv[e.inv]) S.lg.inv[e.inv]=st.l;  // learn the storage number on taking over
+  if(e.kind==='boxat'){const b=boxOf(e.box), it=boxList(b), txt=it.map(([c,n])=>`${n}× ${clsName(c)}`).join(', ');
     if(b.l&&b.l!==st.l) for(const [c,n] of it){let rest=n; for(const y of S.items.filter(y=>y.l===b.l&&String(y.k||'').toLowerCase()===c.toLowerCase())){const d=Math.min(y.c,rest); y.c-=d; rest-=d; if(!rest) break;}}
     for(const [c,n] of it){const y=S.items.find(y=>y.l===st.l&&String(y.k||'').toLowerCase()===c.toLowerCase()&&!y.q); if(y) y.c+=n; else S.items.push({l:st.l,n:clsName(c),k:c,c:n});}
     S.items=S.items.filter(y=>y.c>0); b.l=st.l; S.lg.done[e.k]='u';
