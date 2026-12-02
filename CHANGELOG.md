@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.53.1] – 2026-12-02
+
+### Geändert
+- **Echtgeld-Gegenstände im Lagerwert:** Paints gibt es fast nur gegen Echtgeld (im Spiel kaufbar sind 19 von 1.042). Ohne Spielpreis zählen sie deshalb nicht mehr als „ohne Preis“. Sie stehen getrennt als „N Echtgeld, ohne Spielwert“ und gehen nicht in die Summe ein. Paints mit Shop-Preis zählen weiter. Die Regel steht an einer Stelle (`ECHTGELD`: Katalog-Gruppen und einzelne Schlüssel) und lässt sich für weitere Echtgeld-Gegenstände erweitern.
+
 ## [1.53.0] – 2026-12-02
 
 ### Hinzugefügt

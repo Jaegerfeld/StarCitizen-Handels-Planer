@@ -642,10 +642,15 @@ function pxSell(n){if(!M.px||!M.px.n) return 0; if(!PXS){PXS=new Map(); for(cons
 function itemVal(y){if(y.bp>0) return y.bp*y.c; const x=kItem(y.k)||kByName(y.n);
   const sp=x&&KAT&&KAT.preise?KAT.preise[String(x[0]).toLowerCase()]:0; if(sp>0) return sp*y.c;
   const px=pxSell(x?x[1]:y.n); return px>0?px*y.c/100:null;}
-function valSum(list){let v=0, miss=0; for(const y of list){const w=itemVal(y); if(w==null) miss++; else v+=w;} return {v,miss};}
-function valTxt(list){if(!KAT) return ''; const {v,miss}=valSum(list); if(!v&&!miss) return '';
-  const tip=T(`Wert: eigener Kaufpreis aus dem Log, sonst günstigster Shop-Preis (UEX, Stand ${KAT.preise_stand||'–'}), bei Ressourcen bester Verkaufspreis je SCU.`,`Value: own purchase price from the log, else the cheapest shop price (UEX, as of ${KAT.preise_stand||'–'}), for resources the best sell price per SCU.`);
-  return ` · <span class="lb-ival" title="${esc(tip)}">≈ ${nf(Math.round(v))} aUEC${miss?` <small>(${nf(miss)} ${T(miss===1?'Eintrag':'Einträge',miss===1?'entry':'entries')} ${T('ohne Preis','without a price')})</small>`:''}</span>`;}
+// Real-money items: most paints (and more over time) are sold for real money only, so having no in-game price is
+// expected; without a price they are counted apart ("real money, no in-game value") instead of "without a price".
+// Extend here: catalogue groups and single catalogue keys (lower case) that count as real-money items.
+const ECHTGELD={gruppen:new Set(['paint']), keys:new Set([])};
+const isEchtgeld=y=>{const x=kItem(y.k)||kByName(y.n); return !!x&&(ECHTGELD.gruppen.has(x[3])||ECHTGELD.keys.has(String(x[0]).toLowerCase()));};
+function valSum(list){let v=0, miss=0, echt=0; for(const y of list){const w=itemVal(y); if(w!=null) v+=w; else if(isEchtgeld(y)) echt++; else miss++;} return {v,miss,echt};}
+function valTxt(list){if(!KAT) return ''; const {v,miss,echt}=valSum(list); if(!v&&!miss&&!echt) return '';
+  const tip=T(`Wert: eigener Kaufpreis aus dem Log, sonst günstigster Shop-Preis (UEX, Stand ${KAT.preise_stand||'–'}), bei Ressourcen bester Verkaufspreis je SCU.`,`Value: own purchase price from the log, else the cheapest shop price (UEX, as of ${KAT.preise_stand||'–'}), for resources the best sell price per SCU.`)+' '+T('Paints und andere Echtgeld-Gegenstände ohne Spielpreis gehen nicht in die Summe ein.','Paints and other real-money items without an in-game price are not part of the sum.');
+  return ` · <span class="lb-ival" title="${esc(tip)}">≈ ${nf(Math.round(v))} aUEC${miss||echt?` <small>(${[miss?`${nf(miss)} ${T(miss===1?'Eintrag':'Einträge',miss===1?'entry':'entries')} ${T('ohne Preis','without a price')}`:'',echt?`${nf(echt)} ${T('Echtgeld, ohne Spielwert','real money, no in-game value')}`:''].filter(Boolean).join(' · ')})</small>`:''}</span>`;}
 
 /* ---------- inventory from the game log (G2, since 1.49.0) ---------- */
 // The sessions tab leaves item events under IKEY: buys, moves into and out of a place's storage, items handed
