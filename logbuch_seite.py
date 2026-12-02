@@ -3,7 +3,7 @@
 # Repository:     https://github.com/Jaegerfeld/StarCitizen-Handels-Planer
 # KI-Unterstützung: Erstellt mit Unterstützung von Claude (Anthropic)
 # Erstellt:       18.11.2026
-# Geändert:       30.11.2026
+# Geändert:       02.12.2026
 # Lizenz:         BSD-3-Clause (siehe LICENSE)
 #
 # Fachliche Funktion:
@@ -36,8 +36,10 @@
 #   Verkäufe am Warenterminal unter scha_logtrades_v1 ab. Das Feld „Aus dem Log
 #   erkannt“ bietet sie zum Übernehmen an (Konvention: Ware liegt im Stations-
 #   inventar; Umladen Station/Schiff bleibt Handarbeit). Erst ab dem Einschalten,
-#   wahlweise automatisch; Handel direkt am Schiff (autoLoading), unklare Ware,
-#   unklarer Ort oder Kisten fragen immer nach. Konzept: Hilfe + Tipps/
+#   wahlweise automatisch; Handel direkt am Schiff (autoLoading), unklare Ware
+#   oder unklarer Ort fragen immer nach. Kisten eines Kaufs, die das Log nicht
+#   nennt, schätzt das Logbuch aus der Menge; fragen nur mit „Kistengrößen
+#   abfragen“ (seit 1.55.0). Konzept: Hilfe + Tipps/
 #   Fracht-Logbuch/Konzept_Logbuch_aus_dem_Log.md (L1–L6, 30.11.2026).
 # =============================================================================
 """HTML, CSS and JS fragments of the "Fracht-Logbuch" tab, inserted by the page builder."""
@@ -316,7 +318,8 @@ const cleanAt=o=>{const out={}; if(o&&typeof o==='object') for(const k in o){con
 // box: what each SCU box holds (from the log) and in which storage it was counted; fok: hide consumables.
 const cleanBox=o=>{const out={}; if(!o||typeof o!=='object') return out; for(const id of Object.keys(o).slice(-60)){const b=o[id]; if(!b||typeof b!=='object') continue;
   const it={}; if(b.it&&typeof b.it==='object') for(const c in b.it) if(b.it[c]>0) it[c]=Math.floor(b.it[c]); out[String(id)]={c:String(b.c||''),it,l:cleanHome(b.l)?b.l:null};} return out;};
-const cleanLg=o=>{const out={on:null,auto:false,done:{},inv:{},box:{},fok:true}; if(!o||typeof o!=='object') return out; out.box=cleanBox(o.box); out.fok=o.fok!==false;
+// sz: ask for the container sizes of a buy when the log does not name them (off by default since 1.55.0).
+const cleanLg=o=>{const out={on:null,auto:false,done:{},inv:{},box:{},fok:true,sz:false}; if(!o||typeof o!=='object') return out; out.box=cleanBox(o.box); out.fok=o.fok!==false; out.sz=o.sz===true;
   if(typeof o.on==='string') out.on=o.on; out.auto=!!o.auto; const lim=new Date(Date.now()-120*864e5).toISOString();
   // Inventory: item events count from ion on (set when they arrived, so older ones do not flood in); inv: storage
   // number of the game -> ledger place, confirmed once by the player.
@@ -1112,19 +1115,29 @@ function lgState(x){const e=ED[x.k]||{}, need=[];
   if(w==null) need.push('w');
   const place=x.pl&&PL[x.pl]?'p:'+x.pl:null, loc=e.loc||(x.auto?null:place);
   if(!loc) need.push(x.auto?'to':'loc');
-  let box=null;
-  if(x.buy){box=e.box!=null?parseBoxes(e.box):(Array.isArray(x.box)&&x.box.length?x.box:null); if(!box||boxSum(box)!==x.scu){box=null; need.push('box');}}
-  return {w,loc,place,box,need,guess,src};}
+  let box=null, est=false;
+  // Containers of a buy: the player's entry, else the log's. Neither (or not adding up): with "ask for container
+  // sizes" off (default) the amount goes into the largest containers the place takes (est = estimated), so the
+  // buy needs no answer; the total SCU is what counts (Robert, 02.12.2026).
+  if(x.buy){box=e.box!=null&&e.box!==''?parseBoxes(e.box):(Array.isArray(x.box)&&x.box.length?x.box:null);
+    if(!box||boxSum(box)!==x.scu){box=null;
+      if(S.lg.sz||(e.box!=null&&e.box!=='')) need.push('box'); else {box=pack(x.scu,maxBox(loc)); est=true; if(boxSum(box)!==x.scu){box=null; need.push('box');}}}}
+  return {w,loc,place,box,est,need,guess,src};}
 // Book one trade; returns a hint when a sale finds less in the ledger than was sold (L5: never below zero).
 function lgApply(x,st){const w=WA[st.w], at=locName(st.loc);
   // Learn the commodity of this game id once a takeover confirms it (not for names the log already gave).
   if(w&&!x.name&&st.src!=='learned') gLearn(gOf(x),w.n,st.guess?'preis':'wahl');
   if(x.buy){const bp=Math.round(x.v/x.scu); for(const [z,n] of st.box) put(st.loc,st.w,z,n,bp);
-    log(T(`Aus dem Log: Kauf ${w?.n} ${nf(x.scu)} SCU (${fmtBox(st.box)}) → ${at} zu ${nf(bp)} aUEC/SCU`,`From the log: bought ${w?.n} ${nf(x.scu)} SCU (${fmtBox(st.box)}) → ${at} at ${nf(bp)} aUEC/SCU`));
+    const bx=fmtBox(st.box)+(st.est?T(', Kisten geschätzt',', containers estimated'):'');
+    log(T(`Aus dem Log: Kauf ${w?.n} ${nf(x.scu)} SCU (${bx}) → ${at} zu ${nf(bp)} aUEC/SCU`,`From the log: bought ${w?.n} ${nf(x.scu)} SCU (${bx}) → ${at} at ${nf(bp)} aUEC/SCU`));
     S.lg.done[x.k]='u'; return '';}
   let rest=x.scu; const here=()=>S.stock.filter(p=>p.l===st.loc&&p.w===st.w);
   // Largest containers first: the box list of a sell line is not what was sold, so the ledger picks.
   for(const p of here().sort((a,b)=>b.z-a.z)){const c=Math.min(p.n,Math.floor(rest/p.z)); if(c<1) continue; take(p,c); rest-=c*p.z;}
+  // Sizes not asked for (default): the containers are only an estimate, so a rest smaller than every container
+  // left there opens the smallest of them; what it does not sell stays there in smaller containers.
+  if(rest>0&&!S.lg.sz){const p=here().filter(q=>q.z>rest).sort((a,b)=>a.z-b.z)[0];
+    if(p){const left=p.z-rest, bp=p.bp, z=p.z; take(p,1); rest=0; for(const [sz,k] of pack(left,z)) put(st.loc,st.w,sz,k,bp);}}
   const hint=rest<=0?'':rest===x.scu?T(' · laut Logbuch lag davon dort nichts, vielleicht war es auf einem Schiff',' · the ledger had none of it there, it may have been on a ship')
     :T(` · laut Logbuch nur ${nf(x.scu-rest)} von ${nf(x.scu)} SCU dort, Rest vielleicht auf einem Schiff`,` · the ledger had only ${nf(x.scu-rest)} of ${nf(x.scu)} SCU there, the rest may be on a ship`);
   log(T(`Aus dem Log: Verkauf ${w?.n} ${nf(x.scu)} SCU ← ${at} für ${nf(x.v)} aUEC${hint}`,`From the log: sold ${w?.n} ${nf(x.scu)} SCU ← ${at} for ${nf(x.v)} aUEC${hint}`));
@@ -1148,7 +1161,7 @@ function wareOpts(x,sel){const ids=[...new Set((x.cand||[]).map(wareOf).filter(v
 function lgRow(x,st){const e=ED[x.k]||{}, w=st.w!=null?WA[st.w]:null, k=esc(x.k);
   const what=`${x.buy?'🛒 '+T('Kauf','Buy'):'📦 '+T('Verkauf','Sale')} ${nf(x.scu)} SCU ${w?esc(w.n):esc(x.name||T('Ware','commodity'))}`;
   const where=st.loc?(x.buy?' → ':' ← ')+esc(locName(st.loc)):st.place?' · '+esc(locName(st.place)):'';
-  const detail=[x.buy&&st.box?fmtBox(st.box):'',x.buy?`${nf(Math.round(x.v/x.scu))} aUEC/SCU`:`${nf(x.v)} aUEC`,x.auto?T('direkt am Schiff gehandelt','traded straight at the ship'):''].filter(Boolean).join(' · ');
+  const detail=[x.buy&&st.box?(st.est?`≈ ${fmtBox(st.box)} (${T('Kisten geschätzt','containers estimated')})`:fmtBox(st.box)):'',x.buy?`${nf(Math.round(x.v/x.scu))} aUEC/SCU`:`${nf(x.v)} aUEC`,x.auto?T('direkt am Schiff gehandelt','traded straight at the ship'):''].filter(Boolean).join(' · ');
   let inputs='';
   if(st.need.includes('w')||e.w!=null||st.src) inputs+=`<label>${T('Ware','Commodity')}<select data-lgw="${k}"><option value="">${T('bitte wählen','please choose')}</option>${wareOpts(x,st.w)}</select></label>`;
   if(x.auto){const sh=S.ships.map(s=>`<option value="s:${s.id}"${'s:'+s.id===e.loc?' selected':''}>${esc(s.n)}</option>`).join('');
@@ -1166,7 +1179,8 @@ function renderInbox(){const box=$l('inbox'); if(!box) return; if(MODE==='items'
   if(!S.lg.on){box.hidden=!(o&&o.tr.length); box.className='lb-inbox quiet';
     box.innerHTML=`<div class="lb-ibh"><span>📒 ${T('Der Reiter „Sitzungen“ erkennt deine Käufe und Verkäufe am Warenterminal im Game.log. Das Logbuch kann sie dir zum Übernehmen anbieten, gezählt ab dem Einschalten. Umladen zwischen Station und Schiff bleibt bei dir.','The “Sessions” tab recognises your buys and sales at commodity terminals in Game.log. The ledger can offer them for taking over, counted from when you turn this on. Moving cargo between station and ship stays with you.')} <a href="${T('https://jaegerfeld.github.io/sc-guides/SC_Telemetrie_Fracht_Logbuch_Guide.html','https://jaegerfeld.github.io/sc-guides/SC_Telemetrie_Fracht_Logbuch_Guide.html?lang=en')}" target="_blank" rel="noopener">${T('So geht’s ↗','How it works ↗')}</a></span><button type="button" class="btn" data-lg="on">${T('Abgleich einschalten','Turn on')}</button></div>`; return;}
   box.hidden=false; const list=pending();
-  const auto=`<label class="lb-auto"><input type="checkbox" data-lga${S.lg.auto?' checked':''}> ${T('automatisch übernehmen','take over automatically')}</label>`;
+  const auto=`<label class="lb-auto"><input type="checkbox" data-lga${S.lg.auto?' checked':''}> ${T('automatisch übernehmen','take over automatically')}</label>`+
+    `<label class="lb-auto" title="${T('Aus: Nennt das Log die Kisten eines Kaufs nicht, schätzt das Logbuch sie aus der Menge (größte Kisten, die der Ort nimmt). An: Es fragt nach.','Off: if the log does not name the containers of a buy, the ledger estimates them from the amount (largest containers the place takes). On: it asks.')}"><input type="checkbox" data-lgsz${S.lg.sz?' checked':''}> ${T('Kistengrößen abfragen','ask for container sizes')}</label>`;
   const off=`<button type="button" class="lb-quiet" data-lg="off">${T('Abgleich ausschalten','Turn off')}</button>`;
   if(!list.length){box.className='lb-inbox quiet';
     box.innerHTML=`<div class="lb-ibh"><span>📒 ${T(`Abgleich mit dem Game.log an seit ${hm(S.lg.on)}. Nichts Neues${o?` (zuletzt gelesen ${hm(o.at)})`:''}. Neue Käufe und Verkäufe erscheinen hier, sobald du im Reiter „Sitzungen“ den Log-Ordner neu einliest.`,`Log matching on since ${hm(S.lg.on)}. Nothing new${o?` (last read ${hm(o.at)})`:''}. New buys and sales appear here once you read the log folder again in the “Sessions” tab.`)}</span>${auto}${off}${gCopyBtn()}</div>`; return;}
@@ -1190,6 +1204,7 @@ lgBox().addEventListener('click',e=>{const b=e.target.closest('button'); if(!b||
     commit(T(`Aus dem Log verworfen: ${list.length} ${list.length===1?'Vorschlag':'Vorschläge'}`,`Dropped from the log: ${list.length} ${list.length===1?'suggestion':'suggestions'}`));}});
 lgBox().addEventListener('change',e=>{const t=e.target;
   if(t.matches('[data-lga]')){S.lg.auto=t.checked; save(); if(!lgAuto()) renderInbox(); return;}
+  if(t.matches('[data-lgsz]')){S.lg.sz=t.checked; save(); if(!lgAuto()) renderInbox(); return;}
   const k=t.dataset.lgw||t.dataset.lgl||t.dataset.lgb; if(!k) return; const d=ED[k]||(ED[k]={});
   if(t.dataset.lgw) d.w=t.value===''?null:+t.value; else if(t.dataset.lgl) d.loc=t.value||null; else d.box=t.value;
   renderInbox();});
