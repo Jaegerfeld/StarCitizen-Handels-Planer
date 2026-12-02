@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.55.1] – 2026-12-02
+
+### Geändert
+- **Shard-Namen: 11 weitere Shards erkannt.** Neue Paare aus 19 Anmelde-Screenshots vom 25.11. bis 02.12.2026, darunter erstmals die Region `ape1a` (Asien). Die Tabelle kennt jetzt 29 Shards für Build 13165946. Zwei bekannte Einträge bestätigten sich nach elf Tagen unverändert (`euw1b_030` knowledgeable_solar_system, `use1b_240` spirited_hypothesis). Kein Paar widerspricht einem anderen.
+
 ## [1.55.0] – 2026-12-02
 
 ### Geändert
