@@ -224,6 +224,7 @@ LB_CSS = r"""
   .lb-memo textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
   .lb-memostat{color:var(--muted);font-size:12.5px;margin-top:4px;min-height:1.3em}
   .lb-memoflag{display:block;color:var(--accent2,var(--accent));font-weight:700}
+  .lb-ival{white-space:nowrap} .lb-ival small{color:var(--muted)}
   .lb-merk{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
   .lb-merk h3{font-family:var(--disp);font-size:15px;margin:0 0 6px}
   .lb-merk ul{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:6px}
@@ -631,6 +632,21 @@ function qualField(n,q){const x=kByName(n), bs=bandsOf(x);
   return `<label class="lb-f lb-i-q">${T('Qualität (optional)','Quality (optional)')}<input id="lb-iq" list="lb-qlist" autocomplete="off" maxlength="30" value="${esc(q||'')}"></label>`;}
 let IGF='all';
 
+/* ---------- stock value (G5, since 1.53.0) ---------- */
+// Per entry: own purchase price from the log (bp) first, else the cheapest shop price of the item (catalogue,
+// KAT.preise from the Wiki API / UEX), else for resources the best sell price per SCU from the trade data (M.px;
+// counts are cSCU). Entries without any price are counted apart, so the sum never pretends to be complete.
+let PXS=null;
+function pxSell(n){if(!M.px||!M.px.n) return 0; if(!PXS){PXS=new Map(); for(const k in M.px.p) for(const [i,kind,pr] of M.px.p[k]) if(kind===1){const w=String(M.px.n[i]).toLowerCase(); if(pr>(PXS.get(w)||0)) PXS.set(w,pr);}}
+  return PXS.get(String(n||'').toLowerCase())||0;}
+function itemVal(y){if(y.bp>0) return y.bp*y.c; const x=kItem(y.k)||kByName(y.n);
+  const sp=x&&KAT&&KAT.preise?KAT.preise[String(x[0]).toLowerCase()]:0; if(sp>0) return sp*y.c;
+  const px=pxSell(x?x[1]:y.n); return px>0?px*y.c/100:null;}
+function valSum(list){let v=0, miss=0; for(const y of list){const w=itemVal(y); if(w==null) miss++; else v+=w;} return {v,miss};}
+function valTxt(list){if(!KAT) return ''; const {v,miss}=valSum(list); if(!v&&!miss) return '';
+  const tip=T(`Wert: eigener Kaufpreis aus dem Log, sonst günstigster Shop-Preis (UEX, Stand ${KAT.preise_stand||'–'}), bei Ressourcen bester Verkaufspreis je SCU.`,`Value: own purchase price from the log, else the cheapest shop price (UEX, as of ${KAT.preise_stand||'–'}), for resources the best sell price per SCU.`);
+  return ` · <span class="lb-ival" title="${esc(tip)}">≈ ${nf(Math.round(v))} aUEC${miss?` <small>(${nf(miss)} ${T(miss===1?'Eintrag':'Einträge',miss===1?'entry':'entries')} ${T('ohne Preis','without a price')})</small>`:''}</span>`;}
+
 /* ---------- inventory from the game log (G2, since 1.49.0) ---------- */
 // The sessions tab leaves item events under IKEY: buys, moves into and out of a place's storage, items handed
 // out by the freight elevator. Same switch as the cargo matching (S.lg.on/auto), counted from S.lg.ion.
@@ -848,7 +864,7 @@ function renderMidItems(){const box=$l('mid'), loc=S.sel, a=document.activeEleme
     const list=S.items.map((x,i)=>({x,i})).filter(r=>r.x.l===loc).sort((u,v)=>u.x.n.localeCompare(v.x.n)||String(u.x.q||'').localeCompare(String(v.x.q||''))), sum=list.reduce((n,r)=>n+r.x.c,0);
     const meta=isShip?esc(SH[s.t]?.n||'?'):`${esc(p.sys)}${p.body?' · '+esc(p.body):''}`, u=used(loc);
     box.innerHTML=`${iInboxHtml()}<p class="lb-iback"><button type="button" class="lb-link" data-iall>← ${T('Ganzes Inventar','Whole inventory')}</button></p>
-      <h2>${isHome(loc)?'🏠 ':isFav(loc)?'★ ':''}${esc(isShip?s.n:p.n)}</h2><div class="lb-meta">${meta}${list.length?` · ${nf(list.length)} ${T(list.length===1?'Eintrag':'Einträge',list.length===1?'entry':'entries')}, ${pcs(sum)}`:''}</div>
+      <h2>${isHome(loc)?'🏠 ':isFav(loc)?'★ ':''}${esc(isShip?s.n:p.n)}</h2><div class="lb-meta">${meta}${list.length?` · ${nf(list.length)} ${T(list.length===1?'Eintrag':'Einträge',list.length===1?'entry':'entries')}, ${pcs(sum)}${valTxt(list.map(r=>r.x))}`:''}</div>
       <div class="lb-acts">${homeBtn(loc)}<button type="button" class="btn" data-mode2="cargo">📦 ${u?`${nf(u)} SCU `:''}${T('Fracht an diesem Ort','Cargo at this place')} →</button></div>
       ${itemFormHtml()}
       ${list.length?`<div class="tablewrap"><table class="lb-itab"><thead><tr><th>${T('Gegenstand','Item')}</th><th>${T('Qualität','Quality')}</th><th class="num">${T('Stück','Count')}</th><th class="note-col">${T('Notiz','Note')}</th><th></th></tr></thead><tbody>${list.map(r=>`<tr><td>${nameCell(r.x)}</td><td>${qual(r.x)}</td><td class="num">${nf(r.x.c)}</td><td class="note-col">${esc(r.x.x||'')}</td>${itemAct(r)}</tr>`).join('')}</tbody></table></div>`
@@ -861,7 +877,7 @@ function renderMidItems(){const box=$l('mid'), loc=S.sel, a=document.activeEleme
       ${S.items.length?`<div class="lb-itools"><label class="lb-f">${T('Gegenstände suchen (Name, Qualität, Ort)','Search items (name, quality, place)')}<input type="search" id="lb-isq" autocomplete="off" value="${esc(ISQ)}"></label>
         <div class="lb-igrp" role="group" aria-label="${T('Gruppieren nach','Group by')}"><span>${T('Gruppieren nach:','Group by:')}</span>
           <button type="button" class="btn" data-grp="item" aria-pressed="${IGRP==='item'}">${T('Gegenstand','Item')}</button><button type="button" class="btn" data-grp="loc" aria-pressed="${IGRP==='loc'}">${T('Ort','Place')}</button></div>
-        <span class="lb-isum">${nf(new Set(S.items.map(x=>x.n.toLowerCase())).size)} ${T(new Set(S.items.map(x=>x.n.toLowerCase())).size===1?'Gegenstand':'Gegenstände',new Set(S.items.map(x=>x.n.toLowerCase())).size===1?'item':'items')} · ${pcs(all)} · ${nf(new Set(S.items.map(x=>x.l)).size)} ${T(new Set(S.items.map(x=>x.l)).size===1?'Ort':'Orte',new Set(S.items.map(x=>x.l)).size===1?'place':'places')}</span></div>
+        <span class="lb-isum">${nf(new Set(S.items.map(x=>x.n.toLowerCase())).size)} ${T(new Set(S.items.map(x=>x.n.toLowerCase())).size===1?'Gegenstand':'Gegenstände',new Set(S.items.map(x=>x.n.toLowerCase())).size===1?'item':'items')} · ${pcs(all)} · ${nf(new Set(S.items.map(x=>x.l)).size)} ${T(new Set(S.items.map(x=>x.l)).size===1?'Ort':'Orte',new Set(S.items.map(x=>x.l)).size===1?'place':'places')}${valTxt(S.items)}</span></div>
         ${groupChips()}
         <div id="lb-ibox">${itemOverview()}</div>`
        :`<p class="lb-iempty">${T('Noch kein Gegenstand eingetragen.','No item entered yet.')}</p>`}`;
