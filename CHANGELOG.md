@@ -2,6 +2,16 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.53.0] – 2026-12-02
+
+### Hinzugefügt
+- **Lagerwert im Inventar (Stufe G5 des Konzepts „Gegenstände“).** Die Gesamtliste und jeder Ort zeigen „≈ … aUEC“. Je Eintrag zählt:
+  1. der eigene Kaufpreis aus dem Log, wenn der Gegenstand so gekauft wurde,
+  2. sonst der günstigste Shop-Preis des Gegenstands. Der Bau holt die Kaufangebote, die UEX meldet, über die Star-Citizen-Wiki-API (Klassenname = Katalogschlüssel). Heute haben 2.685 Katalog-Einträge einen Preis, darunter 431 von 807 Schiffskomponenten, 1.895 von 4.396 Rüstungsteilen und 161 von 620 Waffen. Paints und Ressourcen haben keinen.
+  3. bei Ressourcen der beste Verkaufspreis je SCU aus den Handelsdaten (Menge in cSCU).
+  Einträge ohne jeden Preis stehen als „N Einträge ohne Preis“ daneben, die Summe gibt also nicht vor, vollständig zu sein. Der Tooltip nennt Quelle und Stand.
+- `gegenstand_preise.py` holt die Shop-Preise bei jedem Bau (rund 14 s). Klappt das nicht, gilt der zuletzt gespeicherte Stand in `gegenstaende_preise.json`. Die Preise stehen in der Katalog-Datei, die das Inventar ohnehin lädt.
+
 ## [1.52.0] – 2026-12-02
 
 ### Geändert

@@ -41,6 +41,7 @@ import pathlib
 import sys
 from datetime import datetime, timezone
 
+import gegenstand_preise as gp
 import handel_core as hc
 import kopfzeile as kz
 import logbuch_daten as lb
@@ -199,12 +200,24 @@ def fill_header(html):
                         + kz.changelog_script(HERE / "CHANGELOG.md"))
 
 
-def write_katalog(src: pathlib.Path = KATALOG_JSON, out: pathlib.Path = OUT_KATALOG) -> bool:
-    """Write the item catalogue as a script next to the page (window.SC_KATALOG); False if there is none."""
+def write_katalog(src: pathlib.Path = KATALOG_JSON, out: pathlib.Path = OUT_KATALOG, use_cache: bool = False) -> bool:
+    """Write the item catalogue with the shop prices (G5) as a script next to the page (window.SC_KATALOG).
+
+    Args:
+        src: gegenstaende_katalog.json.
+        out: The script to write.
+        use_cache: Take the saved prices instead of asking the Wiki API.
+
+    Returns:
+        False if there is no catalogue.
+    """
     if not src.exists():
         print(f"  WARNUNG: {src.name} fehlt, das Inventar arbeitet ohne Katalog.")
         return False
-    out.write_text("window.SC_KATALOG=" + src.read_text(encoding="utf-8").strip() + ";\n", encoding="utf-8", newline="\n")
+    prices, day = gp.load(use_cache)
+    text = gp.katalog_mit_preisen(src.read_text(encoding="utf-8"), prices, day)
+    print(f"  Katalog: {len(json.loads(text).get('preise') or {})} Gegenstände mit Shop-Preis (Stand {day or '–'}).")
+    out.write_text("window.SC_KATALOG=" + text + ";\n", encoding="utf-8", newline="\n")
     return True
 
 
@@ -248,7 +261,7 @@ def main(argv):
     html = html.replace("/*__DATA__*/{}", payload).replace("__DATA_URL__", DATA_URL)
     OUT_HTML.write_text(html, encoding="utf-8")
     OUT_JSON.write_text(payload, encoding="utf-8")
-    write_katalog()
+    write_katalog(use_cache=use_cache)
     stamp = data["generated"][:10]
     OUT_MD.write_text(hc.routes_md(summary, stamp, PATCH), encoding="utf-8")
     print(f"Geschrieben: {OUT_HTML.name} ({OUT_HTML.stat().st_size // 1024} KB), {OUT_JSON.name}, {OUT_MD.name}")
