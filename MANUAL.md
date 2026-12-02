@@ -7,6 +7,7 @@ The Trade Planner shows you which commodity to buy where and where to sell it at
 ### The tabs
 
 - **Routes:** three lists – Top legal bulk routes (buy stock of 100 SCU or more), Highest margins overall and Illegal routes. With a cargo size chosen you see the outlay and profit per load.
+- **Places as links** (from 1.54.0): in routes, “All commodities” (also in the opened buy and sell places) and the location lists, a place is underlined when the cargo ledger knows it. A click opens it in the ledger; in the player cockpit under Cargo → Ledger. Places the ledger does not list stay plain text.
 - **All commodities:** every commodity with best buy, best sell and margin. Click a row to see all buy and sell places with price, stock and date.
 - **By sell location** and **By buy location:** per place, what you can sell or load there at a profit.
 - **Cargo ledger:** which commodity sits in which containers at which station or on which of your ships, with its value.

@@ -344,6 +344,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   tr:last-child td{border-bottom:none}
   tr.row{cursor:pointer} tr.row:hover td{background:var(--glow)} tr.row[aria-expanded="true"] td{background:var(--glow)}
   .ill{display:inline-block;font-size:11px;font-weight:700;border-radius:20px;padding:0 8px;border:1px solid var(--bad);color:var(--bad);margin-left:6px;vertical-align:middle}
+  a.plk{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--accent) 60%,transparent);display:inline-block;padding:3px 0;min-height:24px}
+  a.plk:hover{color:var(--accent);text-decoration-thickness:2px} a.plk:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
   .sys{display:inline-block;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-left:5px;vertical-align:middle}
   .warn{color:var(--accent2);font-size:11.5px;white-space:nowrap}
   .detail td{background:var(--panel2)} .detail .inner{display:grid;grid-template-columns:1fr 1fr;gap:14px} .detail h4{margin:0 0 6px;font-family:var(--disp);font-size:14px;color:var(--accent)}
@@ -456,7 +458,7 @@ const I18N = {
       bulk:'Top legale Bulk-Routen',bulkSub:'Kauf-Bestand ≥ {n} SCU – Ware in Menge kaufbar, die praktikablen Frachtrouten.',
       legal:'Höchste Margen insgesamt',legalSub:'Inkl. Nischen- und Kleinmengen – teils nur in Kleinstmengen handelbar, Bestand prüfen.',
       illegal:'Illegale Routen',illegalSub:'Hohe Marge, hohes Risiko. Nur an versteckten Konsolen / Outlaw-Stationen.',
-      stockLow:'Bestand < Laderaum',noRows:'Keine Ware passt zu den Filtern.',reset:'Filter zurücksetzen',
+      plkTip:'Im Fracht-Logbuch öffnen',stockLow:'Bestand < Laderaum',noRows:'Keine Ware passt zu den Filtern.',reset:'Filter zurücksetzen',
       own:'eigene Daten',buyPlaces:'Kauforte (günstigster zuerst)',sellPlaces:'Verkaufsorte (teuerster zuerst)',illegalTag:'illegal',
       refOk:'Neuester Stand geladen.',refSame:'Du hast bereits den neuesten Stand.',refErr:'GitHub nicht erreichbar – bestehende Daten bleiben.',loading:'⏳ lädt…',
       built:'gebaut',github:'GitHub-Stand',patch:'Patch',goods:'Waren',prices:'Preiszeilen',goodsN:'Waren',rowsN:'Zeilen'},
@@ -466,7 +468,7 @@ const I18N = {
       bulk:'Top legal bulk routes',bulkSub:'Buy stock ≥ {n} SCU – available in quantity, the practical cargo routes.',
       legal:'Highest margins overall',legalSub:'Incl. niche and small quantities – some only tradable in tiny amounts, check stock.',
       illegal:'Illegal routes',illegalSub:'High margin, high risk. Only at hidden terminals / outlaw stations.',
-      stockLow:'stock < cargo',noRows:'No commodity matches the filters.',reset:'Reset filters',
+      plkTip:'Open in the cargo ledger',stockLow:'stock < cargo',noRows:'No commodity matches the filters.',reset:'Reset filters',
       own:'own data',buyPlaces:'Buy places (cheapest first)',sellPlaces:'Sell places (highest first)',illegalTag:'illegal',
       refOk:'Latest build loaded.',refSame:'You already have the latest build.',refErr:'GitHub unreachable – keeping current data.',loading:'⏳ loading…',
       built:'built',github:'GitHub build',patch:'Patch',goods:'commodities',prices:'price rows',goodsN:'commodities',rowsN:'rows'}
@@ -525,6 +527,26 @@ function saveShip(){save(LS.ship,{i:$('#ship').value,scu:+$('#scu').value||0});}
 // Current cargo size in SCU (never negative).
 function scuNow(){return Math.max(0,+$('#scu').value||0);}
 
+/* ---------- Places as links into the cargo ledger (since 1.54.0) ---------- */
+// A shop or place text ("Admin Office (Endgame)") with its system becomes a link when the cargo ledger knows the
+// place: the ledger's own list (LB.places, this page) or, inside the cockpit, the list the cockpit hands over
+// (D.lbplaces). Same matching as the ledger's shopPlace: the place of that system whose name is in the text, or
+// starts with the text's last part; the longest name wins. Unknown places stay plain text.
+const PLK={};
+function plPlaces(){return (typeof LB!=='undefined'&&LB.places&&LB.places.length)?LB.places:(D.lbplaces||[]);}
+function plLoc(text,sys){const k=text+'|'+sys; if(k in PLK) return PLK[k]; const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const all=norm(text), last=norm(String(text).split(' - ').pop().replace(/^.*\(([^()]*)\)\s*$/,'$1')); let best=null;
+  for(const p of plPlaces()){if(sys&&p.sys!==sys) continue; const n=norm(p.n); if(!n) continue;
+    if((all.includes(n)||(last.length>=4&&n.startsWith(last)))&&(!best||p.n.length>best.n.length)) best=p;}
+  // Spelling slips in the price data ("Sheperd´s Rest" for "Shepherd's Rest"): one letter off, names of 8+ letters.
+  if(!best) for(const p of plPlaces()){if(sys&&p.sys!==sys) continue; const n=norm(p.n); if(n.length>=8&&(near1(all,n)||near1(last,n))){best=p; break;}}
+  return PLK[k]=best?'p:'+best.id:null;}
+// True when a and b differ by at most one inserted, removed or changed letter.
+function near1(a,b){if(a===b) return true; if(Math.abs(a.length-b.length)>1) return false; let i=0,j=0,d=0;
+  while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue;} if(++d>1) return false; if(a.length>b.length) i++; else if(b.length>a.length) j++; else {i++;j++;}}
+  return d+(a.length-i)+(b.length-j)<=1;}
+function plk(text,sys){const loc=plLoc(text,sys); return loc?`<a class="plk" href="#" data-loc="${esc(loc)}" title="${esc(t('plkTip'))}">${esc(text)}</a>`:esc(text);}
+
 /* ---------- Routes ---------- */
 // Render one route table: filter by system and search, cap at n rows, compute outlay and
 // profit per load and warn when the buy stock is below the cargo size.
@@ -534,7 +556,7 @@ function routeTable(ids,n,scu){
   if(!list.length) return `<div class="empty">${t('noRows')}<button class="btn" type="button" data-reset="r">${t('reset')}</button></div>`;
   const rows=list.map(w=>{
     const low=w.ki!=null&&scu>w.ki;
-    return `<tr><td><b>${esc(w.w)}</b>${illTag(w)}</td><td>${esc(w.ko)}${sysTag(w.ks)}</td><td class="num">${fmt(w.kp)}</td><td>${esc(w.vo)}${sysTag(w.vs)}</td><td class="num">${fmt(w.vp)}</td><td class="num m">${fmt(w.m)}</td><td class="num">${fmt(w.kp*scu)}</td><td class="num"><b>${fmt(w.m*scu)}</b>${low?` <span class="warn" title="${t('stockLow')}">⚠ ${fmt(w.ki)} SCU</span>`:''}</td></tr>`;}).join('');
+    return `<tr><td><b>${esc(w.w)}</b>${illTag(w)}</td><td>${plk(w.ko,w.ks)}${sysTag(w.ks)}</td><td class="num">${fmt(w.kp)}</td><td>${plk(w.vo,w.vs)}${sysTag(w.vs)}</td><td class="num">${fmt(w.vp)}</td><td class="num m">${fmt(w.m)}</td><td class="num">${fmt(w.kp*scu)}</td><td class="num"><b>${fmt(w.m*scu)}</b>${low?` <span class="warn" title="${t('stockLow')}">⚠ ${fmt(w.ki)} SCU</span>`:''}</td></tr>`;}).join('');
   return `<div class="tablewrap"><table><thead><tr><th>${t('ware')}</th><th>${t('buyAt')}</th><th class="num">${t('buy')}</th><th>${t('sellAt')}</th><th class="num">${t('sell')}</th><th class="num">${t('margin')}</th><th class="num">${t('cost')}</th><th class="num">${t('perLoad')}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 // Render the three route sections (bulk, highest margin, illegal).
@@ -557,22 +579,22 @@ function renderWares(){
   if(!list.length){$('#wares').innerHTML=`<div class="empty">${t('noRows')}<button class="btn" type="button" data-reset="w">${t('reset')}</button></div>`;return;}
   // Sortable header cell with the current sort arrow.
   const th=(key,label,num)=>`<th class="sortable${num?' num':''}" data-sort="${key}">${label}${wSort.k===key?`<span class="arr">${dir<0?'▼':'▲'}</span>`:''}</th>`;
-  const rows=list.map(({w,i})=>`<tr class="row" data-i="${i}" aria-expanded="${wOpen===i}"><td><b>${esc(w.w)}</b>${illTag(w)}</td><td>${esc(w.t)}</td><td class="num">${fmt(w.kp)}</td><td>${esc(w.ko)}${sysTag(w.ks)}</td><td class="num">${w.ki==null?'–':fmt(w.ki)}</td><td class="num">${fmt(w.vp)}</td><td>${esc(w.vo)}${sysTag(w.vs)}</td><td class="num m">${fmt(w.m)}</td><td class="num">${w.nk}/${w.nv}</td></tr>`+(wOpen===i?detailRow(i):'')).join('');
+  const rows=list.map(({w,i})=>`<tr class="row" data-i="${i}" aria-expanded="${wOpen===i}"><td><b>${esc(w.w)}</b>${illTag(w)}</td><td>${esc(w.t)}</td><td class="num">${fmt(w.kp)}</td><td>${plk(w.ko,w.ks)}${sysTag(w.ks)}</td><td class="num">${w.ki==null?'–':fmt(w.ki)}</td><td class="num">${fmt(w.vp)}</td><td>${plk(w.vo,w.vs)}${sysTag(w.vs)}</td><td class="num m">${fmt(w.m)}</td><td class="num">${w.nk}/${w.nv}</td></tr>`+(wOpen===i?detailRow(i):'')).join('');
   $('#wares').innerHTML=`<div class="tablewrap"><table><thead><tr>${th('w',t('ware'))}${th('t',t('typ'))}${th('kp',t('bestBuy'),1)}<th>${t('place')}</th>${th('ki',t('stock'),1)}${th('vp',t('bestSell'),1)}<th>${t('place')}</th>${th('m',t('margin'),1)}<th class="num">${t('nPlaces')}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 // Detail row of commodity i: all buy places (cheapest first) and sell places (highest first).
 function detailRow(i){
   const rs=D.rows.filter(r=>r[0]===i), buys=rs.filter(r=>r[1]===0).sort((a,b)=>a[2]-b[2]), sells=rs.filter(r=>r[1]===1).sort((a,b)=>b[2]-a[2]);
   // Price table for one side; withInv adds the stock column.
-  const tbl=(lst,withInv)=>lst.length?`<table><thead><tr><th>${t('place')}</th><th class="num">${t('price')}</th>${withInv?`<th class="num">${t('stock')}</th>`:''}<th>${t('cont')}</th><th>${t('asOf')}</th></tr></thead><tbody>${lst.map(r=>`<tr><td>${esc(r[3])}${r[4]&&r[4]!==r[3]?' <span class="sys">'+esc(r[4])+'</span>':''}${sysTag(r[5])}</td><td class="num">${fmt(r[2])}</td>${withInv?`<td class="num">${r[6]==null?'–':fmt(r[6])}</td>`:''}<td>${esc(r[7])}</td><td>${esc(r[8])}${r[9]?` <span class="own">${t('own')}</span>`:''}</td></tr>`).join('')}</tbody></table>`:`<p class="sub">–</p>`;
+  const tbl=(lst,withInv)=>lst.length?`<table><thead><tr><th>${t('place')}</th><th class="num">${t('price')}</th>${withInv?`<th class="num">${t('stock')}</th>`:''}<th>${t('cont')}</th><th>${t('asOf')}</th></tr></thead><tbody>${lst.map(r=>`<tr><td>${plk(r[3],r[5])}${r[4]&&r[4]!==r[3]?' <span class="sys">'+esc(r[4])+'</span>':''}${sysTag(r[5])}</td><td class="num">${fmt(r[2])}</td>${withInv?`<td class="num">${r[6]==null?'–':fmt(r[6])}</td>`:''}<td>${esc(r[7])}</td><td>${esc(r[8])}${r[9]?` <span class="own">${t('own')}</span>`:''}</td></tr>`).join('')}</tbody></table>`:`<p class="sub">–</p>`;
   return `<tr class="detail"><td colspan="9"><div class="inner"><div><h4>${t('buyPlaces')}</h4>${tbl(buys,true)}</div><div><h4>${t('sellPlaces')}</h4>${tbl(sells,false)}</div></div></td></tr>`;
 }
 
 /* ---------- By location: one row per place and commodity, sortable ---------- */
 // Column definition: k = sort key (index in the record or 'w' for the commodity name),
 // l = label key, num = numeric, m = margin style, f = cell renderer.
-const SELL_COLS=[{k:0,l:'sellPlace',f:r=>esc(r[0])+sysTag(r[1])},{k:'w',l:'ware',f:r=>`<b>${esc(W(r[2]).w)}</b>${illTag(W(r[2]))}`},{k:3,l:'sell',num:1,f:r=>fmt(r[3])},{k:4,l:'buy',num:1,f:r=>fmt(r[4])},{k:5,l:'buyAt',f:r=>esc(r[5])+sysTag(r[6])},{k:7,l:'margin',num:1,m:1,f:r=>fmt(r[7])},{k:8,l:'asOf',f:r=>esc(r[8])}];
-const BUY_COLS=[{k:0,l:'buyPlace',f:r=>esc(r[0])+sysTag(r[1])},{k:'w',l:'ware',f:r=>`<b>${esc(W(r[2]).w)}</b>${illTag(W(r[2]))}`},{k:3,l:'buy',num:1,f:r=>fmt(r[3])},{k:8,l:'stock',num:1,f:r=>r[8]==null?'–':fmt(r[8])},{k:4,l:'sell',num:1,f:r=>fmt(r[4])},{k:5,l:'sellAt',f:r=>esc(r[5])+sysTag(r[6])},{k:7,l:'margin',num:1,m:1,f:r=>fmt(r[7])},{k:9,l:'asOf',f:r=>esc(r[9])}];
+const SELL_COLS=[{k:0,l:'sellPlace',f:r=>plk(r[0],r[1])+sysTag(r[1])},{k:'w',l:'ware',f:r=>`<b>${esc(W(r[2]).w)}</b>${illTag(W(r[2]))}`},{k:3,l:'sell',num:1,f:r=>fmt(r[3])},{k:4,l:'buy',num:1,f:r=>fmt(r[4])},{k:5,l:'buyAt',f:r=>plk(r[5],r[6])+sysTag(r[6])},{k:7,l:'margin',num:1,m:1,f:r=>fmt(r[7])},{k:8,l:'asOf',f:r=>esc(r[8])}];
+const BUY_COLS=[{k:0,l:'buyPlace',f:r=>plk(r[0],r[1])+sysTag(r[1])},{k:'w',l:'ware',f:r=>`<b>${esc(W(r[2]).w)}</b>${illTag(W(r[2]))}`},{k:3,l:'buy',num:1,f:r=>fmt(r[3])},{k:8,l:'stock',num:1,f:r=>r[8]==null?'–':fmt(r[8])},{k:4,l:'sell',num:1,f:r=>fmt(r[4])},{k:5,l:'sellAt',f:r=>plk(r[5],r[6])+sysTag(r[6])},{k:7,l:'margin',num:1,m:1,f:r=>fmt(r[7])},{k:9,l:'asOf',f:r=>esc(r[9])}];
 // Current sort column and direction per location view.
 const locSort={sell:{k:7,dir:-1},buy:{k:7,dir:-1}};
 // Sort value of a location record: commodity name for 'w', otherwise the field at index k.
@@ -608,6 +630,9 @@ for(const [id,fn] of [['rQ',renderRoutes],['rKs',renderRoutes],['rVs',renderRout
 }
 // Delegated clicks: reset filters, sort location views, sort commodities, open/close a detail row.
 document.addEventListener('click',e=>{
+  // A place link opens that place in the cargo ledger: here directly, inside the cockpit via its cargo area.
+  const pl=e.target.closest('a.plk'); if(pl){e.preventDefault(); const loc=pl.dataset.loc;
+    if(window.Cockpit&&Cockpit.open) Cockpit.open('loc',loc); else if(typeof LB!=='undefined'&&LB.openLoc) LB.openLoc(loc); return;}
   const rs=e.target.closest('[data-reset]'); if(rs){const v=rs.dataset.reset; const ids={r:['rQ','rKs','rVs'],w:['wQ','wTyp','wLeg','wKs','wVs'],sell:['sQ','sOrt','sSys'],buy:['bQ','bOrt','bSys']}[v]||[]; ids.forEach(i=>{const el=$('#'+i);if(el.classList.contains('chk'))el.querySelectorAll('input').forEach(c=>c.checked=false);else el.value=el.id==='wLeg'?'all':'';}); rerenderAll(); return;}
   const lth=e.target.closest('th[data-lsort]'); if(lth){const [id,kk]=lth.dataset.lsort.split(':'); const k=kk==='w'?'w':+kk; const st=locSort[id]; locSort[id]= st.k===k?{k,dir:-st.dir}:{k,dir:(k==='w'||k===0||k===5)?1:-1}; (id==='sell'?renderSell:renderBuy)(); return;}
   const th=e.target.closest('th[data-sort]'); if(th){const k=th.dataset.sort; wSort= wSort.k===k?{k,dir:-wSort.dir}:{k,dir:(k==='w'||k==='t')?1:-1}; renderWares(); return;}
