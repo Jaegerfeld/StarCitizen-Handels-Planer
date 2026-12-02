@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.54.0] – 2026-12-02
+
+### Hinzugefügt
+- **Orte führen ins Fracht-Logbuch:** Kauf- und Verkaufsorte in Routen, „Alle Waren“ (samt Detailzeilen) und den beiden Ortslisten sind Links, wenn das Logbuch den Ort kennt. Die Zuordnung ist dieselbe wie bei den Kaufmerkern (Name des Orts im Ladentext, im selben System). Eine Abweichung um einen Buchstaben wird toleriert, etwa „Sheperd´s Rest“ in den Preisdaten für „Shepherd's Rest“. Ein Klick öffnet den Ort im Logbuch, im Spieler-Cockpit unter Fracht → Logbuch. Stand der Daten: Routen 74 von 74, nach Kaufort 471 von 472 und nach Verkaufsort 1.367 von 1.433 Ortszellen verlinkt. Die übrigen Orte führt das Logbuch nicht, etwa Grim HEX.
+- In der Warentabelle klappt ein Klick auf einen Ort die Zeile nicht mehr zusätzlich auf.
+
 ## [1.53.1] – 2026-12-02
 
 ### Geändert

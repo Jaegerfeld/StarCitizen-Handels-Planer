@@ -7,6 +7,7 @@ Der Handels-Planer zeigt dir, welche Ware du wo kaufst und wo du sie mit Gewinn 
 ### Die Reiter
 
 - **Routen:** drei Listen – Top legale Bulk-Routen (Kauf-Bestand ab 100 SCU), Höchste Margen insgesamt und Illegale Routen. Mit gewähltem Laderaum siehst du Einsatz und Gewinn pro Ladung.
+- **Orte als Links** (ab 1.54.0): In Routen, „Alle Waren“ (auch in den aufgeklappten Kauf- und Verkaufsorten) und den Ortslisten ist ein Ort unterstrichen, wenn das Fracht-Logbuch ihn kennt. Ein Klick öffnet ihn im Logbuch, im Spieler-Cockpit unter Fracht → Logbuch. Orte ohne Frachtaufzug im Logbuch bleiben normaler Text.
 - **Alle Waren:** jede Ware mit bestem Kauf, bestem Verkauf und Marge. Ein Klick auf eine Zeile zeigt alle Kauf- und Verkaufsorte mit Preis, Bestand und Stand.
 - **Nach Verkaufsort** und **Nach Kaufort:** je Ort, was du dort mit Gewinn verkaufen oder einladen kannst.
 - **Fracht-Logbuch:** welche Ware in welchen Containern an welcher Station oder auf welchem deiner Schiffe liegt, mit Lagerwert.
