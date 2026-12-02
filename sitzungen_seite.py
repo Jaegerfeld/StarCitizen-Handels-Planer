@@ -381,7 +381,8 @@ async function readDir(){const L=await logDir(DIR); INI=await iniFromDir(L); con
 async function kFromFolder(){if(KFILE) return; const h=await recFile('kontostand.jsonl'); KF2=h;
   if(h){try{const f=await h.getFile(); if(f.lastModified!==KMOD) await readK(f,true);}catch(e){}} else render();}
 async function filesFromDir(dir){const out=[];
-  try{for await (const [n,h] of dir.entries()) if(h.kind==='file'&&GAMELOG.test(n)) out.push(await h.getFile());}catch(e){}
+  // Each file keeps its handle (_h): a log the game writes to can change between getFile() and reading it.
+  try{for await (const [n,h] of dir.entries()) if(h.kind==='file'&&GAMELOG.test(n)){const f=await h.getFile(); f._h=h; out.push(f);}}catch(e){}
   try{const b=await dir.getDirectoryHandle('logbackups'); for await (const [n,h] of b.entries()) if(h.kind==='file'&&n.endsWith('.log')) out.push(await h.getFile());}catch(e){}
   return out;}
 // Language file of the game (data/Localization/<language>/global.ini) in the chosen folder; German first.
@@ -393,22 +394,34 @@ async function iniFromDir(dir){try{const loc=await (await dir.getDirectoryHandle
 // Accept the LIVE/PTU folder (Game.log + logbackups/*.log) or the logbackups folder itself.
 function filesFromInput(list){return [...list].filter(f=>{const p=(f.webkitRelativePath||f.name).split('/');
   return (p.length===2&&GAMELOG.test(p[1]))||(p.length===2&&p[0]==='logbackups'&&p[1].endsWith('.log'))||(p.length===3&&p[1]==='logbackups'&&p[2].endsWith('.log'));});}
+// Text of one log. Chrome refuses to read a file that changed after getFile() (NotReadableError): while the game
+// runs, Game.log changes all the time. Then take a fresh snapshot from the handle, up to three times.
+async function logText(f){try{return await f.text();}catch(e){if(!f._h) throw e;
+  for(let k=0;k<3;k++){await new Promise(r=>setTimeout(r,200)); try{return await (await f._h.getFile()).text();}catch(e2){}} throw e;}}
 async function readFiles(files,label,once){if(BUSY) return; BUSY=true; SRC=label;
+  try{await readFilesNow(files,label,once);}
+  // Whatever goes wrong, reading must not stay "busy": that blocked every later read (02.12.2026: no sessions at all).
+  catch(e){SIG=''; stat(T(`⚠ Logs gerade nicht lesbar (${e&&e.name||'Fehler'}). Nächster Versuch beim nächsten Einlesen.`,`⚠ Logs not readable right now (${e&&e.name||'error'}). Next try on the next read.`)); render();}
+  finally{BUSY=false;}}
+async function readFilesNow(files,label,once){
   const pick=files.sort((a,b)=>b.lastModified-a.lastModified).slice(0,MAXF), all=files.length;
-  if(!pick.length){BUSY=false; stat(T(`⚠ Im Ordner „${label}“ liegen keine Game.log und kein logbackups-Ordner. Bitte den Ordner LIVE (oder PTU) wählen.`,`⚠ No Game.log or logbackups folder in “${label}”. Please choose the LIVE (or PTU) folder.`)); render(); loaded(); return;}
-  const cache=cacheGet(); SESS=[]; let i=0;
+  if(!pick.length){stat(T(`⚠ Im Ordner „${label}“ liegen keine Game.log und kein logbackups-Ordner. Bitte den Ordner LIVE (oder PTU) wählen.`,`⚠ No Game.log or logbackups folder in “${label}”. Please choose the LIVE (or PTU) folder.`)); render(); loaded(); return;}
+  // The new list replaces the shown one only at the end; a file that cannot be read is left out, not the whole list.
+  const cache=cacheGet(), next=[]; let i=0, bad=0;
   for(const f of pick){i++; stat(T(`Lese ${i} von ${pick.length} Sitzungen …`,`Reading ${i} of ${pick.length} sessions …`));
     const key=f.name+'|'+f.size+'|'+f.lastModified; let s=cache[key];
-    if(!s){s=parse(await f.text(),f.name); if(!GAMELOG.test(f.name)) cache[key]=s;}
-    SESS.push(s); await new Promise(r=>setTimeout(r,0));}
+    if(!s){try{s=parse(await logText(f),f.name); if(!GAMELOG.test(f.name)) cache[key]=s;}catch(e){bad++; continue;}}
+    next.push(s); await new Promise(r=>setTimeout(r,0));}
+  if(bad) SIG='';  // read again on the next tick
+  if(!next.length&&SESS.length) throw Object.assign(new Error('no log readable'),{name:'NotReadableError'});
   // The same session can be both a current log and, later, a copy in logbackups: keep it once (the newest file read first).
-  const seen=new Set(); SESS=SESS.filter(s=>{if(!s.start) return true; if(seen.has(s.start)) return false; seen.add(s.start); return true;});
-  cacheSet(cache); SESS.sort((a,b)=>(b.start||'').localeCompare(a.start||'')); BUSY=false;
+  const seen=new Set(); SESS=next.filter(s=>{if(!s.start) return true; if(seen.has(s.start)) return false; seen.add(s.start); return true;});
+  cacheSet(cache); SESS.sort((a,b)=>(b.start||'').localeCompare(a.start||''));
   // What was loaded: the folder (browsers give no full path), the files and when.
   const gl=pick.filter(f=>GAMELOG.test(f.name)).map(f=>f.name).sort(), nG=gl.length, nB=pick.length-nG, hm=l=>new Date().toLocaleTimeString(l,{hour:'2-digit',minute:'2-digit'});
   const what=()=>[gl.join(' + '),nB?T(`${nB} ${nB===1?'Datei':'Dateien'} aus logbackups`,`${nB} ${nB===1?'file':'files'} from logbackups`):''].filter(Boolean).join(' + ')+(all>pick.length?T(` (die neuesten ${pick.length} von ${all})`,` (newest ${pick.length} of ${all})`):'');
   LASTREAD=new Date().toISOString();
-  stat(T(`✓ Geladen: Ordner „${label}“ – ${what()} · ${SESS.length} ${SESS.length===1?'Sitzung':'Sitzungen'} · ${hm('de-DE')}`,`✓ Loaded: folder “${label}” – ${what()} · ${SESS.length} ${SESS.length===1?'session':'sessions'} · ${hm('en-GB')}`)+(once?T(' · beim nächsten Besuch erneut laden (Ordner wird nicht gemerkt)',' · load again on your next visit (folder is not remembered)'):'')); render(); loaded();}
+  stat(T(`✓ Geladen: Ordner „${label}“ – ${what()} · ${SESS.length} ${SESS.length===1?'Sitzung':'Sitzungen'} · ${hm('de-DE')}`,`✓ Loaded: folder “${label}” – ${what()} · ${SESS.length} ${SESS.length===1?'session':'sessions'} · ${hm('en-GB')}`)+(bad?T(` · ${bad} ${bad===1?'Datei':'Dateien'} gerade nicht lesbar, nächster Versuch gleich`,` · ${bad} ${bad===1?'file':'files'} not readable right now, next try shortly`):'')+(once?T(' · beim nächsten Besuch erneut laden (Ordner wird nicht gemerkt)',' · load again on your next visit (folder is not remembered)'):'')); render(); loaded();}
 function stat(t){$z('stat').textContent=t;}
 // Tell other tabs (reputation) that the sessions changed.
 function loaded(){publishTrades(); publishItems(); document.dispatchEvent(new CustomEvent('sz:loaded'));}

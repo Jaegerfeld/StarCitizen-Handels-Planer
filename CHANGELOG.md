@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.55.2] – 2026-12-02
+
+### Behoben
+- **Sitzungen blieben leer, während das Spiel lief.** Das Lesen des gemerkten Log-Ordners (auch im Spieler-Cockpit) konnte an einer einzelnen Datei scheitern. Chrome lehnt das Lesen einer Datei ab, die sich nach dem Öffnen geändert hat, und Game.log ändert sich beim Spielen ständig. Danach blieb die Liste leer, und das Einlesen galt als „beschäftigt“: Auch spätere Versuche liefen nicht mehr. Die Kontobewegungen kamen aus einer anderen Datei und erschienen weiter. Jetzt liest die Seite eine solche Datei bis zu dreimal neu. Gelingt das nicht, lässt sie nur diese Datei aus, nennt sie in der Statuszeile und versucht es beim nächsten Einlesen wieder. Die bisherige Liste bleibt stehen, und das Einlesen hängt nicht mehr fest.
+
 ## [1.55.1] – 2026-12-02
 
 ### Geändert
