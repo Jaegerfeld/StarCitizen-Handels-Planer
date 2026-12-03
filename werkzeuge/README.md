@@ -37,7 +37,7 @@ Ab 5.0 kommt laut GameGlass-Doku stattdessen `server.game.telemetry.enabled = 1`
 
 **Autostart:** Beim ersten Start fragt das Fenster einmal, ob die Aufzeichnung mit Windows starten soll. Bei **j** legt es einen Eintrag im Autostart-Ordner an (minimiert, zeigt bei jedem Start auf den aktuellen Ordner). Ändern jederzeit mit `Rekorder_Autostart.bat`.
 
-**Live für die Bordanzeige:** Neben `kontostand.jsonl` entsteht `zustand.json` mit dem letzten Stand aus dem Datenstrom (Schiff, Treibstoff, Waffen, Täuschkörper, Vitalwerte, Umgebung, Kontostand), etwa alle 2 Sekunden ersetzt. Die Übersicht des SC Cockpits zeigt sie live an, wenn du sie dort mit „Live-Daten verbinden …“ wählst.
+**Live für die Bordanzeige:** Neben `kontostand.jsonl` entsteht `zustand.json` mit dem letzten Stand aus dem Datenstrom (Schiff, Treibstoff, Waffen, Täuschkörper, Vitalwerte, Umgebung, Kontostand), etwa alle 2 Sekunden ersetzt. Die Übersicht des SC Cockpits zeigt sie live an, wenn du dort unter **📡 Datenquellen** den Ordner `StarCitizen` verbindest.
 
 Bis 1.35.0 lag die Datei unter `%USERPROFILE%\SC-Cockpit\`. Beim ersten Start kopiert das Programm sie an den neuen Ort, die alte bleibt liegen.
 
@@ -45,7 +45,7 @@ Bis 1.35.0 lag die Datei unter `%USERPROFILE%\SC-Cockpit\`. Beim ersten Start ko
 
 - Der Kontostand sagt nicht, wofür Geld kam oder ging. Auftragsprämien und Schiffskäufe zählen mit.
 - Die Feldnummern stammen aus einem eigenen Probelauf mit 4.10.3, weil CIG kein Schema veröffentlicht. Verschiebt ein Patch das Feld, meldet das Programm „Kontostand nicht gefunden“ und schreibt nichts Falsches.
-- Geschrieben werden nur Uhrzeit, Kontostand und Schiffsklasse. Spielername und Kennungen kommen nicht in die Datei, und das Programm sendet nichts nach außen.
+- In `kontostand.jsonl` stehen nur Uhrzeit, Kontostand und Schiffsklasse, in `zustand.json` nur die oben genannten Bordwerte. Spielername und Kennungen kommen in keine der beiden Dateien, und das Programm sendet nichts nach außen.
 
 ---
 

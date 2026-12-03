@@ -1,6 +1,6 @@
 # Telemetrie und Game.log – was wir lesen, wie du es nutzt
 
-Stand: Star Citizen LIVE 4.10.3, Handels-Planer 1.41.0, 30.11.2026.
+Stand: Star Citizen LIVE 4.10.3, Handels-Planer 1.55.3, SC Cockpit 0.31.0, 03.12.2026.
 [English version](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/TELEMETRY.md)
 
 Diese Beschreibung erklärt, welche Daten der Handels-Planer und das [SC Cockpit](https://jaegerfeld.github.io/sc-cockpit/) aus deinem Spiel lesen. Sie zeigt Schritt für Schritt, wie du alles einrichtest, und was jede Einstellung bewirkt. Sie trennt dabei, was wir gemessen haben, was andere dokumentieren und was nur vermutet ist.
@@ -22,8 +22,9 @@ Wir lesen aus **zwei Quellen**. Beide liegen nur auf deinem Rechner.
 | Kontoverlauf je Sitzung (Spalte **Konto**, Karte **Zuletzt**) | Telemetrie | **ja** |
 | **⏱ Messung**: was eine Fahrt gebracht hat | Telemetrie + Game.log | **ja** |
 | Beschriftung von Kontoänderungen als Kauf oder Verkauf | Telemetrie + Game.log | **ja** |
+| Bordanzeige im SC Cockpit: Schiff, Treibstoff, Waffen, Täuschkörper, Vitalwerte | Telemetrie | **ja** |
 
-Du kannst also mit dem Game.log allein schon viel nutzen. Den Rekorder brauchst du nur, wenn du wissen willst, wie sich dein Kontostand tatsächlich entwickelt hat.
+Du kannst also mit dem Game.log allein schon viel nutzen. Den Rekorder brauchst du nur, wenn du wissen willst, wie sich dein Kontostand tatsächlich entwickelt hat, oder wenn du im SC Cockpit die Bordanzeige live sehen willst.
 
 ## Was die Telemetrie ist
 
@@ -37,7 +38,7 @@ Du kannst also mit dem Game.log allein schon viel nutzen. Den Rekorder brauchst 
 - Etwa 17 Nachrichten je Sekunde, jede ein vollständiger Abzug aller Werte.
 - **aUEC-Kontostand**: Feld 6.2.4. Der Wert stimmte genau mit der Anzeige im Spiel überein, beim Kaufen und Verkaufen auf die aUEC genau.
 - **Schiff**: Klassenname im Feld 3.2.2, zum Beispiel `ARGO_MOLE_Teach`.
-- Außerdem kommen Vitalwerte, Haltung und Sitz, Treibstoff, Waffen und Täuschkörper. Diese Bedeutungen haben wir aus den Werten erschlossen, belegt sind sie nicht. Wir nutzen sie nicht.
+- Außerdem kommen Vitalwerte, Haltung und Sitz, Treibstoff, Waffen und Täuschkörper. Diese Bedeutungen haben wir aus den Werten erschlossen, eine Dokumentation der Feldnummern gibt es nicht. Die Bordanzeige des SC Cockpits zeigt sie an (siehe unten). Mit der Anzeige im Spiel abgeglichen haben wir bisher Puls und Schwerkraft (01.12.2026: 60 bpm und 1,00 G im mobiGlas). Dabei zeigte sich, dass die erste Zuordnung dieser beiden Felder um eine Stelle versetzt war; das ist seit Cockpit 0.28.1 korrigiert. Die übrigen Bordwerte sind nicht einzeln gegengeprüft.
 
 ### Was in 4.10.3 nicht ankommt
 
@@ -47,7 +48,8 @@ Du kannst also mit dem Game.log allein schon viel nutzen. Den Rekorder brauchst 
 
 ### Was wir davon nutzen
 
-Nur zwei Felder: **Kontostand** und **Schiffsklasse**. Mehr schreibt der Rekorder nicht in seine Datei.
+- **Für den Kontoverlauf** zwei Felder: **Kontostand** und **Schiffsklasse**. Nur sie schreibt der Rekorder in `kontostand.jsonl`.
+- **Für die Bordanzeige** des SC Cockpits (ab Handels-Planer 1.46.0) schreibt er zusätzlich `zustand.json`: Schiffsklasse, Flugwerte wie Treibstoff, Energiegruppen, Waffen, Täuschkörper, Vitalwerte (Gesundheit, Sauerstoff, Hunger, Durst, Körpertemperatur, Puls), Haltung, Kontostand und Umgebung. Was genau drinsteht und was nicht, steht unter [Die Datei `zustand.json`](#die-datei-zustandjson-ab-1460).
 
 ## Was wir aus dem Game.log lesen
 
