@@ -1,6 +1,6 @@
 # Telemetry and Game.log – what we read, how to use it
 
-As of: Star Citizen LIVE 4.10.3, Trade Planner 1.41.0, 30 Nov 2026.
+As of: Star Citizen LIVE 4.10.3, Trade Planner 1.55.3, SC Cockpit 0.31.0, 3 Dec 2026.
 [Deutsche Fassung](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/TELEMETRIE.md)
 
 This guide explains which data the Trade Planner and the [SC Cockpit](https://jaegerfeld.github.io/sc-cockpit/) read from your game. It shows step by step how to set everything up and what each setting does. It keeps apart what we measured, what others document and what is only assumed.
@@ -22,8 +22,9 @@ We read from **two sources**. Both stay on your computer.
 | Balance per session (column **Balance**, card **Last time**) | Telemetry | **yes** |
 | **⏱ Measurement**: what a run earned | Telemetry + Game.log | **yes** |
 | Labels on balance changes as buy or sale | Telemetry + Game.log | **yes** |
+| Ship board in the SC Cockpit: ship, fuel, weapons, countermeasures, vitals | Telemetry | **yes** |
 
-So the Game.log alone already gets you a lot. You only need the recorder if you want to know how your balance actually changed.
+So the Game.log alone already gets you a lot. You only need the recorder if you want to know how your balance actually changed, or if you want to see the live ship board in the SC Cockpit.
 
 ## What the telemetry is
 
@@ -37,7 +38,7 @@ So the Game.log alone already gets you a lot. You only need the recorder if you 
 - About 17 messages per second, each a full snapshot of all values.
 - **aUEC balance**: field 6.2.4. The value matched the in-game display exactly, down to the aUEC on buys and sales.
 - **Ship**: class name in field 3.2.2, for example `ARGO_MOLE_Teach`.
-- Vitals, stance and seat, fuel, weapons and countermeasures arrive as well. We inferred these meanings from the values; they are not confirmed. We do not use them.
+- Vitals, stance and seat, fuel, weapons and countermeasures arrive as well. We inferred these meanings from the values; there is no documentation of the field numbers. The board in the SC Cockpit shows them (see below). So far we have checked pulse and gravity against the in-game display (1 Dec 2026: 60 bpm and 1.00 G in the mobiGlas). That showed our first mapping of these two fields was off by one place; this is fixed since cockpit 0.28.1. The other board values have not been checked one by one.
 
 ### What does not arrive in 4.10.3
 
@@ -47,7 +48,8 @@ So the Game.log alone already gets you a lot. You only need the recorder if you 
 
 ### What we use from it
 
-Only two fields: **balance** and **ship class**. The recorder writes nothing else into its file.
+- **For the balance history**, two fields: **balance** and **ship class**. Only these go into `kontostand.jsonl`.
+- **For the board** in the SC Cockpit (from Trade Planner 1.46.0) the recorder also writes `zustand.json`: ship class, flight values such as fuel, power groups, weapons, countermeasures, vitals (health, oxygen, hunger, thirst, body temperature, pulse), stance, balance and environment. What exactly is in it and what is not is under [The file `zustand.json`](#the-file-zustandjson-from-1460).
 
 ## What we read from the Game.log
 
