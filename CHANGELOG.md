@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.55.3] – 2026-12-03
+
+### Geändert
+- **Shard-Namen: 2 weitere Shards erkannt** (`use1b_300` stoic_exposure, `use1b_330` brilliant_size). Sie stammen aus 11 Anmelde-Screenshots vom 02. und 03.12.2026. Die Tabelle kennt jetzt 31 Shards für Build 13165946. Die acht übrigen Bilder zeigten bekannte Shards, und alle acht passten zur Tabelle: Kein Paar widerspricht einem anderen.
+
 ## [1.55.2] – 2026-12-02
 
 ### Behoben
