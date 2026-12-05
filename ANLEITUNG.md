@@ -121,7 +121,7 @@ Ziel: Du siehst je Organisation, wie weit du vom nächsten Rang entfernt bist.
 
 - Gleiche eine Organisation später ein zweites Mal ab. Dann lernt der Reiter, wie viel Ruf eine Mission dort wirklich bringt (Faktor), und die Schätzung wird genauer.
 - Geteilte Missionen zählen als Spanne (halber bis voller Betrag). Fehlgeschlagene und abgebrochene Missionen zählen 0.
-- Manche Aufträge zahlen auf eine andere Rangleiter als die der Organisation, zum Beispiel Covalex-Lieferungen auf die Auftragnehmer-Leiter. Dieser Ruf steht als eigene Zeile „Außerdem auf der Leiter …“ und zählt nicht im Balken. In **Missionen nach Rufstufe** steht dann der Leitername an der Gruppe, zum Beispiel „Leiter Transport“ bei Ling.
+- Manche Organisationen haben im mobiGlas zwei Rangleitern untereinander, zum Beispiel Covalex „Frachttransport“ oben und „Ansehen“ darunter (Ruf-Seite nach unten scrollen). Ruf auf der zweiten Leiter zählt nicht im oberen Balken. Die Karte zeigt die zweite Leiter als eigenen Abschnitt mit eigenem Balken; gleiche sie mit **⇄ „Ansehen“ abgleichen …** ab, am besten mit einem Screenshot des unteren Abschnitts. „Screenshots abgleichen …“ erkennt die Leiter an der Überschrift über den Kacheln. In **Missionen nach Rufstufe** steht der Leitername an der Gruppe, zum Beispiel „Leiter Frachttransport“ bei Ling.
 - „⚠ kostet Ruf bei …“ heißt: Der Auftrag kostet beim Abschluss Ruf bei der genannten Organisation (laut Spieldaten).
 - Mit dem Stern (☆) heftest du eine Organisation oben unter **Favoriten** an.
 - **Karten | Liste** und **Ordnen:** „nächster Aufstieg zuerst“ zeigen dir schnell, wo der nächste Rang am nächsten ist.

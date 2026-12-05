@@ -2,6 +2,20 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.58.0] – 2026-12-05
+
+### Geändert
+- **Ruf-Reiter: Die zweite Rangleiter einer Organisation hat jetzt einen eigenen Balken mit eigenem Abgleich.** Roberts Spielprobe vom 05.12.2026 zeigt: Das mobiGlas zeigt diese Leiter auf der Ruf-Seite der Organisation weiter unten, unter der Überschrift „Ansehen“. Eine Covalex-Mission mit 100 EP auf diese Leiter bewegte nur diesen Balken, um etwa 108 XP (aus dem Screenshot gemessen). Der Hinweis aus 1.57.0 „im mobiGlas nicht abgleichbar“ war also falsch. Die Karte zeigt die zweite Leiter jetzt als eigenen Abschnitt mit Rangstreifen, Balken, „⇄ „Ansehen“ abgleichen …“ und eigenem Screenshot-Abgleich. Der Abschnitt erscheint, sobald es einen Abgleich oder eine abgeschlossene Mission auf dieser Leiter gibt. Das passt zum Spiel: Bei Eckhart und Red Wind ohne solchen Ruf zeigt das mobiGlas keinen zweiten Abschnitt.
+- **„Screenshots abgleichen …“ erkennt die Leiter an der Überschrift über den Kacheln**, zum Beispiel „FRACHTTRANSPORT“ oder „ANSEHEN“. Ist sie nicht lesbar, steht in der Zeile eine Auswahl „Leiter“, und die Zeile wird nicht von selbst übernommen. Mit Roberts sechs Screenshots vom 05.12.2026 wurden alle sechs richtig zugeordnet.
+- **Leiternamen wie im Spiel:** Ansehen, Frachttransport, Kopfgeldjagd, Security. Die Namen stammen aus der Sprachdatei des Spiels. Die Karte nennt die obere Leiter, wenn es eine zweite gibt. „Missionen nach Rufstufe“ vergleicht Stufen der zweiten Leiter mit deren Abgleich („✓ freigeschaltet“), ohne Abgleich wie bisher mit den Logs.
+- **Northrock Service Group: Die obere Leiter ist jetzt Kopfgeldjagd** (Bewerber bis Verfolger Meister), wie im mobiGlas. „Ansehen“ ist die zweite Leiter. Bisherige Northrock-Abgleiche wurden gegen „Ansehen“ gelesen und ziehen deshalb einmalig dorthin um; die Statuszeile meldet das.
+- „Aufs Handy …“ überträgt abgeglichene zweite Leitern als eigene Karte („Covalex · Ansehen“).
+
+### Bekannt
+- Die Logs ergeben für ältere Missionen mehr Ruf, als das mobiGlas zeigt: bei Covalex-Ansehen etwa 250 statt 208 XP, bei Northrock-Kopfgeldjagd 16.000 statt etwa 12.100 XP. Mögliche Ursachen sind andere Beträge in älteren Patches oder Verfall; geprüft ist keine davon. Ein Abgleich ersetzt die Log-Summe.
+- Der englische Name „Standing“ ist aus der Sprachdatei gelesen, nicht im Spiel gesehen.
+- „Raumkampf“ (Headhunters) und „Kopfgeldjäger-Gilde“ sind eigene Namen: Für die Gilde gibt es keinen Schlüssel, und der deutsche Name der Raumkampf-Leiter lautet ebenfalls „Ansehen“, wäre also nicht von der oberen Leiter der Headhunters zu unterscheiden.
+
 ## [1.57.0] – 2026-12-05
 
 ### Geändert
