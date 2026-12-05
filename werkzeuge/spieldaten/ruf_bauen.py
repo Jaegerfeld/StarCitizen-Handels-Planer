@@ -12,28 +12,34 @@
 #   contractgenerator) stehen dort Titel- und Textschlüssel, Organisation und
 #   Rufleiter, Ruf-Betrag, Mindeststufe und Bauplan-Belohnung.
 #
-#   Ergebnis, im bisherigen Schema plus zwei neue Teile:
+#   Ergebnis (Entscheidungen E1–E6 des Konzepts Ruf v2, 05.12.2026):
 #     missions   Titel -> [[Organisation, XP, XP, Mindest-XP|None, Textschlüssel,
-#                (Name der Mindeststufe [EN, DE])], …]
-#                (Titel der Spieldaten ersetzen die alten; alte Titel ohne
-#                Gegenstück in den Spieldaten bleiben stehen)
+#                Name der Mindeststufe [EN, DE]|None, Leiter der Mindeststufe,
+#                Leiter des Rufs], …]; die beiden Leiter-Felder sind leer, wenn
+#                es die Leiter der Organisation ist (Ling: Freischaltung über
+#                die Transport-Leiter). Titel der Spieldaten ersetzen die alten;
+#                alte Titel ohne Gegenstück bleiben stehen.
 #     contracts  Auftrags-ID (= contractDefinitionId im Game.log, die letzten
 #                8 Hex-Ziffern ohne Bindestriche) -> [Titel-Nr. in ctitles,
-#                [[Organisation, XP, andere Leiter 0/1], …], Mindest-XP|None,
-#                Bauplan 0/1]
+#                [[Organisation, XP, Leiter ('' = die der Organisation)], …],
+#                Mindest-XP|None, Bauplan 0/1]
 #     ctitles    Titel der Aufträge (Liste, auf die contracts zeigt)
-#     norep      Auftrags-IDs ohne Ruf für die Tabelle (kein Ruf bei Abschluss,
-#                nur verborgene Leiter oder Organisation ohne Rangleiter)
+#     norep      Auftrags-IDs ohne Ruf für die Tabelle
 #     names      Auftragsname (debugName, auch im Game.log) -> Auftrags-ID,
 #                für Logs älterer Patches, deren IDs es nicht mehr gibt
-#   Rangleitern, Leiter je Organisation (scopes) und tiles0 bleiben wie in der
-#   bisherigen Tabelle (sc-market + Screenshot-Korrekturen aus ruf_daten.py).
-#   Zahlt ein Auftrag auf eine andere sichtbare Leiter derselben Organisation
-#   als die der Tabelle (Covalex, Eckhart, Red Wind, Northrock), zählt er
-#   vorerst mit und ist markiert – wie bisher bei den Anmerkungen; die
-#   Trennung je Leiter ist eine offene Entscheidung (Konzept Ruf v2, E2).
-#   Die verborgene Leiter „affinity“ und Organisationen ohne Rangleiter in
-#   der Tabelle bleiben draußen; das Skript nennt sie.
+#     ladders    Organisation -> [[XP, Rang], …] (E1: Schwellen aus den
+#                Spieldaten, Leiter der Organisation laut `scopes`)
+#     sladders   weitere Leitern, auf die Aufträge zahlen oder über die sie
+#                freigeschaltet werden: Leiter -> {"n": [DE, EN], "r": [[XP, Rang], …]}
+#     drift      Organisation -> [[XP, Verfall, Stunden], …] (E3, nur Anzeige)
+#     penalties  Titel -> [[Organisation, Abzug], …] (E5, nur Warnung)
+#     scopes, tiles0  wie bisher (Roberts mobiGlas-Screenshots vom 21.11.2026)
+#   Die Zuordnung Organisation -> Leiter (scopes) bleibt bei den Screenshots;
+#   ebenso die Ausnahmen in FEST (Shubin ohne Elite). Rangnamen: der bisherige
+#   deutsche Name bei gleicher Schwelle, sonst der englische. Ruf auf einer
+#   zweiten Leiter zählt getrennt (E2). Die verborgene Leiter „affinity“ (E4),
+#   Abzüge (E5) und Organisationen ohne Rangleiter in der Tabelle (E6: Ruto,
+#   Tar Pits) bleiben aus der Schätzung; das Skript nennt sie.
 #
 #   Aufruf (bei jedem neuen Patch einmal, dann die JSON committen):
 #     py werkzeuge/spieldaten/ruf_bauen.py --p4k "F:\...\StarCitizen\LIVE\Data.p4k"
@@ -137,11 +143,17 @@ class Contracts:
     """Reads the contracts of the contract generators with what they pay for completing them."""
 
     #: Fields a sub-contract ("…_Hard_2") takes from its parent when it does not set them itself.
-    INHERIT = ("name", "title", "desc", "rep", "bp", "min", "minname")
+    INHERIT = ("name", "title", "desc", "rep", "bp", "min", "minname", "minscope")
 
     def __init__(self, rd: Reader, en: dict[str, str], de: dict[str, str] | None = None):
         self.rd, self.en, self.de = rd, en, de or {}
         self.out: dict[str, dict] = {}
+        #: Rank record (guid) -> ladder it belongs to.
+        # rank record -> all ladders that list it (hauling and two delivery ladders share their ranks)
+        self.scope_of: dict[str, set] = {}
+        for sc, lad in scope_ladders(rd, en).items():
+            for g in lad["guids"]:
+                self.scope_of.setdefault(g, set()).add(sc)
 
     def amount(self, ref):
         """Reputation amount of a reward record."""
@@ -158,12 +170,14 @@ class Contracts:
         return bool(flags[0]) or not any(flags)
 
     def standing(self, ref) -> tuple:
-        """Minimum rank of a contract: (XP threshold, [name EN, name DE]) or (None, None)."""
+        """Minimum rank of a contract: (XP threshold, [name EN, name DE], ladders listing the rank) or (None, None, None)."""
         o = self.rd.obj(ref)
         if not o:
-            return None, None
+            return None, None, None
         k = str(o.get("displayName") or "").lstrip("@").lower()
-        return o.get("minReputation"), ((self.en.get(k, "").strip(), self.de.get(k, "").strip()) if k else None)
+        r = self.rd.rec(ref)
+        return (o.get("minReputation"), ((self.en.get(k, "").strip(), self.de.get(k, "").strip()) if k else None),
+                self.scope_of.get(r["guid"], set()) if r else set())
 
     def params(self, c: dict) -> tuple[str, str]:
         """Title (English text) and description key (lower case) of a contract."""
@@ -191,15 +205,25 @@ class Contracts:
                             self.amount(ra.get("reward"))))
         return rep, bp
 
-    def walk(self, c, par: dict | None = None) -> None:
-        """One contract and its sub-contracts."""
+    @staticmethod
+    def min_scope(gscope, mscope) -> str | None:
+        """Ladder of the minimum rank: the generator's ladder if it lists the rank, else the ladder that does.
+        Eckhart contracts come from a generator on Eckhart's ladder but ask for a contractor rank (800 XP)."""
+        if not mscope or gscope in mscope:
+            return gscope
+        return sorted(mscope)[0]  # several ladders without the generator's: first by name (reported by merge)
+
+    def walk(self, c, par: dict | None = None, gscope: str | None = None) -> None:
+        """One contract and its sub-contracts. gscope: ladder of the generator; the minimum rank is checked on it
+        (rank records are shared by several ladders, e.g. hauling and delivery, so the record alone is ambiguous)."""
         if not isinstance(c, dict):
             return
         title, desc = self.params(c)
         rep, bp = self.results(c)
-        mn, mname = self.standing(c.get("minStanding"))
+        mn, mname, mscope = self.standing(c.get("minStanding"))
         e = {"name": c.get("debugName"), "title": title, "desc": desc, "rep": rep, "bp": bp,
-             "min": mn, "minname": mname}
+             "min": mn, "minname": mname, "minscope": self.min_scope(gscope, mscope) if mn is not None else None}
+        # Without an own minimum the sub-contract inherits rank and ladder of its parent together
         if par:
             for k in self.INHERIT:
                 if not e[k] and e[k] != 0:
@@ -207,7 +231,7 @@ class Contracts:
         if c.get("id"):
             self.out[c["id"]] = e
         for sub in self.rd.items(c.get("subContracts")):
-            self.walk(sub, e)
+            self.walk(sub, e, gscope)
 
     def all(self) -> dict:
         """``{id: {"name", "title", "desc", "rep": [(faction file, scope file, amount)], "min", "minname", "bp"}}``."""
@@ -217,9 +241,10 @@ class Contracts:
             o = self.rd.db.read(r["struct"], r["inst"])
             for g in self.rd.items(o.get("generators")):
                 if isinstance(g, dict):
+                    gscope = self.rd.fname(g.get("reputationScope"))
                     for key in ("contracts", "introContracts", "legacyContracts"):
                         for c in self.rd.items(g.get(key)):
-                            self.walk(c)
+                            self.walk(c, None, gscope)
         return self.out
 
 
@@ -241,72 +266,186 @@ def org_names(rd: Reader, en: dict[str, str]) -> dict[str, str]:
     return out
 
 
-#: Hidden ladder of personal standing with a mission giver; the mobiGlas shows no ranks for it.
+_LADDERS: dict = {}
+
+
+def scope_ladders(rd: Reader, en: dict[str, str]) -> dict[str, dict]:
+    """All reputation ladders of the game data: ladder file name -> {"rows": [[XP, name EN, drift, hours]],
+    "guids": rank record guids}. Ranks below 0 ("not eligible") are left out; the table has tiles0 for them."""
+    if id(rd) in _LADDERS:
+        return _LADDERS[id(rd)]
+    out = {}
+    for r in rd.recs:
+        if "/reputation/scopes/" not in r["file"]:
+            continue
+        o = rd.db.read(r["struct"], r["inst"], 3)
+        rows, guids = [], []
+        for ref in rd.items((o.get("standingMap") or {}).get("standings")):
+            so = rd.obj(ref)
+            if not so:
+                continue
+            guids.append(ref[1])
+            k = str(so.get("displayName") or "").lstrip("@").lower()
+            x = so.get("minReputation")
+            if x is not None and x >= 0:
+                rows.append([int(x), en.get(k, "").strip(), so.get("driftReputation") or 0, so.get("driftTimeHours") or 0])
+        out[r["file"].rsplit("/", 1)[-1][:-4]] = {"rows": sorted(rows), "guids": guids}
+    _LADDERS[id(rd)] = out
+    return out
+
+
+#: Hidden ladder of personal standing with a mission giver; the mobiGlas shows no ranks for it (E4).
 AFFINITY = "reputationscope_affinity"
 #: Length of the contract ids in the table (hex digits); the build checks that they stay unique.
 ID_LEN = 8
+#: What Robert's mobiGlas screenshots (21.11.2026) show differently from the game data: highest rank shown.
+FEST = {"Shubin Interstellar": 38000}
+#: Short names of the ladders a contract can pay to besides the organisation's own one [DE, EN].
+SCOPE_NAMES = {
+    "factionreputationscope": ["Auftragnehmer", "Contractor"],
+    "reputationscope_hauling": ["Transport", "Hauling"],
+    "reputationscope_security": ["Sicherheit", "Security"],
+    "reputationscope_bounty": ["Kopfgeld", "Bounty"],
+    "reputationscope_bounty_bountyhuntersguild": ["Kopfgeldjäger-Gilde", "Bounty Hunters Guild"],
+    "reputationscope_shipcombat_headhunters": ["Raumkampf", "Ship combat"],
+    "reputationscope_emergency": ["Ersthelfer", "First responder"],
+    "reputationscope_courier": ["Kurier", "Courier"],
+    "reputationscope_hiredmuscle": ["Söldner", "Hired muscle"],
+}
 
 
-def merge(old: dict, cat: dict, names: dict[str, str]) -> tuple[dict, dict]:
+def ladders_from_game(old: dict, lad: dict) -> tuple[dict, dict, dict]:
+    """E1: rank ladders of the table orgs from the game data, with the German names of the old table.
+
+    Returns:
+        ladders (org -> [[XP, name]]), names per ladder (ladder -> {XP: name}) and drift (org -> [[XP, drift, h]]).
+    """
+    scopes, old_l = old.get("scopes", {}), old.get("ladders", {})
+    de_names: dict[str, dict] = {}
+    for org, sc in scopes.items():
+        for x, n in old_l.get(org, []):
+            de_names.setdefault(sc, {}).setdefault(x, n)
+    ladders, drift = {}, {}
+    for org in sorted(old_l):
+        sc = scopes.get(org)
+        rows = lad.get(sc, {}).get("rows") if sc else None
+        if not rows:
+            ladders[org] = old_l[org]          # ladder not in the game data: keep the old one
+            continue
+        top = FEST.get(org)
+        ladders[org] = [[x, de_names.get(sc, {}).get(x) or en] for x, en, _, _ in rows if top is None or x <= top]
+        d = [[x, dr, h] for x, _, dr, h in rows if dr and dr < 0]
+        if d:
+            drift[org] = d
+    return ladders, de_names, drift
+
+
+def _pay(e: dict, title: str, names: dict, ladders: dict, own, rep: dict, penalties: dict) -> dict[tuple, list]:
+    """Reputation of one contract per (organisation, ladder): {(org, ladder or ''): [org, XP, ladder or '']}."""
+    per: dict[tuple, list] = {}
+    for fac, scope, amt in e["rep"]:
+        org = names.get(fac or "", fac)
+        if not amt or scope == AFFINITY:
+            continue
+        if org not in ladders:
+            rep["skip_org"][org] += 1
+            continue
+        if amt < 0:
+            # E5: a loss for completing (rival of the giver) – only a warning at the mission
+            if title:
+                penalties.setdefault(title, set()).add((org, int(amt)))
+            rep["penalty"][org] += 1
+            continue
+        key = (org, own(org, scope))
+        if key in per:
+            # Two results on the same ladder for completing (Shubin: 200 + 50): both are paid (assumption)
+            per[key][1] += int(amt)
+            rep["two_results"] += 1
+        else:
+            per[key] = [org, int(amt), key[1]]
+    return per
+
+
+def _kept_scope(x: list, ladders: dict, lad: dict, used: set, rep: dict) -> list:
+    """Entry of a title kept from the old table: its minimum rank gets the ladder that is the only one to list it
+    (Eckhart: 800 XP is a contractor rank). Entries already carrying a ladder stay as they are."""
+    if len(x) > 6 or x[3] is None or any(r[0] == x[3] for r in ladders.get(x[0], [])):
+        return x
+    cand = [sc for sc, v in lad.items() if any(r[0] == x[3] for r in v["rows"])]
+    if len(cand) != 1:
+        rep["kept_unknown"][x[0]] += 1
+        return x
+    used.add(cand[0])
+    rep["min_other"][f"{x[0]} ({cand[0]})"] += 1
+    return [*x[:5], x[5] if len(x) > 5 else None, cand[0], ""]
+
+
+def merge(old: dict, cat: dict, names: dict[str, str], lad: dict) -> tuple[dict, dict]:
     """New table from the old one and the contracts of the game data.
 
-    Per contract and organisation one amount: the one on the ladder of the table if the contract pays there,
-    else the one on another shown ladder (flagged, see the module head). The hidden affinity ladder is left out.
+    Per contract, organisation and ladder one amount (two results on the same ladder are added). Reputation on
+    another shown ladder than the organisation's own one is kept apart (E2); affinity, losses and organisations
+    without a ladder in the table stay out of the estimate (E4–E6).
 
     Returns:
         The table and a report ``{"skip_org": Counter, "other_scope": Counter, …}``.
     """
-    ladders, scopes = old.get("ladders", {}), old.get("scopes", {})
-    rep = {"skip_org": Counter(), "other_scope": Counter(), "no_title": 0, "two_results": 0}
+    ladders, de_names, drift = ladders_from_game(old, lad)
+    scopes = old.get("scopes", {})
+    rep = {"skip_org": Counter(), "other_scope": Counter(), "no_title": 0, "two_results": 0, "penalty": Counter(),
+           "min_other": Counter(), "kept_unknown": Counter()}
     missions: dict[str, set] = {}
+    penalties: dict[str, set] = {}
     contracts, by_name, titles, norep = {}, {}, {}, set()
+    used_scopes: set[str] = set()
+    own = lambda org, sc: "" if not sc or sc == scopes.get(org) else sc  # noqa: E731
     for cid, e in sorted(cat.items()):
-        per_org: dict[str, list] = {}
-        for fac, scope, amt in e["rep"]:
-            org = names.get(fac or "", fac)
-            # Losses (rivals of the giver, failing) and the hidden affinity ladder stay out
-            if not amt or amt <= 0 or scope == AFFINITY:
-                continue
-            if org not in ladders:
-                rep["skip_org"][org] += 1
-                continue
-            other = 1 if scopes.get(org) and scope != scopes[org] else 0
-            have = per_org.get(org)
-            if have is not None and have[3] == scope:
-                # Two results on the same ladder for completing (Shubin: 200 + 50): both are paid (assumption)
-                have[1] += int(amt)
-                rep["two_results"] += 1
-            elif have is None or (have[2] and not other):
-                per_org[org] = [org, int(amt), other, scope]
-        key = cid.replace("-", "")[-ID_LEN:]
-        if key in contracts or key in norep:
-            raise SystemExit(f"Auftrags-IDs nicht mehr eindeutig auf {ID_LEN} Stellen ({cid}) – ID_LEN erhöhen")
-        if not per_org:
-            norep.add(key)
-            continue
-        pay = [v[:3] for v in per_org.values()]
-        for v in per_org.values():
-            if v[2]:
-                rep["other_scope"][f"{v[0]} ({v[3]})"] += 1
         title = norm_title(e["title"])
+        per = _pay(e, title, names, ladders, own, rep, penalties)
+        k8 = cid.replace("-", "")[-ID_LEN:]
+        if k8 in contracts or k8 in norep:
+            raise SystemExit(f"Auftrags-IDs nicht mehr eindeutig auf {ID_LEN} Stellen ({cid}) – ID_LEN erhöhen")
+        if not per:
+            norep.add(k8)
+            continue
+        pay = list(per.values())
+        for org, _, sc in pay:
+            if sc:
+                rep["other_scope"][f"{org} ({sc})"] += 1
+                used_scopes.add(sc)
         if not title:
             rep["no_title"] += 1
         mn = int(e["min"]) if e["min"] is not None else None
-        contracts[key] = [titles.setdefault(title, len(titles)), pay, mn, 1 if e["bp"] else 0]
+        contracts[k8] = [titles.setdefault(title, len(titles)), pay, mn, 1 if e["bp"] else 0]
         if e["name"]:
-            by_name.setdefault(e["name"], set()).add(key)
+            by_name.setdefault(e["name"], set()).add(k8)
         if title:
-            for org, amt, _ in pay:
-                # 6th field: name of the minimum rank [EN, DE] – it can belong to another ladder than the table's
-                missions.setdefault(title, set()).add((org, amt, amt, mn, e["desc"], e["minname"] if mn else None))
-    # Titles the game data does not know (older patches, events) keep their old entries
-    kept = {t: v for t, v in old.get("missions", {}).items() if t not in missions}
+            for org, amt, sc in pay:
+                msc = own(org, e["minscope"]) if mn else ""
+                if msc:
+                    used_scopes.add(msc)
+                    rep["min_other"][f"{org} ({msc})"] += 1
+                mname = tuple(e["minname"]) if mn and e["minname"] else None
+                missions.setdefault(title, set()).add((org, amt, amt, mn, e["desc"], mname, msc, sc))
+    kept = {t: [_kept_scope(x, ladders, lad, used_scopes, rep) for x in v]
+            for t, v in old.get("missions", {}).items() if t not in missions}
     rep["kept_old"] = len(kept)
     rep["replaced"] = sum(1 for t in old.get("missions", {}) if t in missions)
-    out_m = {t: sorted(([*x[:5], list(x[5])] if x[5] else list(x[:5]) for x in v),
-                       key=lambda x: (x[0], x[1], x[2], x[3] if x[3] is not None else -1, x[4]))
+
+    def entry(x):
+        out = [*x[:5]]
+        if x[5] or x[6] or x[7]:
+            out += [list(x[5]) if x[5] else None, x[6], x[7]]
+        return out
+
+    out_m = {t: sorted((entry(x) for x in v), key=lambda x: (x[0], x[1], x[2], x[3] if x[3] is not None else -1, x[4]))
              for t, v in missions.items()}
     out_m.update(kept)
+    sladders = {}
+    for sc in sorted(used_scopes):
+        rows = lad.get(sc, {}).get("rows") or []
+        sladders[sc] = {"n": SCOPE_NAMES.get(sc, [sc, sc]),
+                        "r": [[x, de_names.get(sc, {}).get(x) or en] for x, en, _, _ in rows]}
     table = {
         "missions": dict(sorted(out_m.items())),
         "ctitles": list(titles),
@@ -314,6 +453,10 @@ def merge(old: dict, cat: dict, names: dict[str, str]) -> tuple[dict, dict]:
         # Only unique names: a name used by several contracts says nothing about the amount
         "names": {n: next(iter(ids)) for n, ids in sorted(by_name.items()) if len(ids) == 1},
         "norep": sorted(norep),
+        "ladders": ladders,
+        "sladders": sladders,
+        "drift": drift,
+        "penalties": {t: sorted(map(list, v)) for t, v in sorted(penalties.items())},
     }
     return table, rep
 
@@ -355,19 +498,17 @@ def main(argv: list[str]) -> int:
     en = ini(en_t)
     rd = Reader(dcbmod.DCB(dcb_bytes))
     cat = build(rd, en, ini(de_t))
-    table, rep = merge(old, cat, org_names(rd, en))
-    ladder_src = old.get("quelle", "").split("; ", 1)[-1] if "; " in old.get("quelle", "") else "bisherige Tabelle"
+    table, rep = merge(old, cat, org_names(rd, en), scope_ladders(rd, en))
     out = {
         "stand": date.today().isoformat(),
-        "quelle": f"Spieldaten {PATCH}{' ' + build_info if build_info else ''} (Auftragsgeneratoren in Game2.dcb, "
-                  f"Titel aus global.ini); {ladder_src}",
+        "quelle": f"Spieldaten {PATCH}{' ' + build_info if build_info else ''} (Aufträge, Ruf und Rangleitern aus "
+                  f"Game2.dcb, Titel aus global.ini); Leiter je Organisation aus mobiGlas-Screenshots (21.11.2026)",
         **table,
-        "ladders": old.get("ladders", {}),
         "scopes": old.get("scopes", {}),
         "tiles0": old.get("tiles0", {}),
     }
     a.aus.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8", newline="\n")
-    by_org = Counter(p[0] for v in table["contracts"].values() for p in v[1])
+    by_org = Counter(p[0] for v in table["contracts"].values() for p in v[1] if not p[2])
     print(f"Geschrieben: {a.aus} ({a.aus.stat().st_size // 1024} KB)")
     print(f"  Aufträge in den Spieldaten: {len(cat)}, davon mit Ruf in der Tabelle: {len(table['contracts'])}")
     print(f"  Titel: {len(table['missions'])} (aus den Spieldaten ersetzt: {rep['replaced']}, "
@@ -377,8 +518,18 @@ def main(argv: list[str]) -> int:
         print("  Ohne Rangleiter in der Tabelle (nicht übernommen): "
               + ", ".join(f"{o} {n}" for o, n in rep["skip_org"].most_common()))
     if rep["other_scope"]:
-        print("  Ruf auf einer anderen sichtbaren Leiter als der der Tabelle (mitgezählt, markiert): "
+        print("  Ruf auf einer zweiten Leiter (getrennt gezählt): "
               + ", ".join(f"{o} {n}" for o, n in rep["other_scope"].most_common()))
+    if rep["min_other"]:
+        print("  Freigeschaltet über eine andere Leiter: "
+              + ", ".join(f"{o} {n}" for o, n in rep["min_other"].most_common()))
+    if rep["kept_unknown"]:
+        print("  Alte Titel mit Mindeststufe auf unbekannter Leiter: "
+              + ", ".join(f"{o} {n}" for o, n in rep["kept_unknown"].most_common()))
+    if rep["penalty"]:
+        print("  Abzüge bei Abschluss (nur Warnung): " + ", ".join(f"{o} {n}" for o, n in rep["penalty"].most_common()))
+    if table["drift"]:
+        print("  Verfall (nur Anzeige): " + ", ".join(table["drift"]))
     if rep["two_results"]:
         print(f"  Aufträge mit zwei Ruf-Ergebnissen auf derselben Leiter (addiert): {rep['two_results']}")
     if rep["no_title"]:

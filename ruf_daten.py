@@ -43,6 +43,9 @@
 #   Spieldaten (werkzeuge/spieldaten/ruf_bauen.py), das auf dieser Tabelle
 #   aufsetzt und ihre Rangleitern übernimmt. Dieses Skript nur noch für die
 #   Rangleitern laufen lassen und danach ruf_bauen.py erneut.
+#   Seit 1.57.0 liest ruf_bauen.py die Schwellen selbst aus den Spieldaten;
+#   von hier kommen nur noch die deutschen Rangnamen und die Zuordnung
+#   Organisation → Leiter. --sc-market ist dafür nicht mehr nötig.
 # =============================================================================
 """Reputation table (mission title → organisation, stated XP; rank ladders) from an annotated global.ini."""
 import collections
