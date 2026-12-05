@@ -89,7 +89,7 @@ RF_HTML = r"""
     <div class="rf-bar">
       <button type="button" class="btn" id="rf-load">📁 <span class="de">Log-Ordner laden …</span><span class="en">Load log folder …</span></button>
       <label class="rf-toggle"><input type="checkbox" id="rf-hide"> <span class="de">Ohne Abgleich ausblenden</span><span class="en">Hide not aligned</span></label>
-      <label class="rf-toggle"><input type="checkbox" id="rf-texts"> <span class="de">Missionstexte anzeigen</span><span class="en">Show mission texts</span></label>
+      <label class="rf-toggle"><input type="checkbox" id="rf-texts"> <span class="de">Missionstexte anzeigen</span><span class="en">Show mission texts</span></label><input type="file" id="rf-ini" accept=".ini" hidden>
       <button type="button" class="btn" id="rf-batch">📷 <span class="de">Screenshots abgleichen …</span><span class="en">Align from screenshots …</span></button>
       <button type="button" class="btn" id="rf-handy">📱 <span class="de">Aufs Handy …</span><span class="en">To the phone …</span></button>
       <span class="rf-stat" id="rf-stat" role="status"></span>
@@ -547,6 +547,31 @@ const TKEY='scha_rep_texts';
 let INIMAP=null, INIFILE=null;
 const textsOn=()=>{try{return localStorage.getItem(TKEY)==='1';}catch(e){return false;}};
 const iniFile=()=>(typeof SZ!=='undefined'&&SZ.ini)?SZ.ini():null;
+// Chrome gives no .ini file out of a connected folder. So the player picks the language file once; the needed
+// mission texts stay in the browser (IndexedDB), a short state in localStorage (for the cockpit's data sources).
+const MKEY='scha_rep_texts_meta';
+let SAVED=null;
+function tdb(){return new Promise((res,rej)=>{const r=indexedDB.open('scha_rep_texts',1); r.onupgradeneeded=()=>r.result.createObjectStore('t'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error);});}
+async function savedGet(){try{const db=await tdb(); return await new Promise(res=>{const r=db.transaction('t').objectStore('t').get('map'); r.onsuccess=()=>res(r.result||null); r.onerror=()=>res(null);});}catch(e){return null;}}
+async function savedSet(v){SAVED=v; try{localStorage.setItem(MKEY,JSON.stringify({lang:v.lang,n:Object.keys(v.map).length,t:v.t,saved:v.saved}));}catch(e){}
+  try{const db=await tdb(); await new Promise(res=>{const tx=db.transaction('t','readwrite'); tx.objectStore('t').put(v,'map'); tx.oncomplete=res; tx.onerror=res;});}catch(e){}}
+const hasTexts=()=>!!iniFile()||!!SAVED;
+// The needed descriptions out of a global.ini text (only keys of the table).
+function parseIni(txt){const need=new Set(Object.values(TAB.missions).flat().map(e=>e[4])), map={};
+  for(const line of txt.split(/\r?\n/)){const i=line.indexOf('='); if(i<0) continue; const k=line.slice(0,i).split(',')[0].toLowerCase(); if(need.has(k)) map[k]=line.slice(i+1);}
+  return map;}
+const langOf=f=>f._lang||String(f.webkitRelativePath||'').split('/').slice(-2,-1)[0]||'';
+// A language file the player picked: keep its mission texts.
+async function pickedIni(f){const st=$r('stat'); if(!f) return;
+  let map; try{map=parseIni(await f.text());}catch(e){st.textContent=T('Die Datei ließ sich nicht lesen.','The file could not be read.'); return;}
+  const n=Object.keys(map).length;
+  if(!n){st.textContent=T(`„${f.name}“ enthält keine Missionstexte. Gesucht ist LIVE\\data\\Localization\\<Sprache>\\global.ini.`,`“${f.name}” holds no mission texts. Wanted: LIVE\\data\\Localization\\<language>\\global.ini.`); return;}
+  await savedSet({map,lang:langOf(f),t:f.lastModified,saved:new Date().toISOString()}); INIMAP=null;
+  try{localStorage.setItem(TKEY,'1');}catch(e){}
+  const d=$r('dlg'); if(d.open) d.close();
+  render(); st.textContent=T(`${n} Missionstexte gespeichert. Ein Klick auf einen Titel zeigt den Text.`,`${n} mission texts saved. A click on a title shows the text.`);}
+const pickBtn=(again)=>`<button type="button" class="btn${again?'':' pri'}" data-inipick>📄 ${again?T('Neu wählen …','Pick again …'):T('Sprachdatei wählen …','Pick language file …')}</button>`;
+savedGet().then(v=>{if(v&&v.map){SAVED=v; if(started) render();}});
 // Missions of one organisation from the table, grouped by minimum rank (XP threshold); null = no rank given.
 function byRank(o){const m=new Map();
   for(const [title,es] of Object.entries(TAB?TAB.missions:{})){const e=es.filter(x=>x[0]===o); if(!e.length) continue;
@@ -555,7 +580,7 @@ function byRank(o){const m=new Map();
     m.get(k).list.push({title,lo:Math.min(...e.map(x=>x[1])),hi:Math.max(...e.map(x=>x[2])),key:e[0][4]});}
   return [...m.values()].sort((a,b)=>(a.min==null)-(b.min==null)||(a.min||0)-(b.min||0));}
 function overview(o,est){const groups=byRank(o); if(!groups.length) return '';
-  const n=groups.reduce((s,g)=>s+g.list.length,0), mid=est.cal?(est.lo+est.hi)/2:null, l=ladder(o), canText=textsOn()&&!!iniFile();
+  const n=groups.reduce((s,g)=>s+g.list.length,0), mid=est.cal?(est.lo+est.hi)/2:null, l=ladder(o), canText=textsOn()&&hasTexts();
   const nextMin=mid==null?null:(groups.find(g=>g.min!=null&&g.min>mid)||{}).min;
   const html=groups.map(g=>{const rank=g.min==null?T('Stufe nicht angegeben','Rank not given'):((l.find(r=>r[0]===g.min)||[0,`${fmt(g.min)} XP`])[1]+` (${fmt(g.min)})`);
     const cls=g.min==null||mid==null?'':g.min<=mid?' done':g.min===nextMin?' next':' later';
@@ -566,16 +591,18 @@ function overview(o,est){const groups=byRank(o); if(!groups.length) return '';
   return `<details data-ov="${esc(o)}"${OVOPEN.has(o)?' open':''}><summary>${T('Missionen nach Rufstufe','Missions by rank')} (${n})</summary>${hint}${html}</details>`;}
 const OVOPEN=new Set();
 // Read the needed descriptions from the player's global.ini once (only keys of the table).
-async function loadTexts(){const f=iniFile(); if(!f) return null; if(INIMAP&&INIFILE===f) return INIMAP;
-  const need=new Set(Object.values(TAB.missions).flat().map(e=>e[4])), map={}, txt=await f.text();
-  for(const line of txt.split(/\r?\n/)){const i=line.indexOf('='); if(i<0) continue; const k=line.slice(0,i).split(',')[0].toLowerCase(); if(need.has(k)) map[k]=line.slice(i+1);}
-  INIMAP=map; INIFILE=f; return map;}
+// From the file in the loaded folder (and keep its texts), else the texts saved from a picked file.
+async function loadTexts(){const f=iniFile(); if(!f) return SAVED?SAVED.map:null; if(INIMAP&&INIFILE===f) return INIMAP;
+  const map=parseIni(await f.text()); INIMAP=map; INIFILE=f;
+  if(Object.keys(map).length) savedSet({map,lang:langOf(f),t:f.lastModified,saved:new Date().toISOString()});
+  return map;}
 // Ini value as plain text: "\n" to line breaks, markup removed, placeholders shortened.
 const iniText=v=>String(v||'').replace(/\\n/g,'\n').replace(/<\/?EM\d>/g,'').replace(/~mission\(([^)|]*)(?:\|[^)]*)?\)/g,'[$1]');
 // Click on a title while texts are off: say what is missing instead of doing nothing.
 // Why there is no language file: a connected folder without it means no translation is installed; else the
 // folder was not loaded (or only "logbackups").
 function noIniText(){const s=typeof SZ!=='undefined'&&SZ.sources?SZ.sources():null;
+  if(s&&s.iniBlocked) return T(`Die Sprachdatei liegt im Ordner (LIVE\\data\\Localization\\${s.iniBlocked}\\global.ini), aber Chrome gibt Dateien mit der Endung .ini aus einem verbundenen Ordner nicht heraus. Wähl sie deshalb einmal selbst. Die Missionstexte bleiben dann im Browser gespeichert; nach einem Update der Übersetzung neu wählen.`,`The language file is in the folder (LIVE\\data\\Localization\\${s.iniBlocked}\\global.ini), but Chrome does not hand out .ini files from a connected folder. So pick it once yourself. The mission texts then stay saved in the browser; pick it again after the translation is updated.`);
   return s&&s.dir&&s.dir.perm
     ?T(`Im verbundenen Ordner „${s.dir.name}“ liegt keine Sprachdatei (LIVE\\data\\Localization\\…\\global.ini). Die gibt es nur, wenn eine Übersetzung installiert ist, zum Beispiel die deutsche Community-Übersetzung. Ohne sie bleiben die Missionstexte aus; alles andere geht.`,`There is no language file in the connected folder “${s.dir.name}” (LIVE\\data\\Localization\\…\\global.ini). It exists only with a translation installed, for example the German community translation. Without it mission texts stay off; everything else works.`)
     :T('Die Sprachdatei des Spiels fehlt (StarCitizen\\LIVE\\data\\Localization\\…\\global.ini). Sie gibt es nur mit installierter Übersetzung. Lade über „Log-Ordner laden …“ den ganzen Ordner LIVE, nicht nur „logbackups“. Hinweis: Eine lokal geöffnete Datei des Planers hat einen eigenen Speicher – dort den Ordner einmal neu wählen.','The game’s language file is missing (StarCitizen\\LIVE\\data\\Localization\\…\\global.ini). It exists only with a translation installed. Load the whole LIVE folder via “Load log folder …”, not just “logbackups”. Note: a locally opened file of the planner has its own storage – choose the folder there once again.');}
@@ -586,8 +613,8 @@ async function showWhy(title,key){const dlg=$r('dlg'); $r('dlg-h').textContent=t
     if(!dlg.open) dlg.showModal(); return;}
   $r('dlg-t').textContent=T('Suche Sprachdatei …','Looking for the language file …'); if(!dlg.open) dlg.showModal();
   const f=typeof SZ!=='undefined'&&SZ.iniNow?await SZ.iniNow():iniFile();
-  if(f&&key){render(); return showText(key,title);}
-  $r('dlg-t').textContent=noIniText();}
+  if((f||SAVED)&&key){render(); return showText(key,title);}
+  $r('dlg-t').innerHTML=`${esc(noIniText())}<p>${pickBtn(false)}</p>`;}
 async function showText(key,title){const dlg=$r('dlg'); $r('dlg-h').textContent=title; $r('dlg-t').textContent=T('Lese Sprachdatei …','Reading language file …');
   if(!dlg.open) dlg.showModal();
   const say=map=>{$r('dlg-t').textContent=map&&map[key]?iniText(map[key]):T('Für diese Mission steht kein Text in der Sprachdatei.','No text for this mission in the language file.');};
@@ -595,12 +622,16 @@ async function showText(key,title){const dlg=$r('dlg'); $r('dlg-h').textContent=
   catch(e){
     // The file was replaced since it was found (Chrome then refuses the old one): take the current one.
     if(typeof SZ!=='undefined'&&SZ.iniNow){try{if(await SZ.iniNow()){say(await loadTexts()); return;}}catch(e2){}}$r('dlg-t').textContent=T('Die Sprachdatei konnte nicht gelesen werden – bitte den Log-Ordner neu laden.','The language file could not be read – please load the log folder again.');}}
-function textsBar(){const box=$r('texts'), lab=box.closest('label'), has=!!iniFile(), note=$r('texts-note');
+function textsBar(){const box=$r('texts'), lab=box.closest('label'), has=hasTexts(), note=$r('texts-note');
   box.checked=textsOn(); box.disabled=!has; lab.classList.toggle('off',!has);
+  lab.title=has?'':T('Braucht die Sprachdatei des Spiels – „Sprachdatei wählen …“.','Needs the game’s language file – “Pick language file …”.');
+  // Texts from a picked file: say from when, and offer to pick again (after a translation update).
+  if(has&&!iniFile()&&SAVED){note.hidden=!textsOn();
+    note.innerHTML=esc(T(`Missionstexte aus der gewählten Sprachdatei${SAVED.lang?` (${SAVED.lang})`:''}, Stand ${fmtT(new Date(SAVED.t).toISOString())}, ${Object.keys(SAVED.map).length} Texte. Nach einem Update der Übersetzung neu wählen.`,`Mission texts from the picked language file${SAVED.lang?` (${SAVED.lang})`:''}, as of ${fmtT(new Date(SAVED.t).toISOString())}, ${Object.keys(SAVED.map).length} texts. Pick it again after the translation is updated.`))+' '+pickBtn(true);
+    return;}
   // The reason shows when the switch was on before or when someone clicks the greyed switch (no silent grey box)
   note.hidden=has||!(textsOn()||WHYTEXTS);
-  lab.title=has?'':T('Braucht die Sprachdatei des Spiels – den ganzen Ordner LIVE laden.','Needs the game’s language file – load the whole LIVE folder.');
-  note.textContent=has?'':noIniText();}
+  note.innerHTML=has?'':`${esc(noIniText())} ${pickBtn(false)}`;}
 let WHYTEXTS=false;
 
 /* ---------- to the phone ---------- */
@@ -763,6 +794,7 @@ view.addEventListener('click',e=>{const st=load(); let b;
   if(e.target.closest('[data-cancel]')){OPEN=null; render(); return;}
   if((b=e.target.closest('[data-shot]'))){b.parentElement.querySelector('[data-shotin]').click(); return;}
   if((b=e.target.closest('[data-mt]'))){showText(b.dataset.mt,b.dataset.mtt); return;}
+  if(e.target.closest('[data-inipick]')){$r('ini').click(); return;}
   if((b=e.target.closest('[data-mtwhy]'))){showWhy(b.dataset.mtwhy,b.dataset.mtk); return;}
   // A click anywhere on the upper half of a card (not on a control) folds it in or out
   if((b=e.target.closest('[data-top]'))&&!e.target.closest('button,a,input,select,label')){const o=b.dataset.top; if(EXP.has(o)||OPEN===o){EXP.delete(o); if(OPEN===o) OPEN=null;} else EXP.add(o); render(); return;}
@@ -784,6 +816,7 @@ $r('hide').addEventListener('change',e=>{try{localStorage.setItem(HKEY,e.target.
 $r('texts').closest('label').addEventListener('click',()=>{if(!$r('texts').disabled) return; WHYTEXTS=true; textsBar();
   // Look again: the file may have come since the folder was read.
   if(typeof SZ!=='undefined'&&SZ.iniNow) SZ.iniNow().then(f=>{if(f) render();}).catch(()=>{});});
+$r('ini').addEventListener('change',e=>{pickedIni(e.target.files[0]); e.target.value='';});
 $r('texts').addEventListener('change',e=>{try{localStorage.setItem(TKEY,e.target.checked?'1':'0');}catch(x){} render();});
 view.addEventListener('change',e=>{const i=e.target.closest('[data-shotin]'); if(i&&i.files[0]) readShot(i.files[0],i.closest('form'));});
 view.addEventListener('dragover',e=>{const z=e.target.closest('[data-drop]'); if(z){e.preventDefault(); z.classList.add('drag');}});

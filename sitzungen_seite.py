@@ -388,9 +388,15 @@ async function filesFromDir(dir){const out=[];
 // Language file of the game (data/Localization/<language>/global.ini) in the chosen folder; German first.
 function iniFromInput(list){const c=[...list].filter(f=>/(^|\/)data\/Localization\/[^/]+\/global\.ini$/i.test(f.webkitRelativePath||''));
   return c.find(f=>/german/i.test(f.webkitRelativePath))||c[0]||null;}
-async function iniFromDir(dir){try{const loc=await (await dir.getDirectoryHandle('data')).getDirectoryHandle('Localization'); let first=null;
-    for await (const [n,h] of loc.entries()){if(h.kind!=='directory') continue; try{const f=await (await h.getFileHandle('global.ini')).getFile(); f._lang=n; if(/german/i.test(n)) return f; first=first||f;}catch(e){}}
-    return first;}catch(e){return null;}}
+// Chrome (seen in version 158) refuses .ini files in a folder picked with the File System Access API: getFileHandle
+// throws a TypeError "Name is not allowed", and entries() leaves the file out. INIBLOCK names the language folder
+// where that happened, so the reputation tab can tell "blocked" from "not there".
+let INIBLOCK=null;
+async function iniFromDir(dir){let blk=null;
+  try{const loc=await (await dir.getDirectoryHandle('data')).getDirectoryHandle('Localization'); let first=null;
+    for await (const [n,h] of loc.entries()){if(h.kind!=='directory') continue; try{const f=await (await h.getFileHandle('global.ini')).getFile(); f._lang=n; if(/german/i.test(n)){INIBLOCK=null; return f;} first=first||f;}
+      catch(e){if(e&&e.name==='TypeError') blk=blk||n;}}
+    INIBLOCK=first?null:blk; return first;}catch(e){INIBLOCK=null; return null;}}
 // Accept the LIVE/PTU folder (Game.log + logbackups/*.log) or the logbackups folder itself.
 function filesFromInput(list){return [...list].filter(f=>{const p=(f.webkitRelativePath||f.name).split('/');
   return (p.length===2&&GAMELOG.test(p[1]))||(p.length===2&&p[0]==='logbackups'&&p[1].endsWith('.log'))||(p.length===3&&p[1]==='logbackups'&&p[2].endsWith('.log'));});}
@@ -602,7 +608,7 @@ async function autoRead(){if(BUSY||document.hidden) return; TICK++;
 setInterval(autoRead,15000);
 // For the cockpit's data sources panel: state, and the actions it offers (each runs from a click).
 function sources(){return {ok:DIR_OK, dir:DIR?{name:DIR.name,perm:PERM}:null, read:LASTREAD,
-  lang:INI?(INI._lang||String(INI.webkitRelativePath||'').split('/').slice(-2,-1)[0]||'?'):null,
+  lang:INI?(INI._lang||String(INI.webkitRelativePath||'').split('/').slice(-2,-1)[0]||'?'):null, iniBlocked:INI?null:INIBLOCK,
   k:KFILE?{name:KFILE.name,perm:KPERM,own:true}:KF2?{name:'SC-Cockpit\\'+KF2.name,perm:true,own:false}:null,
   krows:KROWS?KROWS.length:0};}
 // The language file is not fixed: translation tools and the launcher replace it while the game runs. So look

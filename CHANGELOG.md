@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.55.5] – 2026-12-05
+
+### Behoben
+- **Missionstexte im Ruf-Reiter blieben aus, obwohl die Sprachdatei im verbundenen Ordner lag (Fortsetzung von 1.55.4).** Die eigentliche Ursache: Chrome gibt Dateien mit der Endung `.ini` aus einem über „Ordner merken“ verbundenen Ordner nicht heraus. Der Zugriff auf `global.ini` scheitert mit „Name is not allowed“, und beim Auflisten fehlt die Datei. Geprüft am 05.12.2026 in Chrome 158 mit dem echten Ordner; die `.json`-Dateien daneben ließen sich lesen. 1.55.4 hat daran nichts geändert.
+- Jetzt erkennt die Seite diesen Fall und sagt ihn. Neu ist **„📄 Sprachdatei wählen …“**: Einmal die `global.ini` wählen, dann speichert der Browser die Missionstexte daraus (nur die Texte der Ruf-Tabelle) und zeigt sie auch nach einem Neustart. Unter dem Schalter steht, aus welcher Datei und von wann die Texte sind; nach einem Update der Übersetzung neu wählen. Wer den Ordner über „Log-Ordner laden …“ lädt, bekommt die Datei wie bisher direkt, und ihre Texte werden ebenfalls gespeichert.
+
 ## [1.55.4] – 2026-12-05
 
 ### Behoben
