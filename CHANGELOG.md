@@ -2,6 +2,13 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.55.4] – 2026-12-05
+
+### Behoben
+- **Missionstexte im Ruf-Reiter: „Sprachdatei fehlt“, obwohl sie da ist.** Die Seite suchte die Sprachdatei (`LIVE\data\Localization\…\global.ini`) nur einmal, beim Einlesen des Ordners. Die Datei kann sich aber während einer Sitzung ändern: Beobachtet wurde am 05.12., dass der Ordner `Localization` neu angelegt und die Datei später ersetzt wurde, vermutlich durch Launcher oder Übersetzungswerkzeug. Fehlte sie in diesem Moment, blieb sie für die ganze Sitzung „fehlend“. Wurde sie ersetzt, ließ Chrome die alte Fassung nicht mehr lesen. Jetzt sucht die Seite die Datei bei jedem automatischen Einlesen (alle 30 s) neu und zeichnet den Ruf-Reiter neu, wenn sie kommt, geht oder sich ändert. Vor der Meldung „fehlt“ und nach einem Lesefehler sucht sie sie noch einmal. Ein Klick auf den grauen Schalter „Missionstexte anzeigen“ sucht ebenfalls neu.
+- **Klarere Meldung, wenn wirklich keine Sprachdatei da ist:** Ist der Ordner verbunden, sagt die Meldung jetzt, dass es die Datei nur mit installierter Übersetzung gibt, statt zu raten, der Ordner sei falsch geladen.
+- Für das Spieler-Cockpit meldet die Seite, ob und in welcher Sprache die Sprachdatei gefunden wurde.
+
 ## [1.55.3] – 2026-12-03
 
 ### Geändert
