@@ -595,10 +595,13 @@ function byRank(o){const m=new Map();
   return [...m.values()].sort((a,b)=>(a.min==null)-(b.min==null)||(a.min||0)-(b.min||0));}
 function overview(o,est){const groups=byRank(o); if(!groups.length) return '';
   const n=groups.reduce((s,g)=>s+g.list.length,0), mid=est.cal?(est.lo+est.hi)/2:null, l=ladder(o), canText=textsOn()&&hasTexts();
-  const nextMin=mid==null?null:(groups.find(g=>g.min!=null&&g.min>mid)||{}).min;
+  // Unlocked / next only for thresholds on the organisation's own ladder; a threshold of another ladder (Ling: transport
+  // ranks) cannot be compared with the estimate and shows its rank name without a status.
+  const onL=g=>g.min!=null&&l.some(r=>r[0]===g.min);
+  const nextMin=mid==null?null:(groups.find(g=>onL(g)&&g.min>mid)||{}).min;
   const html=groups.map(g=>{const rank=g.min==null?T('Stufe nicht angegeben','Rank not given'):((l.find(r=>r[0]===g.min)||[0,g.nm?(L()==='en'?g.nm[0]:g.nm[1]||g.nm[0]):`${fmt(g.min)} XP`])[1]+` (${fmt(g.min)})`);
-    const cls=g.min==null||mid==null?'':g.min<=mid?' done':g.min===nextMin?' next':' later';
-    const tag=g.min==null||mid==null?'':g.min<=mid?`<span class="rf-tag">✓ ${T('freigeschaltet','unlocked')}</span>`:g.min===nextMin?`<span class="rf-tag">→ ${T(`als Nächstes, noch ≈ ${fmt(g.min-mid)} XP`,`next, ≈ ${fmt(g.min-mid)} XP to go`)}</span>`:`<span class="rf-tag">🔒 ${T('später','later')}</span>`;
+    const cls=!onL(g)||mid==null?'':g.min<=mid?' done':g.min===nextMin?' next':' later';
+    const tag=!onL(g)||mid==null?'':g.min<=mid?`<span class="rf-tag">✓ ${T('freigeschaltet','unlocked')}</span>`:g.min===nextMin?`<span class="rf-tag">→ ${T(`als Nächstes, noch ≈ ${fmt(g.min-mid)} XP`,`next, ≈ ${fmt(g.min-mid)} XP to go`)}</span>`:`<span class="rf-tag">🔒 ${T('später','later')}</span>`;
     const items=g.list.sort((a,b)=>a.title.localeCompare(b.title)).map(x=>`<li>${canText?`<button type="button" class="rf-mt" data-mt="${esc(x.key)}" data-mtt="${esc(prettyT(x.title))}">${esc(prettyT(x.title))}</button>`:`<span data-mtwhy="${esc(prettyT(x.title))}" data-mtk="${esc(x.key)}">${esc(prettyT(x.title))}</span>`}<small>${x.lo===x.hi?fmt(x.lo):fmt(x.lo)+'–'+fmt(x.hi)} XP</small></li>`).join('');
     return `<div class="rf-lvl${cls}"><h4>${esc(rank)} <small>· ${g.list.length}</small>${tag}</h4><ul>${items}</ul></div>`;}).join('');
   const hint=mid==null?`<p class="rf-meta">${T('Nach dem ersten Abgleich siehst du hier, was freigeschaltet ist und was als Nächstes kommt.','After the first alignment you see here what is unlocked and what comes next.')}</p>`:'';
