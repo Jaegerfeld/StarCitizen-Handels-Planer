@@ -387,8 +387,9 @@ function missions(){const S=(typeof SZ!=='undefined'&&SZ.sessions)?SZ.sessions()
     const m=ids[e.id]||{t:'',x:[],org:''}, ct=byContract(m);
     // Contract of the game data first (exact amount); the title only for logs without a known contract
     const hit=ct?null:lookup(m.x), title=ct&&ct.title?ct.title:hit?hit.title:normT(plainTitle(m.x));
-    // [org, XP low, XP high, ladder ('' = the organisation's own one)]; by title: own-ladder entries if there are any
-    const own=hit?hit.e.filter(x=>!x[7]):[], te=hit?(own.length?own:hit.e):[];
+    // [org, XP low, XP high, ladder ('' = the organisation's own one)]; by title: per organisation its own-ladder
+    // entries if it has any, else its other-ladder ones (so no organisation of the title is lost)
+    const te=hit?hit.e.filter(x=>!x[7]||!hit.e.some(y=>y[0]===x[0]&&!y[7])):[];
     const tab=ct?(ct.pay.length?ct.pay.map(p=>[p[0],p[1],p[1],p[2]||'']):null):hit?te.map(x=>[x[0],x[1],x[2],x[7]||'']):null;
     // "Shared" notification with the same title between accepting and ending (it carries no MissionId)
     const shared=shares.some(sh=>(!m.t||sh.t>=m.t)&&sh.t<=e.t&&normT(sh.x)===title);
