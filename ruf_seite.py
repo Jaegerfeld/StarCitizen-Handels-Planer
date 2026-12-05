@@ -3,7 +3,7 @@
 # Repository:     https://github.com/Jaegerfeld/StarCitizen-Handels-Planer
 # KI-Unterstützung: Erstellt mit Unterstützung von Claude (Anthropic)
 # Erstellt:       20.11.2026
-# Geändert:       21.11.2026
+# Geändert:       05.12.2026
 # Lizenz:         BSD-3-Clause (siehe LICENSE)
 #
 # Fachliche Funktion:
@@ -21,7 +21,10 @@
 #   1,7, auf 1–2 Pixel gemessen; die frühere 0,55 beruhte auf der falschen
 #   Lesart). Geteilte Missionen zählen als
 #   Spanne (halber bis voller Betrag), Missionen ohne Wert und Fehlschläge mit 0,
-#   werden aber angezeigt. Abgleiche und Favoriten liegen im Browser
+#   werden aber angezeigt. Seit 1.57.0 zählt der Balken nur Ruf auf der eigenen
+#   Leiter der Organisation; Ruf auf einer anderen Leiter (Feld sc) steht als
+#   eigene Zeile, Verfall (TAB.drift) und Abzüge bei Rivalen (TAB.penalties)
+#   nur als Hinweis. Abgleiche und Favoriten liegen im Browser
 #   (localStorage); nichts verlässt den Rechner.
 #   Abgleich von Hand (Rang + Balken in %) oder per Screenshot der mobiGlas-
 #   Seite „Ruf“ (Schritt 2): Die Seite findet die hervorgehobene Kachel (grüner
@@ -384,13 +387,15 @@ function missions(){const S=(typeof SZ!=='undefined'&&SZ.sessions)?SZ.sessions()
     const m=ids[e.id]||{t:'',x:[],org:''}, ct=byContract(m);
     // Contract of the game data first (exact amount); the title only for logs without a known contract
     const hit=ct?null:lookup(m.x), title=ct&&ct.title?ct.title:hit?hit.title:normT(plainTitle(m.x));
-    const tab=ct?(ct.pay.length?ct.pay.map(p=>[p[0],p[1],p[1]]):null):hit?hit.e:null;
+    // [org, XP low, XP high, ladder ('' = the organisation's own one)]; by title: own-ladder entries if there are any
+    const own=hit?hit.e.filter(x=>!x[7]):[], te=hit?(own.length?own:hit.e):[];
+    const tab=ct?(ct.pay.length?ct.pay.map(p=>[p[0],p[1],p[1],p[2]||'']):null):hit?te.map(x=>[x[0],x[1],x[2],x[7]||'']):null;
     // "Shared" notification with the same title between accepting and ending (it carries no MissionId)
     const shared=shares.some(sh=>(!m.t||sh.t>=m.t)&&sh.t<=e.t&&normT(sh.x)===title);
-    // A mission can pay reputation to two organisations at once; each gets its own entry
-    const orgs=tab?[...new Set(tab.map(x=>x[0]))]:[orgName(m.org)];
-    for(const org of orgs){if(!org) continue; const es=tab?tab.filter(x=>x[0]===org):null;
-      out.push({t:e.t,id:e.id,title,org,res:e.r,lo:es?Math.min(...es.map(x=>x[1])):null,hi:es?Math.max(...es.map(x=>x[2])):null,shared});}}
+    // A mission can pay reputation to two organisations or two ladders at once; each gets its own entry (sc = ladder)
+    const keys=tab?[...new Set(tab.map(x=>x[0]+'\u0001'+x[3]))]:[orgName(m.org)+'\u0001'];
+    for(const k of keys){const [org,sc]=k.split('\u0001'); if(!org) continue; const es=tab?tab.filter(x=>x[0]===org&&x[3]===sc):null;
+      out.push({t:e.t,id:e.id,title,org,sc,res:e.r,lo:es?Math.min(...es.map(x=>x[1])):null,hi:es?Math.max(...es.map(x=>x[2])):null,shared});}}
   return out;}
 
 /* ---------- estimate ---------- */
@@ -409,11 +414,28 @@ function factor(o,list,cals){if(cals.length>=2){const a=cals[cals.length-2], b=c
     if(stated>=MINLEARN&&b.xp>a.xp) return {f:Math.min(3,Math.max(0.05,(b.xp-a.xp)/stated)),learned:true,stated};}
   return {f:F0,learned:false};}
 function estimate(o,list,st){const os=orgState(st,o), cal=os.cals[os.cals.length-1]||null, fac=factor(o,list,os.cals);
-  const mine=list.filter(m=>m.org===o), after=cal?mine.filter(m=>m.t>cal.t):mine;
+  // Only reputation on the organisation's own ladder counts for the bar (E2); other ladders are summed apart
+  const mine=list.filter(m=>m.org===o&&!m.sc), after=cal?mine.filter(m=>m.t>cal.t):mine;
   let lo=0, hi=0, stated=0; for(const m of after){const g=gain(m,fac.f); lo+=g[0]; hi+=g[1]; if(m.res==='Complete'&&m.lo!=null) stated+=(m.lo+m.hi)/2;}
-  return {cal,fac,mine,after,lo:cal?cal.xp+lo:null,hi:cal?cal.xp+hi:null,stated,
+  return {cal,fac,mine,after,lo:cal?cal.xp+lo:null,hi:cal?cal.xp+hi:null,stated,other:otherLadders(o,list),
     unknown:after.filter(m=>m.res==='Complete'&&m.lo==null).length, failed:after.filter(m=>m.res==='Fail'||m.res==='Abandon').length,
     shared:after.filter(m=>m.res==='Complete'&&m.shared).length};}
+
+// Reputation of an organisation on other ladders than its own (E2), from all loaded logs: [{sc, lo, hi, n}].
+// No alignment is possible there (the mobiGlas shows one ladder per organisation), so it is a lower bound.
+function otherLadders(o,list){const by={};
+  for(const m of list){if(m.org!==o||!m.sc||m.res!=='Complete'||m.lo==null) continue; const g=gain(m,1), a=by[m.sc]||(by[m.sc]={sc:m.sc,lo:0,hi:0,n:0});
+    a.lo+=g[0]; a.hi+=g[1]; a.n++;}
+  return Object.values(by);}
+// Name of another ladder [DE, EN] and its ranks from the table.
+const sName=sc=>{const n=(TAB&&TAB.sladders&&TAB.sladders[sc]||{}).n||[sc,sc]; return L()==='en'?n[1]:n[0];};
+const sRanks=sc=>(TAB&&TAB.sladders&&TAB.sladders[sc]||{}).r||[];
+// Lines of the card: reputation on other ladders (E2) and decay of the ladder (E3, shown only, not counted).
+function otherHtml(o,est){
+  const oth=est.other.map(x=>`<p class="rf-meta">${T(`Außerdem auf der Leiter „${esc(sName(x.sc))}“: ≈ ${fmt((x.lo+x.hi)/2)} XP aus ${x.n===1?'1 Mission':x.n+' Missionen'} der geladenen Logs – im mobiGlas nicht abgleichbar, nicht im Balken.`,`Also on the “${esc(sName(x.sc))}” ladder: ≈ ${fmt((x.lo+x.hi)/2)} XP from ${x.n===1?'1 mission':x.n+' missions'} in the loaded logs – cannot be aligned in the mobiGlas, not in the bar.`)}</p>`).join('');
+  const d=TAB&&TAB.drift&&TAB.drift[o], l=ladder(o);
+  const dr=d?`<p class="rf-meta"><span class="est">${T('Ruf verfällt laut Spieldaten','Reputation decays according to the game data')}: ${d.map(r=>`${esc((l.find(x=>x[0]===r[0])||[0,fmt(r[0])+' XP'])[1])} ${fmt(r[1])} XP ${T(`je ${fmt(r[2])} h`,`per ${fmt(r[2])} h`)}`).join(' · ')} – ${T('im Spiel nicht geprüft, nicht eingerechnet.','not checked in the game, not counted.')}</span></p>`:'';
+  return oth+dr;}
 
 /* ---------- screenshot of the mobiGlas ---------- */
 // Measures the reputation tiles of a mobiGlas screenshot. The tiles sit at fixed places relative to image centre
@@ -587,22 +609,30 @@ const pickBtn=(again)=>`<button type="button" class="btn${again?'':' pri'}" data
 savedGet().then(v=>{if(v&&v.map){SAVED=v; if(started) render();}});
 // Missions of one organisation from the table, grouped by minimum rank (XP threshold); null = no rank given.
 // nm: name of that rank from the game data [EN, DE], for thresholds the organisation's ladder does not have.
+// msc: ladder of the minimum rank when it is not the organisation's own one (Ling: transport); ps: ladder the
+// reputation goes to when no entry pays on the own ladder; pen: losses at other organisations (E5).
 function byRank(o){const m=new Map();
   for(const [title,es] of Object.entries(TAB?TAB.missions:{})){const e=es.filter(x=>x[0]===o); if(!e.length) continue;
-    const min=e.find(x=>x[3]!=null)?.[3]??null, k=min==null?'x':String(min), nm=e.find(x=>x[3]===min&&x[5])?.[5]||null;
-    if(!m.has(k)) m.set(k,{min,nm,list:[]}); else if(nm&&!m.get(k).nm) m.get(k).nm=nm;
-    m.get(k).list.push({title,lo:Math.min(...e.map(x=>x[1])),hi:Math.max(...e.map(x=>x[2])),key:e[0][4]});}
-  return [...m.values()].sort((a,b)=>(a.min==null)-(b.min==null)||(a.min||0)-(b.min||0));}
+    const f=e.find(x=>x[3]!=null), min=f?f[3]:null, msc=f&&f[6]||'', k=min==null?'x':msc+'|'+min, nm=e.find(x=>x[3]===min&&x[5])?.[5]||null;
+    if(!m.has(k)) m.set(k,{min,nm,msc,list:[]}); else if(nm&&!m.get(k).nm) m.get(k).nm=nm;
+    const own=e.filter(x=>!x[7]), pe=own.length?own:e;
+    m.get(k).list.push({title,lo:Math.min(...pe.map(x=>x[1])),hi:Math.max(...pe.map(x=>x[2])),key:e[0][4],ps:own.length?'':e[0][7],
+      pen:(TAB.penalties&&TAB.penalties[title])||[]});}
+  return [...m.values()].sort((a,b)=>(a.min==null)-(b.min==null)||(a.msc>b.msc)-(a.msc<b.msc)||(a.min||0)-(b.min||0));}
 function overview(o,est){const groups=byRank(o); if(!groups.length) return '';
   const n=groups.reduce((s,g)=>s+g.list.length,0), mid=est.cal?(est.lo+est.hi)/2:null, l=ladder(o), canText=textsOn()&&hasTexts();
   // Unlocked / next only for thresholds on the organisation's own ladder; a threshold of another ladder (Ling: transport
   // ranks) cannot be compared with the estimate and shows its rank name without a status.
-  const onL=g=>g.min!=null&&l.some(r=>r[0]===g.min);
+  const onL=g=>g.min!=null&&!g.msc&&l.some(r=>r[0]===g.min);
+  // Thresholds of another ladder: reached when the loaded logs alone already hold that much there (lower bound)
+  const oth=sc=>(est.other.find(x=>x.sc===sc)||{lo:0}).lo;
   const nextMin=mid==null?null:(groups.find(g=>onL(g)&&g.min>mid)||{}).min;
-  const html=groups.map(g=>{const rank=g.min==null?T('Stufe nicht angegeben','Rank not given'):((l.find(r=>r[0]===g.min)||[0,g.nm?(L()==='en'?g.nm[0]:g.nm[1]||g.nm[0]):`${fmt(g.min)} XP`])[1]+` (${fmt(g.min)})`);
+  const html=groups.map(g=>{const gl=g.msc?sRanks(g.msc):l;
+    const rank=g.min==null?T('Stufe nicht angegeben','Rank not given'):((gl.find(r=>r[0]===g.min)||[0,g.nm?(L()==='en'?g.nm[0]:g.nm[1]||g.nm[0]):`${fmt(g.min)} XP`])[1]+` (${fmt(g.min)})`)
+      +(g.msc?` · ${T('Leiter','ladder')} ${sName(g.msc)}`:'');
     const cls=!onL(g)||mid==null?'':g.min<=mid?' done':g.min===nextMin?' next':' later';
-    const tag=!onL(g)||mid==null?'':g.min<=mid?`<span class="rf-tag">✓ ${T('freigeschaltet','unlocked')}</span>`:g.min===nextMin?`<span class="rf-tag">→ ${T(`als Nächstes, noch ≈ ${fmt(g.min-mid)} XP`,`next, ≈ ${fmt(g.min-mid)} XP to go`)}</span>`:`<span class="rf-tag">🔒 ${T('später','later')}</span>`;
-    const items=g.list.sort((a,b)=>a.title.localeCompare(b.title)).map(x=>`<li>${canText?`<button type="button" class="rf-mt" data-mt="${esc(x.key)}" data-mtt="${esc(prettyT(x.title))}">${esc(prettyT(x.title))}</button>`:`<span data-mtwhy="${esc(prettyT(x.title))}" data-mtk="${esc(x.key)}">${esc(prettyT(x.title))}</span>`}<small>${x.lo===x.hi?fmt(x.lo):fmt(x.lo)+'–'+fmt(x.hi)} XP</small></li>`).join('');
+    const tag=g.msc&&g.min!=null?(oth(g.msc)>=g.min?`<span class="rf-tag">✓ ${T('laut Logs erreicht','reached according to the logs')}</span>`:''):!onL(g)||mid==null?'':g.min<=mid?`<span class="rf-tag">✓ ${T('freigeschaltet','unlocked')}</span>`:g.min===nextMin?`<span class="rf-tag">→ ${T(`als Nächstes, noch ≈ ${fmt(g.min-mid)} XP`,`next, ≈ ${fmt(g.min-mid)} XP to go`)}</span>`:`<span class="rf-tag">🔒 ${T('später','later')}</span>`;
+    const items=g.list.sort((a,b)=>a.title.localeCompare(b.title)).map(x=>`<li>${canText?`<button type="button" class="rf-mt" data-mt="${esc(x.key)}" data-mtt="${esc(prettyT(x.title))}">${esc(prettyT(x.title))}</button>`:`<span data-mtwhy="${esc(prettyT(x.title))}" data-mtk="${esc(x.key)}">${esc(prettyT(x.title))}</span>`}<small>${x.lo===x.hi?fmt(x.lo):fmt(x.lo)+'–'+fmt(x.hi)} XP${x.ps?` · ${esc(sName(x.ps))}`:''}</small>${x.pen.map(p=>`<span class="rf-tag fail">⚠ ${T(`kostet Ruf bei ${esc(p[0])} (${fmt(p[1])})`,`costs reputation with ${esc(p[0])} (${fmt(p[1])})`)}</span>`).join('')}</li>`).join('');
     return `<div class="rf-lvl${cls}"><h4>${esc(rank)} <small>· ${g.list.length}</small>${tag}</h4><ul>${items}</ul></div>`;}).join('');
   const hint=mid==null?`<p class="rf-meta">${T('Nach dem ersten Abgleich siehst du hier, was freigeschaltet ist und was als Nächstes kommt.','After the first alignment you see here what is unlocked and what comes next.')}</p>`:'';
   return `<details data-ov="${esc(o)}"${OVOPEN.has(o)?' open':''}><summary>${T('Missionen nach Rufstufe','Missions by rank')} (${n})</summary>${hint}${html}</details>`;}
@@ -730,6 +760,7 @@ function card(o,list,st){const est=estimate(o,list,st), os=orgState(st,o), isOpe
   const rows=est.after.slice().reverse().map(m=>`<tr><td>${fmtT(m.t)}</td><td>${esc(prettyT(m.title))}${m.shared?`<span class="rf-tag">${T('geteilt','shared')}</span>`:''}</td><td>${m.res==='Complete'?'✓':`<span class="rf-tag fail">${esc(m.res==='Fail'?T('fehlgeschlagen','failed'):m.res==='Abandon'?T('abgebrochen','abandoned'):m.res)}</span>`}</td><td class="num">${m.lo==null?'?':m.lo===m.hi?fmt(m.lo):fmt(m.lo)+'–'+fmt(m.hi)}</td></tr>`).join('');
   const det=est.after.length?`<details><summary>${T(est.cal?'Missionen seit dem Abgleich':'Missionen in den geladenen Logs',est.cal?'Missions since the alignment':'Missions in the loaded logs')} (${est.after.length})</summary><div class="tablewrap"><table><thead><tr><th>${T('Ende','End')}</th><th>${T('Mission','Mission')}</th><th>${T('Ergebnis','Result')}</th><th class="num">${T('XP laut Beschreibung','XP as stated')}</th></tr></thead><tbody>${rows}</tbody></table></div></details>`:'';
   const acts=`<div class="rf-acts"><button type="button" class="btn" data-align="${esc(o)}">⇄ ${T('Stand aus dem mobiGlas abgleichen …','Align with the mobiGlas …')}</button>${os.cals.length?`<button type="button" class="btn" data-undo="${esc(o)}">↶ ${T('Letzten Abgleich entfernen','Remove last alignment')}</button>`:''}</div>`;
+  body+=otherHtml(o,est);
   const guess=ladderGuess(o)?`<p class="rf-meta"><span class="est">${T('Rangleiter nicht bekannt – Auftragnehmer-Stufen angenommen.','Rank ladder unknown – contractor ranks assumed.')}</span></p>`:'';
   const icon=est.cal?rankBadge(o,(est.lo+est.hi)/2):badge(0,'later',26);
   return `<article class="rf-org${os.fav?' fav':''}${isOpen?' open':''}" data-org="${esc(o)}" style="--gc:${gCol(o)}"><div class="rf-top" data-top="${esc(o)}"><div class="rf-head">${icon}<h3 title="${esc(o)}">${esc(o)}</h3>${star}${tog}</div>${top}</div>`

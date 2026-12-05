@@ -121,6 +121,8 @@ Goal: you see per organisation how far you are from the next rank.
 
 - Align an organisation a second time later. The tab then learns how much reputation a mission really gives there (factor), and the estimate gets more precise.
 - Shared missions count as a range (half to full amount). Failed and abandoned missions count 0.
+- Some contracts pay to a different rank ladder than the organisation's, for example Covalex deliveries to the contractor ladder. That reputation is shown as a separate line “Also on the … ladder” and is not in the bar. **Missions by rank** then names the ladder at the group, for example “ladder Hauling” for Ling.
+- “⚠ costs reputation with …” means: completing the contract costs reputation with that organisation (according to the game data).
 - The star (☆) pins an organisation to the top under **Favourites**.
 - **Cards | List** and **Order:** "next rank-up first" quickly show where the next rank is closest.
 - A wrong alignment? **Remove last alignment** in the unfolded card.

@@ -2,6 +2,19 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.57.0] – 2026-12-05
+
+### Geändert
+- **Ruf-Reiter: Ruf zählt je Rangleiter getrennt.** Viele Aufträge zahlen laut Spieldaten auf eine andere Leiter als die, die das mobiGlas für die Organisation zeigt, zum Beispiel 226 Covalex-Aufträge auf die Auftragnehmer-Leiter. Der Balken einer Organisation zählt jetzt nur noch Ruf auf ihrer eigenen Leiter. Ruf auf einer anderen Leiter steht als eigene Zeile auf der Karte, zum Beispiel „Außerdem auf der Leiter „Auftragnehmer“: ≈ 250 XP aus 1 Mission der geladenen Logs – im mobiGlas nicht abgleichbar, nicht im Balken“. In Roberts Logs seit Mai betrifft das 3 abgeschlossene Missionen (2 × Northrock, 1 × Covalex), gezählt über die Auftrags-ID.
+- **Rangleitern aus den Spieldaten.** Die Schwellen aller 23 Organisationen stimmen mit den Spieldaten überein; geprüft wurde das gegen `Data.p4k` 4.10.3. Die Werte aus sc-market.space werden für die Leitern nicht mehr gebraucht. Rangnamen und die Ausnahmen aus Roberts mobiGlas-Screenshots bleiben, darunter Shubin ohne Elite-Stufe.
+- **„Missionen nach Rufstufe“ nach Leiter getrennt.** Wird eine Mindeststufe auf einer anderen Leiter geprüft, steht der Leitername an der Gruppe, zum Beispiel „Neuling (50) · Leiter Transport“ bei Ling oder „Auftragnehmer Junior (800) · Leiter Auftragnehmer“ bei Eckhart. Den Rangnamen nimmt die Gruppe dann von dieser Leiter. Als erreicht gilt eine solche Stufe nur, wenn die geladenen Logs allein schon so viel Ruf auf dieser Leiter zeigen; sonst steht dort kein Status. Zahlt ein Titel nur auf eine andere Leiter, steht deren Name hinter dem Betrag.
+- **Warnung bei Ruf-Verlust.** Die Versorgungsaufträge von CFP und Headhunters kosten laut Spieldaten beim Abschluss 190.500 Ruf beim jeweiligen Rivalen (24 Aufträge je Seite). Sie tragen in der Übersicht die Marke „⚠ kostet Ruf bei …“.
+- **Verfall angezeigt, nicht eingerechnet.** Laut Spieldaten verfällt nur der Ruf bei der Civilian Defense Force (−50, −200 und −800 XP je 24 h, je nach Rang). Die Karte nennt das, im Spiel ist es nicht geprüft.
+
+### Bekannt
+- Nicht im Spiel geprüft: ob Ruf auf der Auftragnehmer-Leiter für Covalex wirklich nicht im Covalex-Balken des mobiGlas erscheint. Prüfweg: Balken vor und nach einer Covalex-Lieferung vergleichen.
+- Persönlicher Ruf („affinity“) und Abzüge beim Scheitern bleiben weg. Ruto und Tar Pits fehlen weiter, bis eine Mission für sie im Log auftaucht.
+
 ## [1.56.0] – 2026-12-05
 
 ### Geändert
