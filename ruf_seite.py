@@ -217,6 +217,10 @@ RF_CSS = r"""
   #view-rep .rf-meta{color:var(--muted);font-size:12.5px;margin:6px 0 0}
   #view-rep .rf-meta .est{color:var(--warn,#c0841a)}
   #view-rep .rf-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  #view-rep .rf-sec{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}
+  #view-rep .rf-sec h4{margin:0 0 4px;font-size:14px}
+  #view-rep .rf-sec h4 small{color:var(--muted);font-weight:400}
+  #view-rep .rf-lname{color:var(--muted);font-size:12.5px;margin:8px 0 0}
   #view-rep .rf-acts .btn{min-height:44px}
   #view-rep .rf-form{border-top:1px dashed var(--line);margin-top:12px;padding-top:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px 14px;align-items:end}
   #view-rep .rf-form label{display:flex;flex-direction:column;gap:4px;font-size:13px}
@@ -301,7 +305,7 @@ const fmtT=s=>s?new Date(s).toLocaleString(L()==='en'?'en-GB':'de-DE',{dateStyle
 // Title as in the table: markup of the translation removed, spaces collapsed (same rule as ruf_daten.norm_title).
 const normT=s=>String(s||'').replace(/<[^>]+>|\[BP\]\*?|\*/g,' ').replace(/\s+/g,' ').trim();
 const compact=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
-let OPEN=null;   // organisation whose alignment form is open
+let OPEN=null, OPENSC='';   // organisation and ladder ('' = main) whose alignment form is open
 
 /* ---------- stored state ---------- */
 function load(){let st; try{st=JSON.parse(localStorage.getItem(SKEY)||'{}');}catch(e){st={};}
@@ -315,14 +319,26 @@ function load(){let st; try{st=JSON.parse(localStorage.getItem(SKEY)||'{}');}cat
   // Until 1.18.0 the highlighted tile counted as the next rank, so stored alignments are one rank too low: move each
   // up one band, keeping its share of the band. A value at the first threshold is left (ambiguous, usually a start).
   if(!st.lesart){let n=0;
-    for(const [o,os] of Object.entries(st.orgs||{})){const l=ladder(o); if(l.length<2) continue;
+    for(const [o,os] of Object.entries(st.orgs||{})){if(MOVEDSC[o]) continue; const l=ladder(o); if(l.length<2) continue;   // moved ladders: read against another one
       for(const c of os.cals||[]){const x=c.xp; if(x<=l[0][0]) continue; let j=0; while(j+1<l.length&&x>=l[j+1][0]) j++;
         if(j+1>=l.length) continue; const fr=(x-l[j][0])/(l[j+1][0]-l[j][0]), a=l[j+1][0], b=l[j+2]?l[j+2][0]:a;
         c.xp=Math.round(a+fr*(b-a)); n++;}}
     st.lesart=2; MIGRATED+=n; try{localStorage.setItem(SKEY,JSON.stringify(st));}catch(e){}}
+  // Until 1.57.0 Northrock was aligned against the standing ladder ("Ansehen"); since 1.58.0 its main ladder is the
+  // bounty one on top of the mobiGlas page, so the stored alignments move to the standing ladder.
+  if(st.lesart<3){for(const [o,sc] of Object.entries(MOVEDSC)){const os=st.orgs&&st.orgs[o]; if(!os||!os.cals||!os.cals.length) continue;
+      const to=calsOf(os,sc); for(const c of os.cals) if(!to.some(x=>x.t===c.t)) to.push(c); to.sort((a,b)=>a.t.localeCompare(b.t));
+      MOVED.push(`${o}: ${os.cals.length}`); os.cals=[];}
+    st.lesart=3; try{localStorage.setItem(SKEY,JSON.stringify(st));}catch(e){}}
   return st;}
 function save(s){try{localStorage.setItem(SKEY,JSON.stringify(s));}catch(e){}}
 function orgState(st,o){st.orgs=st.orgs||{}; return st.orgs[o]||(st.orgs[o]={cals:[],fav:false});}
+// Alignments of one ladder: '' = the organisation's main ladder (on top in the mobiGlas), else a second ladder.
+function calsOf(os,sc){if(!sc) return os.cals; os.sc=os.sc||{}; return (os.sc[sc]||(os.sc[sc]={cals:[]})).cals;}
+const hasMain=os=>!!(os&&os.cals&&os.cals.length);
+const hasAny=os=>hasMain(os)||Object.values((os&&os.sc)||{}).some(x=>x.cals&&x.cals.length);
+const MOVEDSC={'Northrock Service Group':'factionreputationscope'};
+let MOVED=[];
 
 /* ---------- table lookups ---------- */
 // Table entry for one mission: the first notification text (or its part after "Prefix: ") that is a known title.
@@ -404,39 +420,57 @@ function missions(){const S=(typeof SZ!=='undefined'&&SZ.sessions)?SZ.sessions()
 const CONTRACTOR=()=>Object.values(TAB?TAB.ladders:{}).find(l=>l.some(r=>r[1]==='Auftragnehmer Elite'))||[];
 const ladderGuess=o=>!(TAB&&TAB.ladders[o]&&TAB.ladders[o].length>1);
 const ladder=o=>ladderGuess(o)?CONTRACTOR():TAB.ladders[o];
+// Ranks of a ladder of an organisation: sc '' = its main ladder, else a second ladder from the table.
+const lad=(o,sc)=>sc?sRanks(sc):ladder(o);
 // Rank band for an XP value: [reached rank, next rank or null].
-function band(o,x){const l=ladder(o); let i=0; while(i+1<l.length&&x>=l[i+1][0]) i++; return [l[i]||[0,'–'],l[i+1]||null];}
+function band(o,x,sc){const l=lad(o,sc); let i=0; while(i+1<l.length&&x>=l[i+1][0]) i++; return [l[i]||[0,'–'],l[i+1]||null];}
 // Stated XP of a completed mission as [low, high] after the factor; shared missions count half to full.
 function gain(m,f){if(m.res!=='Complete'||m.lo==null) return [0,0]; return [m.shared?m.lo*f/2:m.lo*f, m.hi*f];}
 // Factor of an organisation: learned from the last two alignments when enough stated XP lies between them.
-function factor(o,list,cals){if(cals.length>=2){const a=cals[cals.length-2], b=cals[cals.length-1];
-    const between=list.filter(m=>m.org===o&&m.t>a.t&&m.t<=b.t&&m.res==='Complete'&&m.lo!=null&&!m.shared);
+function factor(o,list,cals,sc){if(cals.length>=2){const a=cals[cals.length-2], b=cals[cals.length-1];
+    const between=list.filter(m=>m.org===o&&(m.sc||'')===(sc||'')&&m.t>a.t&&m.t<=b.t&&m.res==='Complete'&&m.lo!=null&&!m.shared);
     const stated=between.reduce((s,m)=>s+(m.lo+m.hi)/2,0);
     if(stated>=MINLEARN&&b.xp>a.xp) return {f:Math.min(3,Math.max(0.05,(b.xp-a.xp)/stated)),learned:true,stated};}
   return {f:F0,learned:false};}
-function estimate(o,list,st){const os=orgState(st,o), cal=os.cals[os.cals.length-1]||null, fac=factor(o,list,os.cals);
-  // Only reputation on the organisation's own ladder counts for the bar (E2); other ladders are summed apart
-  const mine=list.filter(m=>m.org===o&&!m.sc), after=cal?mine.filter(m=>m.t>cal.t):mine;
+function estimate(o,list,st,sc){sc=sc||''; const os=orgState(st,o), cs=calsOf(os,sc), cal=cs[cs.length-1]||null, fac=factor(o,list,cs,sc);
+  // Each ladder counts only the reputation paid to it (E2); sc '' = the main ladder
+  const mine=list.filter(m=>m.org===o&&(m.sc||'')===sc), after=cal?mine.filter(m=>m.t>cal.t):mine;
   let lo=0, hi=0, stated=0; for(const m of after){const g=gain(m,fac.f); lo+=g[0]; hi+=g[1]; if(m.res==='Complete'&&m.lo!=null) stated+=(m.lo+m.hi)/2;}
   return {cal,fac,mine,after,lo:cal?cal.xp+lo:null,hi:cal?cal.xp+hi:null,stated,other:otherLadders(o,list),
     unknown:after.filter(m=>m.res==='Complete'&&m.lo==null).length, failed:after.filter(m=>m.res==='Fail'||m.res==='Abandon').length,
     shared:after.filter(m=>m.res==='Complete'&&m.shared).length};}
 
-// Reputation of an organisation on other ladders than its own (E2), from all loaded logs: [{sc, lo, hi, n}].
-// No alignment is possible there (the mobiGlas shows one ladder per organisation), so it is a lower bound.
+// Reputation of an organisation on other ladders than its main one (E2), from all loaded logs: [{sc, lo, hi, n}].
+// Without an alignment of that ladder it is a lower bound.
 function otherLadders(o,list){const by={};
   for(const m of list){if(m.org!==o||!m.sc||m.res!=='Complete'||m.lo==null) continue; const g=gain(m,1), a=by[m.sc]||(by[m.sc]={sc:m.sc,lo:0,hi:0,n:0});
     a.lo+=g[0]; a.hi+=g[1]; a.n++;}
   return Object.values(by);}
 // Name of another ladder [DE, EN] and its ranks from the table.
-const sName=sc=>{const n=(TAB&&TAB.sladders&&TAB.sladders[sc]||{}).n||[sc,sc]; return L()==='en'?n[1]:n[0];};
+const sName=sc=>{const n=(TAB&&TAB.snames&&TAB.snames[sc])||(TAB&&TAB.sladders&&TAB.sladders[sc]||{}).n||[sc,sc]; return L()==='en'?n[1]:n[0];};
+// Heading of the main ladder of an organisation in the mobiGlas ('' when unknown).
+const mainName=o=>{const sc=TAB&&TAB.scopes&&TAB.scopes[o]; return sc&&TAB.snames&&TAB.snames[sc]?sName(sc):'';};
+// Second ladders shown in a card: those with an alignment or with completed missions in the loaded logs (Z4).
+function secScopes(o,list,st){const os=orgState(st,o), s=new Set(Object.entries(os.sc||{}).filter(([k,v])=>v.cals&&v.cals.length).map(([k])=>k));
+  for(const x of otherLadders(o,list)) s.add(x.sc); return [...s].filter(sc=>sRanks(sc).length).sort();}
 const sRanks=sc=>(TAB&&TAB.sladders&&TAB.sladders[sc]||{}).r||[];
 // Lines of the card: reputation on other ladders (E2) and decay of the ladder (E3, shown only, not counted).
-function otherHtml(o,est){
-  const oth=est.other.map(x=>`<p class="rf-meta">${T(`Außerdem auf der Leiter „${esc(sName(x.sc))}“: ≈ ${fmt((x.lo+x.hi)/2)} XP aus ${x.n===1?'1 Mission':x.n+' Missionen'} der geladenen Logs – im mobiGlas nicht abgleichbar, nicht im Balken.`,`Also on the “${esc(sName(x.sc))}” ladder: ≈ ${fmt((x.lo+x.hi)/2)} XP from ${x.n===1?'1 mission':x.n+' missions'} in the loaded logs – cannot be aligned in the mobiGlas, not in the bar.`)}</p>`).join('');
+function otherHtml(o,est,list,st){
+  const oth=secScopes(o,list,st).map(sc=>secHtml(o,list,st,sc)).join('');
   const d=TAB&&TAB.drift&&TAB.drift[o], l=ladder(o);
   const dr=d?`<p class="rf-meta"><span class="est">${T('Ruf verfällt laut Spieldaten','Reputation decays according to the game data')}: ${d.map(r=>`${esc((l.find(x=>x[0]===r[0])||[0,fmt(r[0])+' XP'])[1])} ${fmt(r[1])} XP ${T(`je ${fmt(r[2])} h`,`per ${fmt(r[2])} h`)}`).join(' · ')} – ${T('im Spiel nicht geprüft, nicht eingerechnet.','not checked in the game, not counted.')}</span></p>`:'';
-  return oth+dr;}
+  return dr+oth;}
+// Section of a second ladder: like the main bar when aligned, else the sum of the loaded logs as a lower bound.
+function secHtml(o,list,st,sc){const e=estimate(o,list,st,sc), cs=calsOf(orgState(st,o),sc), nm=esc(sName(sc));
+  const done=e.after.filter(m=>m.res==='Complete'), sum=done.reduce((a,m)=>{const g=gain(m,1); return [a[0]+g[0],a[1]+g[1]];},[0,0]);
+  const nMis=n=>n===1?T('1 Mission','1 mission'):T(`${n} Missionen`,`${n} missions`);
+  let b;
+  if(!e.cal) b=`<p class="rf-meta">${T(`≈ ${fmt((sum[0]+sum[1])/2)} XP aus ${nMis(done.length)} der geladenen Logs – noch nicht abgeglichen. Im mobiGlas steht diese Leiter auf der Ruf-Seite der Organisation weiter unten (nach unten scrollen).`,`≈ ${fmt((sum[0]+sum[1])/2)} XP from ${nMis(done.length)} in the loaded logs – not aligned yet. In the mobiGlas this ladder is further down on the organisation’s reputation page (scroll down).`)}</p>${ladderStrip(o,null,sc)}`;
+  else{const br=bar(o,e,sc), mid=(e.lo+e.hi)/2;
+    b=`<div class="rf-sub"><span class="rf-rank">${esc(br.cur[1])}</span></div>${br.html}<div class="rf-nums"><span><b>≈ ${fmt(mid)} XP</b></span><span>${br.next?T(`noch ≈ ${fmt(Math.max(0,br.next[0]-mid))} bis ${esc(shortRank(o,br.next[1],sc))}`,`≈ ${fmt(Math.max(0,br.next[0]-mid))} to ${esc(shortRank(o,br.next[1],sc))}`):T('höchster Rang','top rank')}</span></div>${ladderStrip(o,mid,sc)}
+      <p class="rf-meta">${T('Abgleich','Aligned')} ${fmtT(e.cal.t)} (${fmt(e.cal.xp)} XP) · ${T(`seit dann ${nMis(done.length)}, +${fmt(e.stated)} XP laut Beschreibung`,`since then ${nMis(done.length)}, +${fmt(e.stated)} XP as stated`)}</p>`;}
+  const acts=`<div class="rf-acts"><button type="button" class="btn" data-align="${esc(o)}" data-sc="${esc(sc)}">⇄ ${T(`„${nm}“ abgleichen …`,`Align “${nm}” …`)}</button>${cs.length?`<button type="button" class="btn" data-undo="${esc(o)}" data-sc="${esc(sc)}">↶ ${T('Letzten Abgleich entfernen','Remove last alignment')}</button>`:''}</div>`;
+  return `<section class="rf-sec"><h4>${nm} <small>· ${T('zweite Leiter, im mobiGlas weiter unten','second ladder, further down in the mobiGlas')}</small></h4>${b}${acts}${OPEN===o&&OPENSC===sc?form(o,e,sc):''}</section>`;}
 
 /* ---------- screenshot of the mobiGlas ---------- */
 // Measures the reputation tiles of a mobiGlas screenshot. The tiles sit at fixed places relative to image centre
@@ -474,9 +508,9 @@ function measureShot(cv){const W=cv.width, H=cv.height, d=cv.getContext('2d',{wi
 const offOf=o=>(TAB&&TAB.tiles0&&TAB.tiles0[o])||0;
 // Rank reached and bar for one measured screenshot of organisation o: the highlighted tile is the current rank,
 // its bar the way to the next one. Highlighted "Nicht berechtigt" (negative standing) counts as the first threshold.
-function interpret(o,m){const l=ladder(o), k=m.idx-offOf(o);
+function interpret(o,m,sc){const l=lad(o,sc), o0=sc?((TAB&&TAB.stiles0||{})[sc]||0):offOf(o), k=m.idx-o0;
   if(k<0) return {reached:l[0],next:null,pct:0,below:true};
-  if(k>=l.length) return {err:T(`Hervorgehoben ist Kachel ${m.idx+1}, die Rangleiter von ${o} hat aber nur ${l.length+offOf(o)} Kacheln. Ist es der Screenshot dieser Organisation?`,`Tile ${m.idx+1} is highlighted, but the rank ladder of ${o} has only ${l.length+offOf(o)} tiles. Is it the screenshot of this organisation?`)};
+  if(k>=l.length) return {err:T(`Hervorgehoben ist Kachel ${m.idx+1}, die Rangleiter von ${o} hat aber nur ${l.length+o0} Kacheln. Ist es der Screenshot dieser Organisation?`,`Tile ${m.idx+1} is highlighted, but the rank ladder of ${o} has only ${l.length+o0} tiles. Is it the screenshot of this organisation?`)};
   return {reached:l[k],next:l[k+1]||null,pct:l[k+1]?m.pct:0};}
 const xpOf=r=>r.reached[0]+(r.next?(r.next[0]-r.reached[0])*r.pct/100:0);
 const pctTxt=p=>String(p).replace('.',L()==='en'?'.':',');
@@ -488,11 +522,11 @@ async function shotCanvas(f){const url=URL.createObjectURL(f), bm=new Image(); b
   try{await new Promise((ok,no)=>{bm.onload=ok; bm.onerror=no;});} finally{URL.revokeObjectURL(url);}
   const cv=document.createElement('canvas'); cv.width=bm.naturalWidth; cv.height=bm.naturalHeight; cv.getContext('2d').drawImage(bm,0,0); return cv;}
 // Read a screenshot file into the open form: measure, show a preview with the measured bar marked, fill the fields.
-async function readShot(f,form){const res=form.querySelector('.rf-res'), o=form.dataset.form, l=ladder(o);
+async function readShot(f,form){const res=form.querySelector('.rf-res'), o=form.dataset.form, sc=form.dataset.sc||'', l=lad(o,sc);
   res.className='rf-res'; res.textContent=T(`Lese „${f.name}“ …`,`Reading “${f.name}” …`);
   try{const cv=await shotCanvas(f), m=measureShot(cv);
     if(m.err){res.className='rf-res bad'; res.textContent=m.err; return;}
-    const r=interpret(o,m);
+    const r=interpret(o,m,sc);
     if(r.err){res.className='rf-res bad'; res.textContent=r.err; return;}
     form.rank.value=String(r.reached[0]); form.pct.type='text'; form.pct.value=r.next?pctTxt(r.pct):'0'; form.t.value=localISO(shotTime(f));
     // Preview: the tile area, the measured bar framed
@@ -521,6 +555,19 @@ function titleCanvas(cv){const s=cv.height/837, x=Math.max(0,cv.width/2-200*s), 
   g.drawImage(cv,x,y,w,h,0,0,c.width,c.height); const im=g.getImageData(0,0,c.width,c.height), p=im.data;
   for(let i=0;i<p.length;i+=4){const v=0.299*p[i]+0.587*p[i+1]+0.114*p[i+2]>185?0:255; p[i]=p[i+1]=p[i+2]=v;}
   g.putImageData(im,0,0); return c;}
+// Heading of the ladder above the tiles ("FRACHTTRANSPORT", "ANSEHEN"), enlarged, black on white.
+function headCanvas(cv){const s=cv.height/837, x=Math.max(0,cv.width/2-190*s), y=238*s, w=Math.min(cv.width-x,420*s), h=32*s, k=3;
+  const c=document.createElement('canvas'); c.width=Math.round(w*k); c.height=Math.round(h*k); const g=c.getContext('2d',{willReadFrequently:true});
+  g.drawImage(cv,x,y,w,h,0,0,c.width,c.height); const im=g.getImageData(0,0,c.width,c.height), p=im.data;
+  for(let i=0;i<p.length;i+=4){const v=0.299*p[i]+0.587*p[i+1]+0.114*p[i+2]>170?0:255; p[i]=p[i+1]=p[i+2]=v;}
+  g.putImageData(im,0,0); return c;}
+// Ladder of organisation o whose heading matches the read text: '' = main ladder, a scope, or null (not sure).
+function matchScope(o,text){const tx=compact(text); if(tx.length<3) return null; const cand=[['',mainName(o)],...orgScopes(o).map(sc=>[sc,sName(sc)])].filter(x=>x[1]);
+  let best=null; for(const [sc,n] of cand){const k=compact(n); const q=1-subDist(k,tx)/k.length; if(!best||q>best.q) best={sc,q};}
+  return best&&best.q>=0.75?best.sc:null;}
+// Second ladders the table knows for an organisation (missions pay there).
+function orgScopes(o){if(!TAB) return []; const s=new Set(); for(const es of Object.values(TAB.missions)) for(const e of es) if(e[0]===o&&e[7]) s.add(e[7]);
+  return [...s].filter(sc=>sRanks(sc).length).sort();}
 // Edit distance of a name to its best matching part of the read text.
 function subDist(pn,tx){let prev=new Array(tx.length+1).fill(0);
   for(let i=1;i<=pn.length;i++){const cur=[i]; for(let j=1;j<=tx.length;j++) cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(pn[i-1]===tx[j-1]?0:1)); prev=cur;}
@@ -532,9 +579,12 @@ function matchOrg(text){const tx=compact(text); if(tx.length<3) return null; let
 // Which rows are applied by default: newest image per organisation, readable, not applied before.
 function markBatch(){const st=load(), seen=new Set();
   for(const b of BATCH){b.old=false; b.dup=false; if(!b.org){b.ok=false; continue;}
-    const cals=(st.orgs&&st.orgs[b.org]&&st.orgs[b.org].cals)||[];
-    b.dup=cals.some(c=>Math.abs(new Date(c.t)-b.t)<60000); b.old=seen.has(b.org); seen.add(b.org);
-    b.ok=!b.old&&!b.dup&&!interpret(b.org,b.m).err;}}
+    const os=st.orgs&&st.orgs[b.org], cals=os?(b.sc?((os.sc||{})[b.sc]||{cals:[]}).cals:os.cals||[]):[], k=b.org+'|'+(b.sc||'');
+    b.dup=cals.some(c=>Math.abs(new Date(c.t)-b.t)<60000); b.old=seen.has(k); seen.add(k);
+    b.ok=!b.old&&!b.dup&&!b.scq&&!interpret(b.org,b.m,b.sc).err;}}
+// Ladder of a row: from the heading; when unreadable and the organisation has a second ladder, the main one marked unsure.
+function rowScope(b){b.sc=''; b.scq=false; if(!b.org||!orgScopes(b.org).length) return; const sc=b.head?matchScope(b.org,b.head):null;
+  if(sc==null) b.scq=true; else b.sc=sc;}
 async function batchRead(files){const st=$r('bstat'), raw=[...files], dir=(raw[0]?.webkitRelativePath||'').split('/')[0];
   BSRC=dir?T(`Ordner „${dir}“`,`folder “${dir}”`):raw.length===1?`„${raw[0].name}“`:T(`${raw.length} Dateien`,`${raw.length} files`);
   files=raw.filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|webp|bmp)$/i.test(f.name)).sort((p,q)=>shotTime(q)-shotTime(p));
@@ -546,22 +596,26 @@ async function batchRead(files){const st=$r('bstat'), raw=[...files], dir=(raw[0
     const m=measureShot(cv); if(m.err){skipped++; continue;}
     if(worker===null){st.textContent=T('Lade die Texterkennung (nur beim ersten Mal, einige MB) …','Loading text recognition (first time only, a few MB) …');
       try{worker=await ocrWorker();}catch(e){worker=false;}}
-    let hit=null, raw='';
-    if(worker){try{const r=await worker.recognize(titleCanvas(cv)); raw=r.data.text.replace(/\s+/g,' ').trim(); hit=matchOrg(raw);}catch(e){}}
-    BATCH.push({f,t:shotTime(f),m,org:hit?hit.o:'',raw,ok:false});}
+    let hit=null, raw='', head='';
+    if(worker){try{const r=await worker.recognize(titleCanvas(cv)); raw=r.data.text.replace(/\s+/g,' ').trim(); hit=matchOrg(raw);}catch(e){}
+      try{const r=await worker.recognize(headCanvas(cv)); head=r.data.text.replace(/\s+/g,' ').trim();}catch(e){}}
+    const b={f,t:shotTime(f),m,org:hit?hit.o:'',raw,head,ok:false}; rowScope(b); BATCH.push(b);}
   markBatch(); renderBatch(skipped,worker===false);}
 function batchRow(b,i){const orgs=known().sort((p,q)=>p.localeCompare(q));
   const opts=[`<option value="">${T('– nicht erkannt, bitte wählen –','– not recognised, please choose –')}</option>`,...orgs.map(o=>`<option${o===b.org?' selected':''}>${esc(o)}</option>`)].join('');
   let info, bad=false;
   if(!b.org){bad=true; info=T('Organisation nicht erkannt','Organisation not recognised')+(b.raw?` (${T('gelesen','read')}: „${esc(b.raw.slice(0,40))}“)`:'');}
-  else{const r=interpret(b.org,b.m);
+  else{const r=interpret(b.org,b.m,b.sc);
     if(r.err){bad=true; info=esc(r.err);}
     else info=(r.below?T(`„Nicht berechtigt“ · ${fmt(r.reached[0])} XP`,`“Not eligible” · ${fmt(r.reached[0])} XP`)
       :r.next?`${esc(r.reached[1])} → ${esc(r.next[1])} ${pctTxt(r.pct)} % · ≈ ${fmt(xpOf(r))} XP`:`${esc(r.reached[1])} · ${T('höchster Rang','top rank')}`)
       +(b.old?' · '+T('älteres Bild, nicht übernommen','older image, not applied'):'')+(b.dup?' · '+T('schon übernommen','applied before'):'')
-      +(b.m.weak?' · '+T('Kachel nur knapp erkannt (heller Hintergrund?)','tile barely visible (bright background?)'):'');}
+      +(b.m.weak?' · '+T('Kachel nur knapp erkannt (heller Hintergrund?)','tile barely visible (bright background?)'):'')
+      +(b.scq?' · '+T('Leiter nicht erkannt – bitte wählen','ladder not recognised – please choose'):'');}
+  const scs=b.org?orgScopes(b.org):[];
+  const lsel=scs.length?`<br><select data-bs="${i}" aria-label="${T('Leiter','Ladder')}">${[['',mainName(b.org)||T('obere Leiter','upper ladder')],...scs.map(sc=>[sc,sName(sc)])].map(([sc,n])=>`<option value="${esc(sc)}"${sc===b.sc?' selected':''}>${esc(n)}</option>`).join('')}</select>`:'';
   return `<tr class="${bad?'bad':''}"><td><input type="checkbox" data-bi="${i}"${b.ok?' checked':''}${b.org?'':' disabled'} aria-label="${T('übernehmen','apply')}"></td>
-    <td><span class="rf-dot" style="--gc:${b.org?gCol(b.org):'transparent'}" aria-hidden="true"></span><select data-bo="${i}" aria-label="${T('Organisation','Organisation')}">${opts}</select></td><td>${info}</td><td>${fmtT(b.t.toISOString())}<br><small class="rf-fn">${esc(b.f.name)}</small></td></tr>`;}
+    <td><span class="rf-dot" style="--gc:${b.org?gCol(b.org):'transparent'}" aria-hidden="true"></span><select data-bo="${i}" aria-label="${T('Organisation','Organisation')}">${opts}</select>${lsel}</td><td>${info}</td><td>${fmtT(b.t.toISOString())}<br><small class="rf-fn">${esc(b.f.name)}</small></td></tr>`;}
 let BSKIP=0, BNOOCR=false, BSRC='';
 function renderBatch(skipped,noOcr){if(skipped!=null){BSKIP=skipped; BNOOCR=noOcr;} const n=BATCH.length;
   $r('bres').innerHTML=n?`<div class="tablewrap"><table><thead><tr><th>✓</th><th>${T('Organisation','Organisation')}</th><th>${T('Erkannt','Found')}</th><th>${T('Zeitpunkt','Time')}</th></tr></thead><tbody>${BATCH.map(batchRow).join('')}</tbody></table></div>`:'';
@@ -573,8 +627,8 @@ function bCount(){const n=BATCH.length, k=BATCH.filter(b=>b.ok).length;
     +(BNOOCR?' '+T('Texterkennung nicht verfügbar (offline?) – bitte die Organisation je Zeile wählen.','Text recognition not available (offline?) – please choose the organisation per row.'):'');
   const ok=$r('bok'); ok.disabled=!k; ok.lastChild.textContent=k?T(`${k} Abgleiche übernehmen`,`Apply ${k} alignments`):T('Übernehmen','Apply');}
 function applyBatch(){const st=load(); let k=0;
-  for(const b of BATCH){if(!b.ok||!b.org) continue; const r=interpret(b.org,b.m); if(r.err) continue;
-    const os=orgState(st,b.org); os.cals.push({t:b.t.toISOString(),xp:Math.round(xpOf(r))}); os.cals.sort((p,q)=>p.t.localeCompare(q.t)); k++;}
+  for(const b of BATCH){if(!b.ok||!b.org) continue; const r=interpret(b.org,b.m,b.sc); if(r.err) continue;
+    const cs=calsOf(orgState(st,b.org),b.sc); cs.push({t:b.t.toISOString(),xp:Math.round(xpOf(r))}); cs.sort((p,q)=>p.t.localeCompare(q.t)); k++;}
   save(st); $r('bdlg').close(); render();
   $r('stat').textContent=T(`${k} Abgleiche aus Screenshots gespeichert.`,`${k} alignments from screenshots saved.`);}
 
@@ -625,14 +679,14 @@ function overview(o,est){const groups=byRank(o); if(!groups.length) return '';
   // Unlocked / next only for thresholds on the organisation's own ladder; a threshold of another ladder (Ling: transport
   // ranks) cannot be compared with the estimate and shows its rank name without a status.
   const onL=g=>g.min!=null&&!g.msc&&l.some(r=>r[0]===g.min);
-  // Thresholds of another ladder: reached when the loaded logs alone already hold that much there (lower bound)
-  const oth=sc=>(est.other.find(x=>x.sc===sc)||{lo:0}).lo;
+  // Thresholds of another ladder: against its alignment when there is one, else the loaded logs alone (lower bound)
+  const oth=sc=>{const x=(est.sx||{})[sc]; return x?x.v:(est.other.find(y=>y.sc===sc)||{lo:0}).lo;}, othCal=sc=>!!((est.sx||{})[sc]||{}).cal;
   const nextMin=mid==null?null:(groups.find(g=>onL(g)&&g.min>mid)||{}).min;
   const html=groups.map(g=>{const gl=g.msc?sRanks(g.msc):l;
     const rank=g.min==null?T('Stufe nicht angegeben','Rank not given'):((gl.find(r=>r[0]===g.min)||[0,g.nm?(L()==='en'?g.nm[0]:g.nm[1]||g.nm[0]):`${fmt(g.min)} XP`])[1]+` (${fmt(g.min)})`)
       +(g.msc?` · ${T('Leiter','ladder')} ${sName(g.msc)}`:'');
     const cls=!onL(g)||mid==null?'':g.min<=mid?' done':g.min===nextMin?' next':' later';
-    const tag=g.msc&&g.min!=null?(oth(g.msc)>=g.min?`<span class="rf-tag">✓ ${T('laut Logs erreicht','reached according to the logs')}</span>`:''):!onL(g)||mid==null?'':g.min<=mid?`<span class="rf-tag">✓ ${T('freigeschaltet','unlocked')}</span>`:g.min===nextMin?`<span class="rf-tag">→ ${T(`als Nächstes, noch ≈ ${fmt(g.min-mid)} XP`,`next, ≈ ${fmt(g.min-mid)} XP to go`)}</span>`:`<span class="rf-tag">🔒 ${T('später','later')}</span>`;
+    const tag=g.msc&&g.min!=null?(oth(g.msc)>=g.min?`<span class="rf-tag">✓ ${othCal(g.msc)?T('freigeschaltet','unlocked'):T('laut Logs erreicht','reached according to the logs')}</span>`:''):!onL(g)||mid==null?'':g.min<=mid?`<span class="rf-tag">✓ ${T('freigeschaltet','unlocked')}</span>`:g.min===nextMin?`<span class="rf-tag">→ ${T(`als Nächstes, noch ≈ ${fmt(g.min-mid)} XP`,`next, ≈ ${fmt(g.min-mid)} XP to go`)}</span>`:`<span class="rf-tag">🔒 ${T('später','later')}</span>`;
     const items=g.list.sort((a,b)=>a.title.localeCompare(b.title)).map(x=>`<li>${canText?`<button type="button" class="rf-mt" data-mt="${esc(x.key)}" data-mtt="${esc(prettyT(x.title))}">${esc(prettyT(x.title))}</button>`:`<span data-mtwhy="${esc(prettyT(x.title))}" data-mtk="${esc(x.key)}">${esc(prettyT(x.title))}</span>`}<small>${x.lo===x.hi?fmt(x.lo):fmt(x.lo)+'–'+fmt(x.hi)} XP${x.ps?` · ${esc(sName(x.ps))}`:''}</small>${x.pen.map(p=>`<span class="rf-tag fail">⚠ ${T(`kostet Ruf bei ${esc(p[0])} (${fmt(p[1])})`,`costs reputation with ${esc(p[0])} (${fmt(p[1])})`)}</span>`).join('')}</li>`).join('');
     return `<div class="rf-lvl${cls}"><h4>${esc(rank)} <small>· ${g.list.length}</small>${tag}</h4><ul>${items}</ul></div>`;}).join('');
   const hint=mid==null?`<p class="rf-meta">${T('Nach dem ersten Abgleich siehst du hier, was freigeschaltet ist und was als Nächstes kommt.','After the first alignment you see here what is unlocked and what comes next.')}</p>`:'';
@@ -688,18 +742,20 @@ const PKEY='scha_rep_snap';
 const loadSnap=()=>{try{return JSON.parse(localStorage.getItem(PKEY)||'null');}catch(e){return null;}};
 // Rank and bar of every aligned organisation (for the phone, which has no logs)
 function handyData(){const ms=missions(), st=load(), out=[];
-  for(const o of Object.keys(st.orgs||{})){const os=st.orgs[o]; if(!os.cals||!os.cals.length) continue;
-    const e=estimate(o,ms,st), mid=(e.lo+e.hi)/2, [cur,next]=band(o,mid);
-    out.push([o,cur[1],cur[0],next?next[1]:null,next?next[0]:null,Math.round(e.lo),Math.round(e.hi),os.fav?1:0]);}
+  for(const o of Object.keys(st.orgs||{})){const os=st.orgs[o];
+    for(const sc of ['',...Object.keys(os.sc||{})]){if(!calsOf(os,sc).length) continue;
+      const e=estimate(o,ms,st,sc), mid=(e.lo+e.hi)/2, [cur,next]=band(o,mid,sc);
+      out.push([o,cur[1],cur[0],next?next[1]:null,next?next[0]:null,Math.round(e.lo),Math.round(e.hi),os.fav?1:0,sc]);}}
   return {t:new Date().toISOString(),o:out};}
 function fromHandy(d){if(!d||!Array.isArray(d.o)) throw new Error('format'); try{localStorage.setItem(PKEY,JSON.stringify(d));}catch(e){} render();}
 function renderSnap(d){const list=$r('list');
-  const card=([o,rank,cx,next,nx,lo,hi])=>{const mid=(lo+hi)/2, span=nx!=null?nx-cx:0, p=x=>span?Math.max(0,Math.min(100,(x-cx)/span*100)):100;
+  const card=([o,rank,cx,next,nx,lo,hi,,sc])=>{sc=sc||'';const mid=(lo+hi)/2, span=nx!=null?nx-cx:0, p=x=>span?Math.max(0,Math.min(100,(x-cx)/span*100)):100;
     // Same compact layout as the upper half of the cards on the PC (view only, nothing to unfold)
-    return `<article class="rf-org" style="--gc:${gCol(o)}"><div class="rf-top"><div class="rf-head">${rankBadge(o,mid)}<h3 title="${esc(o)}">${esc(o)}</h3></div>
-      <div class="rf-sub"><span class="rf-rank">${esc(rank)}</span>${ladderMini(o,mid)}</div>
+    const nm=sc?`${o} · ${sName(sc)}`:o;
+    return `<article class="rf-org" style="--gc:${gCol(o)}"><div class="rf-top"><div class="rf-head">${rankBadge(o,mid,sc)}<h3 title="${esc(nm)}">${esc(nm)}</h3></div>
+      <div class="rf-sub"><span class="rf-rank">${esc(rank)}</span>${ladderMini(o,mid,sc)}</div>
       <div class="rf-track" role="img" aria-label="${T('Fortschritt','Progress')} ${Math.round(p(mid))} %"><div class="rf-fill" style="width:${p(lo)}%"></div><div class="rf-unc" style="left:${p(lo)}%;width:${Math.max(0,p(hi)-p(lo))}%"></div></div>
-      <div class="rf-nums"><span><b>≈ ${fmt(mid)} XP</b></span><span>${next?T(`noch ≈ ${fmt(Math.max(0,nx-mid))} bis ${esc(shortRank(o,next))}`,`≈ ${fmt(Math.max(0,nx-mid))} to ${esc(shortRank(o,next))}`):T('höchster Rang','top rank')}</span></div></div></article>`;};
+      <div class="rf-nums"><span><b>≈ ${fmt(mid)} XP</b></span><span>${next?T(`noch ≈ ${fmt(Math.max(0,nx-mid))} bis ${esc(shortRank(o,next,sc))}`,`≈ ${fmt(Math.max(0,nx-mid))} to ${esc(shortRank(o,next,sc))}`):T('höchster Rang','top rank')}</span></div></div></article>`;};
   const rows=d.o.slice().sort((a,b)=>b[7]-a[7]||a[0].localeCompare(b[0]));
   const groups=[...GUILDS.map(g=>({g,list:rows.filter(r=>guildOf(r[0])===g)})),{g:null,list:rows.filter(r=>!guildOf(r[0]))}].filter(x=>x.list.length);
   list.innerHTML=`<div class="rf-snap"><span>📱 ${T(`Stand vom PC · ${fmtT(d.t)} · nur ansehen`,`State from the PC · ${fmtT(d.t)} · view only`)}</span><button type="button" class="btn" data-snapend>${T('Ansicht beenden','End view')}</button></div>`
@@ -722,27 +778,29 @@ function badge(i,st,sz){const fill=st==='done', col=st==='later'?'var(--muted)':
   return `<svg width="${sz}" height="${sz}" viewBox="0 0 32 32" aria-hidden="true" focusable="false">${g}</svg>`;}
 // Ladder as a row of badges like the mobiGlas tiles; x = XP now (null: not aligned, all grey).
 // Short rank name: the first word most ranks of the ladder share ("Auftragnehmer", "Sicherheitsagent") is left out.
-function shortRank(o,n){const l=ladder(o), fw={}; for(const r of l){const w=r[1].split(' ')[0]; fw[w]=(fw[w]||0)+1;}
+function shortRank(o,n,sc){const l=lad(o,sc), fw={}; for(const r of l){const w=r[1].split(' ')[0]; fw[w]=(fw[w]||0)+1;}
   const com=Object.keys(fw).find(w=>fw[w]>=3&&fw[w]>=l.length/2); const s=com&&n.startsWith(com+' ')?n.slice(com.length+1):n; return /^[0-9IVX]+$/.test(s)?n:s;}   // never a bare number ("Prestige 1")
-function ladderStrip(o,x){const l=ladder(o); if(!l.length) return '';
+function ladderStrip(o,x,sc){const l=lad(o,sc); if(!l.length) return '';
   let cur=-1; if(x!=null) l.forEach((r,i)=>{if(x>=r[0]) cur=i;});
-  const short=n=>shortRank(o,n);   // full name in the tooltip
+  const short=n=>shortRank(o,n,sc);   // full name in the tooltip
   const items=l.map(([xp,n],i)=>{const st=x==null?'later':i<=cur?'done':i===cur+1?'next':'later', cls=i===cur?'cur':st;
     return `<li class="${cls}" title="${esc(n)} · ${fmt(xp)} XP">${badge(i,st==='done'?'done':st,30)}<span>${esc(short(n))}</span></li>`;}).join('');
   const lab=x==null?T(`Rangleiter, ${l.length} Stufen`,`Rank ladder, ${l.length} ranks`):T(`Stufe ${cur+1} von ${l.length}`,`Rank ${cur+1} of ${l.length}`);
   return `<ul class="rf-ladder" role="img" aria-label="${esc(lab)}">${items}</ul>`;}
 // Mini ladder for the compact card: badges only, full name and threshold in the tooltip.
-function ladderMini(o,x){const l=ladder(o); if(!l.length) return ''; let cur=-1; if(x!=null) l.forEach((r,i)=>{if(x>=r[0]) cur=i;});
+function ladderMini(o,x,sc){const l=lad(o,sc); if(!l.length) return ''; let cur=-1; if(x!=null) l.forEach((r,i)=>{if(x>=r[0]) cur=i;});
   return `<span class="rf-mini" role="img" aria-label="${esc(x==null?T(`Rangleiter, ${l.length} Stufen`,`Rank ladder, ${l.length} ranks`):T(`Stufe ${cur+1} von ${l.length}`,`Rank ${cur+1} of ${l.length}`))}">`
     +l.map(([xp,n],i)=>`<span title="${esc(n)} · ${fmt(xp)} XP">${badge(i,x==null?'later':i<=cur?'done':i===cur+1?'next':'later',18)}</span>`).join('')+'</span>';}
-const rankBadge=(o,x)=>{const l=ladder(o); let cur=0; l.forEach((r,i)=>{if(x>=r[0]) cur=i;}); return badge(cur,'done',26);};
+const rankBadge=(o,x,sc)=>{const l=lad(o,sc); let cur=0; l.forEach((r,i)=>{if(x>=r[0]) cur=i;}); return badge(cur,'done',26);};
 
 /* ---------- rendering ---------- */
-function bar(o,est){const mid=(est.lo+est.hi)/2, [cur,next]=band(o,mid);
+function bar(o,est,sc){const mid=(est.lo+est.hi)/2, [cur,next]=band(o,mid,sc);
   if(!next) return {cur,next,html:`<div class="rf-track"><div class="rf-fill" style="width:100%"></div></div>`};
   const span=next[0]-cur[0], p=x=>Math.max(0,Math.min(100,(x-cur[0])/span*100));
   return {cur,next,html:`<div class="rf-track" role="img" aria-label="${T('Fortschritt','Progress')} ${Math.round(p(mid))} %"><div class="rf-fill" style="width:${p(est.lo)}%"></div><div class="rf-unc" style="left:${p(est.lo)}%;width:${Math.max(0,p(est.hi)-p(est.lo))}%"></div></div>`};}
-function card(o,list,st){const est=estimate(o,list,st), os=orgState(st,o), isOpen=EXP.has(o)||OPEN===o;
+function card(o,list,st){const est=estimate(o,list,st), os=orgState(st,o), isOpen=EXP.has(o)||OPEN===o, secs=secScopes(o,list,st);
+  // Second ladders for the overview: aligned value or the sum of the logs
+  est.sx={}; for(const sc of secs){const e=estimate(o,list,st,sc); if(e.cal) est.sx[sc]={v:(e.lo+e.hi)/2,cal:true};}
   const tog=`<button type="button" class="rf-tog" data-tog="${esc(o)}" aria-expanded="${isOpen}" aria-label="${T(isOpen?'Details zuklappen':'Details aufklappen',isOpen?'Hide details':'Show details')}">${isOpen?'▴':'▾'}</button>`;
   const star=`<button type="button" class="rf-star" data-fav="${esc(o)}" aria-pressed="${os.fav}" aria-label="${T('Favorit','Favourite')}" title="${T('Oben anheften','Pin to top')}">${os.fav?'★':'☆'}</button>`;
   let top, body;
@@ -761,11 +819,12 @@ function card(o,list,st){const est=estimate(o,list,st), os=orgState(st,o), isOpe
   const rows=est.after.slice().reverse().map(m=>`<tr><td>${fmtT(m.t)}</td><td>${esc(prettyT(m.title))}${m.shared?`<span class="rf-tag">${T('geteilt','shared')}</span>`:''}</td><td>${m.res==='Complete'?'✓':`<span class="rf-tag fail">${esc(m.res==='Fail'?T('fehlgeschlagen','failed'):m.res==='Abandon'?T('abgebrochen','abandoned'):m.res)}</span>`}</td><td class="num">${m.lo==null?'?':m.lo===m.hi?fmt(m.lo):fmt(m.lo)+'–'+fmt(m.hi)}</td></tr>`).join('');
   const det=est.after.length?`<details><summary>${T(est.cal?'Missionen seit dem Abgleich':'Missionen in den geladenen Logs',est.cal?'Missions since the alignment':'Missions in the loaded logs')} (${est.after.length})</summary><div class="tablewrap"><table><thead><tr><th>${T('Ende','End')}</th><th>${T('Mission','Mission')}</th><th>${T('Ergebnis','Result')}</th><th class="num">${T('XP laut Beschreibung','XP as stated')}</th></tr></thead><tbody>${rows}</tbody></table></div></details>`:'';
   const acts=`<div class="rf-acts"><button type="button" class="btn" data-align="${esc(o)}">⇄ ${T('Stand aus dem mobiGlas abgleichen …','Align with the mobiGlas …')}</button>${os.cals.length?`<button type="button" class="btn" data-undo="${esc(o)}">↶ ${T('Letzten Abgleich entfernen','Remove last alignment')}</button>`:''}</div>`;
-  body+=otherHtml(o,est);
+  if(secs.length&&mainName(o)) body=`<p class="rf-lname">${T(`Obere Leiter im mobiGlas: „${esc(mainName(o))}“`,`Upper ladder in the mobiGlas: “${esc(mainName(o))}”`)}</p>`+body;
+  const sec=otherHtml(o,est,list,st);
   const guess=ladderGuess(o)?`<p class="rf-meta"><span class="est">${T('Rangleiter nicht bekannt – Auftragnehmer-Stufen angenommen.','Rank ladder unknown – contractor ranks assumed.')}</span></p>`:'';
   const icon=est.cal?rankBadge(o,(est.lo+est.hi)/2):badge(0,'later',26);
   return `<article class="rf-org${os.fav?' fav':''}${isOpen?' open':''}" data-org="${esc(o)}" style="--gc:${gCol(o)}"><div class="rf-top" data-top="${esc(o)}"><div class="rf-head">${icon}<h3 title="${esc(o)}">${esc(o)}</h3>${star}${tog}</div>${top}</div>`
-    +`<div class="rf-more"${isOpen?'':' hidden'}>${body}${guess}${acts}${OPEN===o?form(o,est):''}${det}${overview(o,est)}</div></article>`;}
+    +`<div class="rf-more"${isOpen?'':' hidden'}>${body}${guess}${acts}${OPEN===o&&!OPENSC?form(o,est):''}${sec}${det}${overview(o,est)}</div></article>`;}
 const EXP=new Set();   // organisations whose card is unfolded (kept while the page is open)
 // One row of the list view (aligned organisations); a click unfolds it into the full card.
 function row(o,list,st){const est=estimate(o,list,st), os=orgState(st,o), mid=(est.lo+est.hi)/2, b=bar(o,est);
@@ -777,9 +836,10 @@ const VKEY='scha_rep_view', OKEY='scha_rep_sort';
 const viewMode=()=>{try{return localStorage.getItem(VKEY)==='list'?'list':'cards';}catch(e){return 'cards';}};
 const sortMode=()=>{try{return localStorage.getItem(OKEY)==='next'?'next':'guild';}catch(e){return 'guild';}};
 // Alignment form: current rank (highlighted tile), fill of its bar, time of the look into the mobiGlas.
-function form(o,est){const l=ladder(o), cur=est.cal?band(o,(est.lo+est.hi)/2)[0][1]:(l[0]||[0,''])[1];
+function form(o,est,sc){sc=sc||''; const l=lad(o,sc), cur=est.cal?band(o,(est.lo+est.hi)/2,sc)[0][1]:(l[0]||[0,''])[1];
   const now=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
-  return `<form class="rf-form" data-form="${esc(o)}" novalidate>
+  const where=sc?`<p class="rf-help">${T(`Abgleich der Leiter „${esc(sName(sc))}“: Sie steht auf der Ruf-Seite der Organisation unter der oberen Leiter – nach unten scrollen, dann Screenshot.`,`Alignment of the “${esc(sName(sc))}” ladder: it is on the organisation’s reputation page below the upper ladder – scroll down, then take the screenshot.`)}</p>`:'';
+  return `<form class="rf-form" data-form="${esc(o)}" data-sc="${esc(sc)}" novalidate>${where}
     <p class="rf-help">${T('mobiGlas → Ruf → Organisation: Die <b>hervorgehobene Kachel</b> ist dein aktueller Rang, ihr Balken der Weg zum nächsten. Am genauesten: Screenshot auswerten lassen; sonst den hervorgehobenen Rang wählen und schätzen, wie weit sein Balken gefüllt ist.','mobiGlas → Reputation → organisation: the <b>highlighted tile</b> is your current rank, its bar the way to the next one. Most precise: let the page read a screenshot; otherwise choose the highlighted rank and estimate how far its bar is filled.')}</p>
     <div class="rf-shot" data-drop><button type="button" class="btn" data-shot>📷 ${T('Screenshot auswerten …','Read screenshot …')}</button><input type="file" accept="image/*" hidden data-shotin>
       <p class="rf-res" role="status">${T('Screenshot der Ruf-Seite dieser Organisation wählen oder hierher ziehen (Ordner <code>StarCitizen\\LIVE\\screenshots</code>). Die Felder werden ausgefüllt.','Choose or drop a screenshot of this organisation’s reputation page (folder <code>StarCitizen\\LIVE\\screenshots</code>). The fields get filled in.')}</p><canvas hidden></canvas></div>
@@ -799,12 +859,13 @@ function render(){const list=$r('list'), S=(typeof SZ!=='undefined'&&SZ.sessions
   if(MERGED.length) notes.push(T(`Zusammengeführt (alte Namen aus der Gildenliste): ${MERGED.join(', ')}.`,`Merged (old names from the guild list): ${MERGED.join(', ')}.`));
   if(MIGRATED) notes.push(MIGRATED===1?T('1 bisheriger Abgleich auf die korrigierte Lesart umgerechnet (eine Stufe höher).','1 earlier alignment converted to the corrected reading (one rank up).')
     :T(`${MIGRATED} bisherige Abgleiche auf die korrigierte Lesart umgerechnet (eine Stufe höher).`,`${MIGRATED} earlier alignments converted to the corrected reading (one rank up).`));
-  if(notes.length){$r('stat').textContent=notes.join(' ')+' '+T('Genauer ist ein neuer Abgleich: „Screenshots abgleichen …“.','A new alignment is more precise: “Align from screenshots …”.'); MERGED=[]; MIGRATED=0;}
+  if(MOVED.length) notes.push(T(`Abgleiche zur Leiter „${sName('factionreputationscope')}“ verschoben (obere Leiter ist jetzt die aus dem mobiGlas): ${MOVED.join(', ')}.`,`Alignments moved to the “${sName('factionreputationscope')}” ladder (the upper ladder is now the one of the mobiGlas): ${MOVED.join(', ')}.`));
+  if(notes.length){$r('stat').textContent=notes.join(' ')+' '+T('Genauer ist ein neuer Abgleich: „Screenshots abgleichen …“.','A new alignment is more precise: “Align from screenshots …”.'); MERGED=[]; MIGRATED=0; MOVED=[];}
   // All known organisations from the start (table, guild list, logs, own alignments)
   const ms=missions(), st=load(), hide=hideOn(), mode=viewMode(), order=sortMode();
   const orgs=[...new Set([...known(),...ms.map(m=>m.org),...Object.keys(st.orgs||{})])].filter(Boolean);
   const last=o=>ms.filter(m=>m.org===o).map(m=>m.t).sort().pop()||'';
-  const has=o=>orgState(st,o).cals.length>0, fav=o=>orgState(st,o).fav, unf=o=>EXP.has(o)||OPEN===o;
+  const has=o=>hasAny(orgState(st,o)), fav=o=>orgState(st,o).fav, unf=o=>EXP.has(o)||OPEN===o;
   const shown=orgs.filter(o=>!hide||has(o)||fav(o));
   $r('hide').checked=hide;
   for(const r of RROOT().querySelectorAll('#view-rep input[name="rf-view"]')) r.checked=r.value===mode;
@@ -812,7 +873,7 @@ function render(){const list=$r('list'), S=(typeof SZ!=='undefined'&&SZ.sessions
   // Share of the current band reached (for "next rank-up first"); top rank and not aligned at the end
   const SH={}; for(const o of shown){const e=estimate(o,ms,st); if(!e.cal){SH[o]=-2; continue;} const mid=(e.lo+e.hi)/2, [c,n]=band(o,mid); SH[o]=n?(mid-c[0])/(n[0]-c[0]):-1;}
   const byGuild=(p,q)=>has(q)-has(p)||last(q).localeCompare(last(p))||p.localeCompare(q), byNext=(p,q)=>SH[q]-SH[p]||p.localeCompare(q);
-  const item=o=>mode==='list'&&has(o)&&!unf(o)?row(o,ms,st):card(o,ms,st);
+  const item=o=>mode==='list'&&hasMain(orgState(st,o))&&!unf(o)?row(o,ms,st):card(o,ms,st);
   const wrap=xs=>xs.length?(mode==='list'?`<div class="rf-rows">${xs.map(item).join('')}</div>`:`<div class="rf-cards">${xs.map(item).join('')}</div>`):'';
   // Without alignment: one line of names; a click unfolds the card to align it
   const quiet=xs=>xs.length?`<p class="rf-quiet"><span>${T('Ohne Abgleich','Not aligned')} (${xs.length}):</span>${xs.map(o=>`<button type="button" class="rf-qn" data-tog="${esc(o)}" style="--gc:${gCol(o)}" title="${T('Aufklappen und abgleichen','Unfold and align')}">${esc(o)}</button>`).join('')}</p>`:'';
@@ -838,8 +899,8 @@ const view=RROOT().querySelector('#view-rep');
 view.addEventListener('click',e=>{const st=load(); let b;
   if((b=e.target.closest('[data-tog]'))){const o=b.dataset.tog; if(EXP.has(o)||OPEN===o){EXP.delete(o); if(OPEN===o) OPEN=null;} else EXP.add(o); render(); return;}
   if((b=e.target.closest('[data-fav]'))){const os=orgState(st,b.dataset.fav); os.fav=!os.fav; save(st); render(); return;}
-  if((b=e.target.closest('[data-align]'))){OPEN=OPEN===b.dataset.align?null:b.dataset.align; if(OPEN) EXP.add(OPEN); render(); return;}
-  if((b=e.target.closest('[data-undo]'))){const os=orgState(st,b.dataset.undo); const c=os.cals.pop(); save(st); render();
+  if((b=e.target.closest('[data-align]'))){const o=b.dataset.align, sc=b.dataset.sc||''; if(OPEN===o&&OPENSC===sc) OPEN=null; else{OPEN=o; OPENSC=sc; EXP.add(o);} render(); return;}
+  if((b=e.target.closest('[data-undo]'))){const c=calsOf(orgState(st,b.dataset.undo),b.dataset.sc||'').pop(); save(st); render();
     $r('stat').textContent=c?T(`Abgleich vom ${fmtT(c.t)} entfernt.`,`Alignment of ${fmtT(c.t)} removed.`):''; return;}
   if(e.target.closest('[data-cancel]')){OPEN=null; render(); return;}
   if((b=e.target.closest('[data-shot]'))){b.parentElement.querySelector('[data-shotin]').click(); return;}
@@ -882,22 +943,24 @@ $r('bx').addEventListener('click',()=>{BSTOP=true; $r('bdlg').close();});
 $r('bok').addEventListener('click',applyBatch);
 $r('bres').addEventListener('change',e=>{const c=e.target.closest('[data-bi]'), s=e.target.closest('[data-bo]');
   if(c){BATCH[+c.dataset.bi].ok=c.checked; bCount();}
-  if(s){BATCH[+s.dataset.bo].org=s.value; markBatch(); renderBatch();}});
+  if(s){const b=BATCH[+s.dataset.bo]; b.org=s.value; rowScope(b); markBatch(); renderBatch();}
+  const l=e.target.closest('[data-bs]'); if(l){const b=BATCH[+l.dataset.bs]; b.sc=l.value; b.scq=false; markBatch(); renderBatch();}});
 const bz=RROOT().querySelector('#rf-bdlg [data-bdrop]');
 bz.addEventListener('dragover',e=>{e.preventDefault(); bz.classList.add('drag');});
 bz.addEventListener('dragleave',()=>bz.classList.remove('drag'));
 $r('bdlg').addEventListener('dragover',e=>e.preventDefault());
 $r('bdlg').addEventListener('drop',e=>{e.preventDefault(); bz.classList.remove('drag'); batchRead(e.dataTransfer?.files||[]);});
 view.addEventListener('submit',e=>{const f=e.target.closest('[data-form]'); if(!f) return; e.preventDefault();
-  const o=f.dataset.form, l=ladder(o), x0=+f.rank.value, i=l.findIndex(r=>r[0]===x0), next=l[i+1];
+  const o=f.dataset.form, sc=f.dataset.sc||'', l=lad(o,sc), x0=+f.rank.value, i=l.findIndex(r=>r[0]===x0), next=l[i+1];
   const pct=parseFloat(String(f.pct.value).replace(',','.')), err=f.querySelector('.rf-err');
   if(!(pct>=0&&pct<=100)){err.textContent=T('Bitte einen Wert von 0 bis 100 eintragen.','Please enter a value from 0 to 100.'); f.pct.focus(); return;}
   const t=f.t.value?new Date(f.t.value).toISOString():new Date().toISOString();
-  const xp=x0+(next?(next[0]-x0)*pct/100:0), st=load(), os=orgState(st,o);
-  os.cals.push({t,xp:Math.round(xp)}); os.cals.sort((a,b)=>a.t.localeCompare(b.t)); save(st); OPEN=null; render();
-  $r('stat').textContent=T(`${o}: Abgleich gespeichert (${fmt(xp)} XP).`,`${o}: alignment saved (${fmt(xp)} XP).`);});
+  const xp=x0+(next?(next[0]-x0)*pct/100:0), st=load(), cs=calsOf(orgState(st,o),sc);
+  cs.push({t,xp:Math.round(xp)}); cs.sort((a,b)=>a.t.localeCompare(b.t)); save(st); OPEN=null; render();
+  const who=sc?`${o} (${sName(sc)})`:o;
+  $r('stat').textContent=T(`${who}: Abgleich gespeichert (${fmt(xp)} XP).`,`${who}: alignment saved (${fmt(xp)} XP).`);});
 
 let started=false;
-return {render(){if(!started){started=true; if(typeof SZ!=='undefined') SZ.start();} render();}, _missions:missions, _estimate:(o)=>estimate(o,missions(),load()), _band:band, handyData, fromHandy, _measure:measureShot, _interpret:interpret, _matchOrg:matchOrg, _titleCanvas:titleCanvas, _ocr:ocrWorker, _batchRead:files=>batchRead(files), _batch:()=>BATCH, _guildOf:o=>(guildOf(o)||{}).n||'', _orgName:orgName, _byRank:byRank, _iniText:iniText, _loadTexts:loadTexts};
+return {render(){if(!started){started=true; if(typeof SZ!=='undefined') SZ.start();} render();}, _missions:missions, _estimate:(o,sc)=>estimate(o,missions(),load(),sc), _band:band, handyData, fromHandy, _measure:measureShot, _interpret:interpret, _matchOrg:matchOrg, _matchScope:matchScope, _headCanvas:headCanvas, _secScopes:o=>secScopes(o,missions(),load()), _titleCanvas:titleCanvas, _ocr:ocrWorker, _batchRead:files=>batchRead(files), _batch:()=>BATCH, _guildOf:o=>(guildOf(o)||{}).n||'', _orgName:orgName, _byRank:byRank, _iniText:iniText, _loadTexts:loadTexts};
 })();
 """

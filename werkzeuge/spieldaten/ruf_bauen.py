@@ -33,7 +33,12 @@
 #                freigeschaltet werden: Leiter -> {"n": [DE, EN], "r": [[XP, Rang], …]}
 #     drift      Organisation -> [[XP, Verfall, Stunden], …] (E3, nur Anzeige)
 #     penalties  Titel -> [[Organisation, Abzug], …] (E5, nur Warnung)
-#     scopes, tiles0  wie bisher (Roberts mobiGlas-Screenshots vom 21.11.2026)
+#     snames     Leiter -> [DE, EN]: Überschrift im mobiGlas (Sprachdatei des
+#                Spiels; Ansehen = mobiGlas_Reputation_Standing)
+#     stiles0    Leiter -> Kacheln vor dem ersten Rang („Nicht berechtigt“),
+#                belegt durch Roberts Screenshots vom 05.12.2026
+#     scopes, tiles0  wie bisher (Roberts mobiGlas-Screenshots vom 21.11.2026;
+#                Northrock seit 05.12.2026 Kopfgeldjagd, die oben steht)
 #   Die Zuordnung Organisation -> Leiter (scopes) bleibt bei den Screenshots;
 #   ebenso die Ausnahmen in FEST (Shubin ohne Elite). Rangnamen: der bisherige
 #   deutsche Name bei gleicher Schwelle, sonst der englische. Ruf auf einer
@@ -300,18 +305,24 @@ AFFINITY = "reputationscope_affinity"
 ID_LEN = 8
 #: What Robert's mobiGlas screenshots (21.11.2026) show differently from the game data: highest rank shown.
 FEST = {"Shubin Interstellar": 38000}
-#: Short names of the ladders a contract can pay to besides the organisation's own one [DE, EN].
+#: Headings of the ladders in the mobiGlas [DE, EN], from the game's language files (RepScope_*_Name; the general
+#: standing with an organisation is headed mobiGlas_Reputation_Standing, seen as "ANSEHEN" on 05.12.2026).
+#: Our own names: the bounty hunters' guild (no key) and Headhunters ship combat (its key reads "Ansehen" in German,
+#: the same as the main ladder of Headhunters, so the heading could not tell the two apart).
 SCOPE_NAMES = {
-    "factionreputationscope": ["Auftragnehmer", "Contractor"],
-    "reputationscope_hauling": ["Transport", "Hauling"],
-    "reputationscope_security": ["Sicherheit", "Security"],
-    "reputationscope_bounty": ["Kopfgeld", "Bounty"],
+    "factionreputationscope": ["Ansehen", "Standing"],
+    "reputationscope_hauling": ["Frachttransport", "Hauling"],
+    "reputationscope_security": ["Security", "Security"],
+    "reputationscope_bounty": ["Kopfgeldjagd", "Bounty Hunting"],
     "reputationscope_bounty_bountyhuntersguild": ["Kopfgeldjäger-Gilde", "Bounty Hunters Guild"],
     "reputationscope_shipcombat_headhunters": ["Raumkampf", "Ship combat"],
-    "reputationscope_emergency": ["Ersthelfer", "First responder"],
+    "reputationscope_emergency": ["Notfallunterstützung", "Emergency Support"],
     "reputationscope_courier": ["Kurier", "Courier"],
-    "reputationscope_hiredmuscle": ["Söldner", "Hired muscle"],
+    "reputationscope_hiredmuscle": ["Söldner", "Hired Muscle"],
 }
+#: Tiles before the first rank per ladder ("Nicht berechtigt"), as Robert's screenshots of 05.12.2026 show them.
+STILES0 = {"factionreputationscope": 0, "reputationscope_hauling": 1, "reputationscope_bounty": 1,
+           "reputationscope_security": 1}
 
 
 def ladders_from_game(old: dict, lad: dict) -> tuple[dict, dict, dict]:
@@ -457,6 +468,8 @@ def merge(old: dict, cat: dict, names: dict[str, str], lad: dict) -> tuple[dict,
         "sladders": sladders,
         "drift": drift,
         "penalties": {t: sorted(map(list, v)) for t, v in sorted(penalties.items())},
+        "snames": {sc: SCOPE_NAMES[sc] for sc in sorted(set(scopes.values()) | used_scopes) if sc in SCOPE_NAMES},
+        "stiles0": STILES0,
     }
     return table, rep
 
