@@ -560,7 +560,7 @@ function overview(o,est){const groups=byRank(o); if(!groups.length) return '';
   const html=groups.map(g=>{const rank=g.min==null?T('Stufe nicht angegeben','Rank not given'):((l.find(r=>r[0]===g.min)||[0,`${fmt(g.min)} XP`])[1]+` (${fmt(g.min)})`);
     const cls=g.min==null||mid==null?'':g.min<=mid?' done':g.min===nextMin?' next':' later';
     const tag=g.min==null||mid==null?'':g.min<=mid?`<span class="rf-tag">✓ ${T('freigeschaltet','unlocked')}</span>`:g.min===nextMin?`<span class="rf-tag">→ ${T(`als Nächstes, noch ≈ ${fmt(g.min-mid)} XP`,`next, ≈ ${fmt(g.min-mid)} XP to go`)}</span>`:`<span class="rf-tag">🔒 ${T('später','later')}</span>`;
-    const items=g.list.sort((a,b)=>a.title.localeCompare(b.title)).map(x=>`<li>${canText?`<button type="button" class="rf-mt" data-mt="${esc(x.key)}" data-mtt="${esc(prettyT(x.title))}">${esc(prettyT(x.title))}</button>`:`<span data-mtwhy="${esc(prettyT(x.title))}">${esc(prettyT(x.title))}</span>`}<small>${x.lo===x.hi?fmt(x.lo):fmt(x.lo)+'–'+fmt(x.hi)} XP</small></li>`).join('');
+    const items=g.list.sort((a,b)=>a.title.localeCompare(b.title)).map(x=>`<li>${canText?`<button type="button" class="rf-mt" data-mt="${esc(x.key)}" data-mtt="${esc(prettyT(x.title))}">${esc(prettyT(x.title))}</button>`:`<span data-mtwhy="${esc(prettyT(x.title))}" data-mtk="${esc(x.key)}">${esc(prettyT(x.title))}</span>`}<small>${x.lo===x.hi?fmt(x.lo):fmt(x.lo)+'–'+fmt(x.hi)} XP</small></li>`).join('');
     return `<div class="rf-lvl${cls}"><h4>${esc(rank)} <small>· ${g.list.length}</small>${tag}</h4><ul>${items}</ul></div>`;}).join('');
   const hint=mid==null?`<p class="rf-meta">${T('Nach dem ersten Abgleich siehst du hier, was freigeschaltet ist und was als Nächstes kommt.','After the first alignment you see here what is unlocked and what comes next.')}</p>`:'';
   return `<details data-ov="${esc(o)}"${OVOPEN.has(o)?' open':''}><summary>${T('Missionen nach Rufstufe','Missions by rank')} (${n})</summary>${hint}${html}</details>`;}
@@ -573,20 +573,34 @@ async function loadTexts(){const f=iniFile(); if(!f) return null; if(INIMAP&&INI
 // Ini value as plain text: "\n" to line breaks, markup removed, placeholders shortened.
 const iniText=v=>String(v||'').replace(/\\n/g,'\n').replace(/<\/?EM\d>/g,'').replace(/~mission\(([^)|]*)(?:\|[^)]*)?\)/g,'[$1]');
 // Click on a title while texts are off: say what is missing instead of doing nothing.
-function showWhy(title){const dlg=$r('dlg'); $r('dlg-h').textContent=title;
-  $r('dlg-t').textContent=!textsOn()?T('Missionstexte sind ausgeschaltet. Schalte oben „Missionstexte anzeigen“ ein, dann öffnet ein Klick auf den Titel den Text.','Mission texts are switched off. Switch on “Show mission texts” at the top, then a click on the title opens the text.')
-    :T('Die Sprachdatei des Spiels fehlt (StarCitizen\\LIVE\\data\\Localization\\…\\global.ini). Lade über „Log-Ordner laden …“ den ganzen Ordner LIVE, nicht nur „logbackups“. Hinweis: Eine lokal geöffnete Datei des Planers hat einen eigenen Speicher – dort den Ordner einmal neu wählen.','The game’s language file is missing (StarCitizen\\LIVE\\data\\Localization\\…\\global.ini). Load the whole LIVE folder via “Load log folder …”, not just “logbackups”. Note: a locally opened copy of the planner has its own storage – choose the folder there once again.');
-  if(!dlg.open) dlg.showModal();}
+// Why there is no language file: a connected folder without it means no translation is installed; else the
+// folder was not loaded (or only "logbackups").
+function noIniText(){const s=typeof SZ!=='undefined'&&SZ.sources?SZ.sources():null;
+  return s&&s.dir&&s.dir.perm
+    ?T(`Im verbundenen Ordner „${s.dir.name}“ liegt keine Sprachdatei (LIVE\\data\\Localization\\…\\global.ini). Die gibt es nur, wenn eine Übersetzung installiert ist, zum Beispiel die deutsche Community-Übersetzung. Ohne sie bleiben die Missionstexte aus; alles andere geht.`,`There is no language file in the connected folder “${s.dir.name}” (LIVE\\data\\Localization\\…\\global.ini). It exists only with a translation installed, for example the German community translation. Without it mission texts stay off; everything else works.`)
+    :T('Die Sprachdatei des Spiels fehlt (StarCitizen\\LIVE\\data\\Localization\\…\\global.ini). Sie gibt es nur mit installierter Übersetzung. Lade über „Log-Ordner laden …“ den ganzen Ordner LIVE, nicht nur „logbackups“. Hinweis: Eine lokal geöffnete Datei des Planers hat einen eigenen Speicher – dort den Ordner einmal neu wählen.','The game’s language file is missing (StarCitizen\\LIVE\\data\\Localization\\…\\global.ini). It exists only with a translation installed. Load the whole LIVE folder via “Load log folder …”, not just “logbackups”. Note: a locally opened file of the planner has its own storage – choose the folder there once again.');}
+// Click on a title while texts are off: say what is missing instead of doing nothing. Before saying the file is
+// missing, look for it again: it may have come since the folder was read.
+async function showWhy(title,key){const dlg=$r('dlg'); $r('dlg-h').textContent=title;
+  if(!textsOn()){$r('dlg-t').textContent=T('Missionstexte sind ausgeschaltet. Schalte oben „Missionstexte anzeigen“ ein, dann öffnet ein Klick auf den Titel den Text.','Mission texts are switched off. Switch on “Show mission texts” at the top, then a click on the title opens the text.');
+    if(!dlg.open) dlg.showModal(); return;}
+  $r('dlg-t').textContent=T('Suche Sprachdatei …','Looking for the language file …'); if(!dlg.open) dlg.showModal();
+  const f=typeof SZ!=='undefined'&&SZ.iniNow?await SZ.iniNow():iniFile();
+  if(f&&key){render(); return showText(key,title);}
+  $r('dlg-t').textContent=noIniText();}
 async function showText(key,title){const dlg=$r('dlg'); $r('dlg-h').textContent=title; $r('dlg-t').textContent=T('Lese Sprachdatei …','Reading language file …');
   if(!dlg.open) dlg.showModal();
-  try{const map=await loadTexts(); $r('dlg-t').textContent=map&&map[key]?iniText(map[key]):T('Für diese Mission steht kein Text in der Sprachdatei.','No text for this mission in the language file.');}
-  catch(e){$r('dlg-t').textContent=T('Die Sprachdatei konnte nicht gelesen werden – bitte den Log-Ordner neu laden.','The language file could not be read – please load the log folder again.');}}
+  const say=map=>{$r('dlg-t').textContent=map&&map[key]?iniText(map[key]):T('Für diese Mission steht kein Text in der Sprachdatei.','No text for this mission in the language file.');};
+  try{say(await loadTexts());}
+  catch(e){
+    // The file was replaced since it was found (Chrome then refuses the old one): take the current one.
+    if(typeof SZ!=='undefined'&&SZ.iniNow){try{if(await SZ.iniNow()){say(await loadTexts()); return;}}catch(e2){}}$r('dlg-t').textContent=T('Die Sprachdatei konnte nicht gelesen werden – bitte den Log-Ordner neu laden.','The language file could not be read – please load the log folder again.');}}
 function textsBar(){const box=$r('texts'), lab=box.closest('label'), has=!!iniFile(), note=$r('texts-note');
   box.checked=textsOn(); box.disabled=!has; lab.classList.toggle('off',!has);
   // The reason shows when the switch was on before or when someone clicks the greyed switch (no silent grey box)
   note.hidden=has||!(textsOn()||WHYTEXTS);
   lab.title=has?'':T('Braucht die Sprachdatei des Spiels – den ganzen Ordner LIVE laden.','Needs the game’s language file – load the whole LIVE folder.');
-  note.textContent=has?'':T('Missionstexte brauchen die Sprachdatei des Spiels (StarCitizen\\LIVE\\data\\Localization\\…\\global.ini) im geladenen Ordner – die gibt es nur mit installierter Übersetzung. Lade dafür über „Log-Ordner laden …“ den ganzen Ordner LIVE, nicht nur „logbackups“. Eine lokal geöffnete Kopie des Planers hat einen eigenen Speicher – dort den Ordner einmal neu wählen.','Mission texts need the game’s language file (StarCitizen\\LIVE\\data\\Localization\\…\\global.ini) in the loaded folder – it exists only with a translation installed. Load the whole LIVE folder via “Load log folder …”, not just “logbackups”. A locally opened copy of the planner has its own storage – choose the folder there once again.');}
+  note.textContent=has?'':noIniText();}
 let WHYTEXTS=false;
 
 /* ---------- to the phone ---------- */
@@ -749,7 +763,7 @@ view.addEventListener('click',e=>{const st=load(); let b;
   if(e.target.closest('[data-cancel]')){OPEN=null; render(); return;}
   if((b=e.target.closest('[data-shot]'))){b.parentElement.querySelector('[data-shotin]').click(); return;}
   if((b=e.target.closest('[data-mt]'))){showText(b.dataset.mt,b.dataset.mtt); return;}
-  if((b=e.target.closest('[data-mtwhy]'))){showWhy(b.dataset.mtwhy); return;}
+  if((b=e.target.closest('[data-mtwhy]'))){showWhy(b.dataset.mtwhy,b.dataset.mtk); return;}
   // A click anywhere on the upper half of a card (not on a control) folds it in or out
   if((b=e.target.closest('[data-top]'))&&!e.target.closest('button,a,input,select,label')){const o=b.dataset.top; if(EXP.has(o)||OPEN===o){EXP.delete(o); if(OPEN===o) OPEN=null;} else EXP.add(o); render(); return;}
   if(e.target.closest('[data-snapend]')){try{localStorage.removeItem(PKEY);}catch(x){} render();}});
@@ -767,7 +781,9 @@ function hideOn(){try{return localStorage.getItem(HKEY)==='1';}catch(e){return f
 for(const r of RROOT().querySelectorAll('#view-rep input[name="rf-view"]')) r.addEventListener('change',e=>{try{localStorage.setItem(VKEY,e.target.value);}catch(x){} render();});
 $r('sort').addEventListener('change',e=>{try{localStorage.setItem(OKEY,e.target.value);}catch(x){} render();});
 $r('hide').addEventListener('change',e=>{try{localStorage.setItem(HKEY,e.target.checked?'1':'0');}catch(x){} render();});
-$r('texts').closest('label').addEventListener('click',()=>{if($r('texts').disabled){WHYTEXTS=true; textsBar();}});
+$r('texts').closest('label').addEventListener('click',()=>{if(!$r('texts').disabled) return; WHYTEXTS=true; textsBar();
+  // Look again: the file may have come since the folder was read.
+  if(typeof SZ!=='undefined'&&SZ.iniNow) SZ.iniNow().then(f=>{if(f) render();}).catch(()=>{});});
 $r('texts').addEventListener('change',e=>{try{localStorage.setItem(TKEY,e.target.checked?'1':'0');}catch(x){} render();});
 view.addEventListener('change',e=>{const i=e.target.closest('[data-shotin]'); if(i&&i.files[0]) readShot(i.files[0],i.closest('form'));});
 view.addEventListener('dragover',e=>{const z=e.target.closest('[data-drop]'); if(z){e.preventDefault(); z.classList.add('drag');}});

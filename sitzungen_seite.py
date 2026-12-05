@@ -389,7 +389,7 @@ async function filesFromDir(dir){const out=[];
 function iniFromInput(list){const c=[...list].filter(f=>/(^|\/)data\/Localization\/[^/]+\/global\.ini$/i.test(f.webkitRelativePath||''));
   return c.find(f=>/german/i.test(f.webkitRelativePath))||c[0]||null;}
 async function iniFromDir(dir){try{const loc=await (await dir.getDirectoryHandle('data')).getDirectoryHandle('Localization'); let first=null;
-    for await (const [n,h] of loc.entries()){if(h.kind!=='directory') continue; try{const f=await (await h.getFileHandle('global.ini')).getFile(); if(/german/i.test(n)) return f; first=first||f;}catch(e){}}
+    for await (const [n,h] of loc.entries()){if(h.kind!=='directory') continue; try{const f=await (await h.getFileHandle('global.ini')).getFile(); f._lang=n; if(/german/i.test(n)) return f; first=first||f;}catch(e){}}
     return first;}catch(e){return null;}}
 // Accept the LIVE/PTU folder (Game.log + logbackups/*.log) or the logbackups folder itself.
 function filesFromInput(list){return [...list].filter(f=>{const p=(f.webkitRelativePath||f.name).split('/');
@@ -595,12 +595,19 @@ async function autoRead(){if(BUSY||document.hidden) return; TICK++;
   if(kh){try{const f=await kh.getFile(); if(f.lastModified!==KMOD) await readK(f,kh===KF2);}catch(e){}}
   if(TICK%2||!DIR||!PERM) return;
   try{const L=await logDir(DIR), fs=await filesFromDir(L), sig=fs.map(f=>f.name+'|'+f.size+'|'+f.lastModified).sort().join(';');
-    if(sig!==SIG){SIG=sig; await readFiles(fs,L===DIR?DIR.name:DIR.name+'\\'+L.name); if(!KFILE&&!KF2) await kFromFolder();}}catch(e){}}
+    // The language file came, went or was rewritten: take the current one, and redraw if nothing else does.
+    const ni=await iniFromDir(L), iniNew=!!ni!==!!INI||!!(ni&&INI&&ni.lastModified!==INI.lastModified); if(iniNew) INI=ni;
+    if(sig!==SIG){SIG=sig; await readFiles(fs,L===DIR?DIR.name:DIR.name+'\\'+L.name); if(!KFILE&&!KF2) await kFromFolder();}
+    else if(iniNew) loaded();}catch(e){}}
 setInterval(autoRead,15000);
 // For the cockpit's data sources panel: state, and the actions it offers (each runs from a click).
 function sources(){return {ok:DIR_OK, dir:DIR?{name:DIR.name,perm:PERM}:null, read:LASTREAD,
+  lang:INI?(INI._lang||String(INI.webkitRelativePath||'').split('/').slice(-2,-1)[0]||'?'):null,
   k:KFILE?{name:KFILE.name,perm:KPERM,own:true}:KF2?{name:'SC-Cockpit\\'+KF2.name,perm:true,own:false}:null,
   krows:KROWS?KROWS.length:0};}
+// The language file is not fixed: translation tools and the launcher replace it while the game runs. So look
+// again whenever it is needed, instead of trusting what the first reading found.
+async function iniNow(){if(DIR&&PERM){try{INI=await iniFromDir(await logDir(DIR));}catch(e){}} return INI;}
 async function useDir(h){DIR=h; PERM=true; SIG=''; await idbSet(h); try{await readDir();}catch(e){}}
 // Ask for every remembered file and folder that lacks access, in one click. Chrome may offer "allow on every visit".
 async function allow(){const out=[];
@@ -694,7 +701,7 @@ ROOT().querySelector('#view-sessions').addEventListener('click',async e=>{const 
 let started=false;
 return {render(){if(!started){started=true; init();} else render();}, start(){if(!started){started=true; init();}},
   sources, useDir, allow, kOwn, kFolder, folderFile:recFile, autoRead, _items:itemEvents,
-  pick, sessions:()=>SESS, ini:()=>INI, _setIni:f=>{INI=f;}, status:()=>$z('stat').textContent, _parse:parse, _placeOf:placeOf, _fromInput:filesFromInput, _read:readFiles, _shipName:shipName, _parseK:parseK, _acct:acct, _loadK:t=>{KROWS=parseK(t); render();}, _labels:()=>labels(), _publish:publishTrades, _bord:()=>{const s=SESS.find(x=>x.joins.length)||SESS[0]; publishBord(s); try{return JSON.parse(localStorage.getItem(BKEY)||'null');}catch(e){return null;}}, _boxDiff:boxDiff, _mess:()=>messData(), _load:(list)=>{SESS=list; render(); loaded();}};
+  pick, sessions:()=>SESS, ini:()=>INI, iniNow, _setIni:f=>{INI=f;}, status:()=>$z('stat').textContent, _parse:parse, _placeOf:placeOf, _fromInput:filesFromInput, _read:readFiles, _shipName:shipName, _parseK:parseK, _acct:acct, _loadK:t=>{KROWS=parseK(t); render();}, _labels:()=>labels(), _publish:publishTrades, _bord:()=>{const s=SESS.find(x=>x.joins.length)||SESS[0]; publishBord(s); try{return JSON.parse(localStorage.getItem(BKEY)||'null');}catch(e){return null;}}, _boxDiff:boxDiff, _mess:()=>messData(), _load:(list)=>{SESS=list; render(); loaded();}};
 })();
 """
 
