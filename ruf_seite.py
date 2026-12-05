@@ -13,7 +13,9 @@
 #   über alle danach abgeschlossenen Missionen. Missionen, Ergebnis,
 #   Organisation und „geteilt“ kommen aus den Logs, die der Reiter „Sitzungen“
 #   einliest (gleicher Ordner); angegebene XP und Rangschwellen aus der
-#   Ruf-Tabelle (ruf_daten.py). Der Faktor wird je Organisation aus zwei
+#   Ruf-Tabelle (seit 1.56.0 aus den Spieldaten: werkzeuge/spieldaten/
+#   ruf_bauen.py; Zuordnung zuerst über die Auftrags-ID der Marker-Zeilen im
+#   Log, dann über den Auftragsnamen, erst dann über den Titel). Der Faktor wird je Organisation aus zwei
 #   Abgleichen gelernt (gemessener Zuwachs ÷ angegebene XP); bis dahin gilt
 #   1,0 = wie angegeben (Foxwell 19./20.11.2026 nach richtiger Lesart: 1,2 und
 #   1,7, auf 1–2 Pixel gemessen; die frühere 0,55 beruhte auf der falschen
@@ -362,16 +364,27 @@ function orgName(id){if(!id||NOORG.has(compact(id))) return ''; const c=compact(
 function plainTitle(texts){const x=texts[0]||''; const i=x.indexOf(': '); return i>0?x.slice(i+2):x;}
 
 /* ---------- missions from the sessions ---------- */
+// Contract of the game data for a mission of the log: by contractDefinitionId, else by contract name (logs of older
+// patches). {title, pay:[[org, XP, other ladder 0/1]], min, bp}; pay is empty for contracts without reputation.
+function byContract(m){if(!TAB||!TAB.contracts||!m) return null;
+  const key=id=>String(id||'').replace(/-/g,'').slice(-8);
+  let k=m.c?key(m.c):'', c=k?TAB.contracts[k]:null;
+  if(!c&&k&&TAB.norep&&TAB.norep.includes(k)) return {title:'',pay:[],min:null,bp:0};
+  if(!c&&m.cn&&TAB.names&&TAB.names[m.cn]) c=TAB.contracts[TAB.names[m.cn]];
+  return c?{title:(TAB.ctitles||[])[c[0]]||'',pay:c[1],min:c[2],bp:c[3]}:null;}
+/* ---------- missions from the sessions ---------- */
 // All ended missions over the loaded sessions, oldest first: time, title, organisation, result, stated XP, shared.
 function missions(){const S=(typeof SZ!=='undefined'&&SZ.sessions)?SZ.sessions():[]; const ids={}, ends=[], shares=[];
   for(const s of S){if(!s.mis) continue;
     for(const [id,o] of Object.entries(s.mis.ids)){const a=ids[id]||(ids[id]={t:o.t,x:[],org:''}); if(o.t&&(!a.t||o.t<a.t)) a.t=o.t;
-      for(const x of o.x) if(!a.x.includes(x)) a.x.push(x); if(!a.org&&o.org) a.org=o.org;}
+      for(const x of o.x) if(!a.x.includes(x)) a.x.push(x); if(!a.org&&o.org) a.org=o.org; if(!a.c&&o.c){a.c=o.c; a.cn=o.cn;}}
     ends.push(...s.mis.ends); shares.push(...s.mis.shares);}
   const seen=new Set(), out=[];
   for(const e of ends.sort((a,b)=>a.t.localeCompare(b.t))){if(seen.has(e.id)) continue; seen.add(e.id);
-    const m=ids[e.id]||{t:'',x:[],org:''}, hit=lookup(m.x), title=hit?hit.title:normT(plainTitle(m.x));
-    const tab=hit?hit.e:null;
+    const m=ids[e.id]||{t:'',x:[],org:''}, ct=byContract(m);
+    // Contract of the game data first (exact amount); the title only for logs without a known contract
+    const hit=ct?null:lookup(m.x), title=ct&&ct.title?ct.title:hit?hit.title:normT(plainTitle(m.x));
+    const tab=ct?(ct.pay.length?ct.pay.map(p=>[p[0],p[1],p[1]]):null):hit?hit.e:null;
     // "Shared" notification with the same title between accepting and ending (it carries no MissionId)
     const shared=shares.some(sh=>(!m.t||sh.t>=m.t)&&sh.t<=e.t&&normT(sh.x)===title);
     // A mission can pay reputation to two organisations at once; each gets its own entry
@@ -573,16 +586,17 @@ async function pickedIni(f){const st=$r('stat'); if(!f) return;
 const pickBtn=(again)=>`<button type="button" class="btn${again?'':' pri'}" data-inipick>📄 ${again?T('Neu wählen …','Pick again …'):T('Sprachdatei wählen …','Pick language file …')}</button>`;
 savedGet().then(v=>{if(v&&v.map){SAVED=v; if(started) render();}});
 // Missions of one organisation from the table, grouped by minimum rank (XP threshold); null = no rank given.
+// nm: name of that rank from the game data [EN, DE], for thresholds the organisation's ladder does not have.
 function byRank(o){const m=new Map();
   for(const [title,es] of Object.entries(TAB?TAB.missions:{})){const e=es.filter(x=>x[0]===o); if(!e.length) continue;
-    const min=e.find(x=>x[3]!=null)?.[3]??null, k=min==null?'x':String(min);
-    if(!m.has(k)) m.set(k,{min,list:[]});
+    const min=e.find(x=>x[3]!=null)?.[3]??null, k=min==null?'x':String(min), nm=e.find(x=>x[3]===min&&x[5])?.[5]||null;
+    if(!m.has(k)) m.set(k,{min,nm,list:[]}); else if(nm&&!m.get(k).nm) m.get(k).nm=nm;
     m.get(k).list.push({title,lo:Math.min(...e.map(x=>x[1])),hi:Math.max(...e.map(x=>x[2])),key:e[0][4]});}
   return [...m.values()].sort((a,b)=>(a.min==null)-(b.min==null)||(a.min||0)-(b.min||0));}
 function overview(o,est){const groups=byRank(o); if(!groups.length) return '';
   const n=groups.reduce((s,g)=>s+g.list.length,0), mid=est.cal?(est.lo+est.hi)/2:null, l=ladder(o), canText=textsOn()&&hasTexts();
   const nextMin=mid==null?null:(groups.find(g=>g.min!=null&&g.min>mid)||{}).min;
-  const html=groups.map(g=>{const rank=g.min==null?T('Stufe nicht angegeben','Rank not given'):((l.find(r=>r[0]===g.min)||[0,`${fmt(g.min)} XP`])[1]+` (${fmt(g.min)})`);
+  const html=groups.map(g=>{const rank=g.min==null?T('Stufe nicht angegeben','Rank not given'):((l.find(r=>r[0]===g.min)||[0,g.nm?(L()==='en'?g.nm[0]:g.nm[1]||g.nm[0]):`${fmt(g.min)} XP`])[1]+` (${fmt(g.min)})`);
     const cls=g.min==null||mid==null?'':g.min<=mid?' done':g.min===nextMin?' next':' later';
     const tag=g.min==null||mid==null?'':g.min<=mid?`<span class="rf-tag">✓ ${T('freigeschaltet','unlocked')}</span>`:g.min===nextMin?`<span class="rf-tag">→ ${T(`als Nächstes, noch ≈ ${fmt(g.min-mid)} XP`,`next, ≈ ${fmt(g.min-mid)} XP to go`)}</span>`:`<span class="rf-tag">🔒 ${T('später','later')}</span>`;
     const items=g.list.sort((a,b)=>a.title.localeCompare(b.title)).map(x=>`<li>${canText?`<button type="button" class="rf-mt" data-mt="${esc(x.key)}" data-mtt="${esc(prettyT(x.title))}">${esc(prettyT(x.title))}</button>`:`<span data-mtwhy="${esc(prettyT(x.title))}" data-mtk="${esc(x.key)}">${esc(prettyT(x.title))}</span>`}<small>${x.lo===x.hi?fmt(x.lo):fmt(x.lo)+'–'+fmt(x.hi)} XP</small></li>`).join('');
@@ -617,7 +631,8 @@ async function showWhy(title,key){const dlg=$r('dlg'); $r('dlg-h').textContent=t
   $r('dlg-t').innerHTML=`${esc(noIniText())}<p>${pickBtn(false)}</p>`;}
 async function showText(key,title){const dlg=$r('dlg'); $r('dlg-h').textContent=title; $r('dlg-t').textContent=T('Lese Sprachdatei …','Reading language file …');
   if(!dlg.open) dlg.showModal();
-  const say=map=>{$r('dlg-t').textContent=map&&map[key]?iniText(map[key]):T('Für diese Mission steht kein Text in der Sprachdatei.','No text for this mission in the language file.');};
+  // Texts saved from a picked file hold only the missions the table knew then: after a new table, pick again.
+  const say=map=>{$r('dlg-t').textContent=map&&map[key]?iniText(map[key]):!iniFile()&&SAVED&&map===SAVED.map?T('Dieser Text ist nicht unter den gespeicherten Missionstexten – sie stammen von einer älteren Ruf-Tabelle. Bitte die Sprachdatei einmal neu wählen („Neu wählen …“ über der Liste).','This text is not among the saved mission texts – they come from an older reputation table. Please pick the language file once more (“Pick again …” above the list).'):T('Für diese Mission steht kein Text in der Sprachdatei.','No text for this mission in the language file.');};
   try{say(await loadTexts());}
   catch(e){
     // The file was replaced since it was found (Chrome then refuses the old one): take the current one.
@@ -740,7 +755,7 @@ function form(o,est){const l=ladder(o), cur=est.cal?band(o,(est.lo+est.hi)/2)[0]
     <p class="rf-err" role="alert"></p></form>`;}
 function render(){const list=$r('list'), S=(typeof SZ!=='undefined'&&SZ.sessions)?SZ.sessions():[];
   const snapD=loadSnap(); RROOT().querySelector('#view-rep').classList.toggle('rf-snapmode',!!snapD); if(snapD){renderSnap(snapD); return;}
-  $r('src').textContent=TAB?T(`Ruf-Tabelle: ${Object.keys(TAB.missions).length} Missionstitel, Stand ${TAB.stand}. Quelle: ${TAB.quelle}.`,`Reputation table: ${Object.keys(TAB.missions).length} mission titles, as of ${TAB.stand}. Source: annotations of the German community translation (numbers, titles, rank names only).`):T('Ruf-Tabelle fehlt in diesem Bau.','Reputation table missing in this build.');
+  $r('src').textContent=TAB?T(`Ruf-Tabelle: ${Object.keys(TAB.missions).length} Missionstitel, Stand ${TAB.stand}. Quelle: ${TAB.quelle}.`,`Reputation table: ${Object.keys(TAB.missions).length} mission titles, as of ${TAB.stand}. Source: ${TAB.quelle}.`):T('Ruf-Tabelle fehlt in diesem Bau.','Reputation table missing in this build.');
   $r('load').classList.toggle('pri',!S.length); textsBar(); if(textsOn()&&iniFile()) loadTexts().catch(()=>{});
   load();   // first, so that merges and conversions of the stored state can be reported below
   $r('stat').textContent=S.length?(SZ.status?SZ.status():''):'';

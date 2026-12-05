@@ -39,6 +39,10 @@
 #   haben Vorrang; sc-market ergänzt fehlende Stufen und Leitern.
 #   Aufruf: python ruf_daten.py "<…\StarCitizen\LIVE\data\Localization\german_(germany)\global.ini>" [--sc-market]
 #   schreibt ruf_tabelle.json; der Seitenbau bettet sie ein.
+#   Seit 1.56.0 (05.12.2026) kommen Missionen und Ruf-Beträge aus den
+#   Spieldaten (werkzeuge/spieldaten/ruf_bauen.py), das auf dieser Tabelle
+#   aufsetzt und ihre Rangleitern übernimmt. Dieses Skript nur noch für die
+#   Rangleitern laufen lassen und danach ruf_bauen.py erneut.
 # =============================================================================
 """Reputation table (mission title → organisation, stated XP; rank ladders) from an annotated global.ini."""
 import collections
