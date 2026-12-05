@@ -2,6 +2,19 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.56.0] – 2026-12-05
+
+### Geändert
+- **Ruf-Reiter: Missionen und Ruf-Beträge kommen jetzt aus den Spieldaten statt aus den Anmerkungen der Community-Übersetzung.** Neues Werkzeug `werkzeuge/spieldaten/ruf_bauen.py` liest die Auftragsgeneratoren aus der `Data.p4k` (4.10.3): Organisation, Ruf bei Abschluss, Mindeststufe mit Rangname, Titel und Textschlüssel. Die Tabelle kennt damit 771 statt 510 Missionstitel. Ling Family Hauling zeigt in „Missionen nach Rufstufe“ 8 Titel statt 1.
+- **Abgeschlossene Missionen werden über die Auftrags-ID zugeordnet.** Der Reiter „Sitzungen“ liest die Marker-Zeilen des Logs mit (`contractDefinitionId`, Auftragsname). Der Ruf-Reiter nimmt zuerst die ID, dann den Auftragsnamen (Logs älterer Patches), erst dann den Titel. Mit Roberts Logs seit Mai (580 abgeschlossene Missionen) bekommen 404 statt 328 einen Ruf-Wert. Gleiche Titel mit verschiedener Schwierigkeit ergeben jetzt den genauen Betrag statt einer Spanne (Vaughn: 100 statt 100–250).
+- „Missionen nach Rufstufe“ nennt den Rangnamen aus den Spieldaten. Gehört die Mindeststufe zu einer anderen Leiter als der geschätzten (Ling: Transport-Leiter), steht dort kein „freigeschaltet / als Nächstes“ – der Vergleich wäre falsch.
+- Der Sitzungs-Zwischenspeicher wird einmal neu aufgebaut (die Marker-Zeilen fehlen in den alten Einträgen).
+- **Gespeicherte Missionstexte:** Die neuen Titel haben eigene Texte. Wer die Sprachdatei über „📄 Sprachdatei wählen …“ gespeichert hat, wählt sie einmal neu; fehlt ein Text, sagt das Fenster das jetzt.
+
+### Bekannt
+- Bei Covalex, Eckhart Security, Red Wind Linehaul und Northrock Service Group zahlen viele Aufträge laut Spieldaten auf eine andere Rufleiter als die, die die Tabelle für die Organisation führt. Sie zählen vorerst mit (wie bisher); die Trennung je Leiter ist offen.
+- Bei CFP und Headhunters nannten die Anmerkungen teils höhere Werte (z. B. 75 statt 25). Annahme: Die Übersetzer haben den verborgenen persönlichen Ruf („affinity“) mitgezählt. Gelernte Faktoren aus früheren Abgleichen können sich deshalb verschieben.
+
 ## [1.55.5] – 2026-12-05
 
 ### Behoben

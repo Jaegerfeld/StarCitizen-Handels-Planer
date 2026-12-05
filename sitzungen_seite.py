@@ -174,7 +174,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 // v4: sessions also carry the commodity trades (labels for the balance changes).
 // v5: trades also carry shop, autoLoading and container sizes (cargo ledger takes them over).
 // TKEY: the recognised trades for the cargo ledger (also in the cockpit, where the ledger runs in another area).
-const MAXF=25, CKEY='scha_sessions_cache_v10', MKEY='scha_messung_v1', TKEY='scha_logtrades_v1';
+const MAXF=25, CKEY='scha_sessions_cache_v11', MKEY='scha_messung_v1', TKEY='scha_logtrades_v1';
 const DIR_OK=typeof window.showDirectoryPicker==='function';
 let DIR=null, PERM=false, SESS=[], BUSY=false, SRC='', INI=null;
 // Balance file (kontostand.jsonl): rows, the remembered handle (Chrome/Edge) and whether it may be read.
@@ -199,6 +199,8 @@ const RE={join:/^<([^>]+)> \[Notice\] <Join PU> address\[([^\]]*)\] port\[(\d+)\
   mend:/^<([^>]+)> \[Notice\] <EndMission> Ending mission for player\. MissionId\[([0-9a-f-]{36})\].*?CompletionType\[(\w+)\]/gm,
   morg:/SendCommsNotification \+?Missions\.Organization\.([A-Za-z]+)[^\n]*? - Mission: \[([0-9a-f-]{36})\]/g,
   mshare:/^<([^>]+)> \[Notice\] <SHUDEvent_OnNotification> Added notification "(?:Auftrag geteilt|Contract Shared|Mission Shared): ([^"]*)"/gm,
+  // Objective markers name the contract of the game data: MissionId, contract name, contractDefinitionId.
+  mmark:/missionId \[([0-9a-f-]{36})\], generator name \[[^\]]*\], contract \[([^\]]*)\](?:\[[0-9a-f-]*\])?, contractDefinitionId\[([0-9a-f-]{36})\]/g,
   // Commodity terminal: the shop's commodity list, buy (price, quantity in cSCU) and sell (amount, quantity).
   trd:/^<([^>]+)> [^\n]*?<CEntityComponentCommodityUIProvider::(LoadShopInventoryData|SendCommodityBuyRequest|SendCommoditySellRequest|AddPlayerCommodityItem)[^\n]*/gm,
   // Inventory (since 1.49.0): item buys at shops, moves into and out of a place's storage (terminal), freight
@@ -315,12 +317,14 @@ function losses(text){const g=(RE.geid.exec(text)||[])[1]; if(!g) return []; con
   for(const m of all(RE.vdes,text)){if(m[4]!==g) continue; const lv=+m[6], o=by[m[2]];
     if(!o||lv>o.lv) by[m[2]]={t:m[1],cls:m[3],why:m[5],lv};}
   return Object.values(by).sort((a,b)=>a.t.localeCompare(b.t));}
-// Missions of one log: per MissionId the first time, the distinct notification texts (one is the title) and the
-// organisation; the ends with their result; "shared" notifications by title.
+// Missions of one log: per MissionId the first time, the distinct notification texts (one is the title), the
+// organisation and the contract of the game data; the ends with their result; "shared" notifications by title.
 function missions(text){const ids={}, Z='00000000-0000-0000-0000-000000000000';
   for(const m of all(RE.mnote,text)){if(m[3]===Z) continue; const o=ids[m[3]]||(ids[m[3]]={t:m[1],x:[],org:''});
     const s=m[2].replace(/:\s*$/,''); if(o.x.length<6&&!o.x.includes(s)) o.x.push(s);}
   RE.morg.lastIndex=0; let g; while((g=RE.morg.exec(text))){const o=ids[g[2]]; if(o&&!o.org) o.org=g[1]; else if(!o) ids[g[2]]={t:'',x:[],org:g[1]};}
+  // Contract of the game data (c = contractDefinitionId, cn = contract name) for the exact reputation amount
+  RE.mmark.lastIndex=0; while((g=RE.mmark.exec(text))){const o=ids[g[1]]||(ids[g[1]]={t:'',x:[],org:''}); if(!o.c){o.c=g[3]; o.cn=g[2];}}
   return {ids, ends:all(RE.mend,text).map(m=>({t:m[1],id:m[2],r:m[3]})), shares:all(RE.mshare,text).map(m=>({t:m[1],x:m[2].replace(/:\s*$/,'')}))};}
 
 /* ---------- names ---------- */

@@ -24,7 +24,7 @@
 #   beim Bau nicht erreichbar, entsteht die Seite trotzdem. Reiter „Sitzungen“
 #   (sitzungen_seite.py) liest die Spiel-Logs im Browser; Reiter „Ruf“
 #   (ruf_seite.py) schätzt daraus den Ruf je Organisation mit der eingebetteten
-#   Ruf-Tabelle ruf_tabelle.json (aus ruf_daten.py). „Aufs Handy“ (handy_seite.py)
+#   Ruf-Tabelle ruf_tabelle.json (aus werkzeuge/spieldaten/ruf_bauen.py). „Aufs Handy“ (handy_seite.py)
 #   überträgt Ruf und Logbuch per Link/QR-Code. Die Seite ruft star-head
 #   nie selbst auf; aktuelle Daten kommen nur aus dem täglichen Build.
 # =============================================================================
