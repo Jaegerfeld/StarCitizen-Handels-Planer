@@ -2,6 +2,15 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.59.1] – 2026-12-06
+
+### Geändert
+- **Quellenangaben nachgezogen:** neue Datei `QUELLEN.md` mit allen Drittquellen und Bedingungen; README nennt jetzt auch Wiki-API (Lagerwert), Spieldaten, Community-Übersetzung, sc-market.space, tesseract.js, qrcode-generator und Google Fonts. Der Fuß der Seite nennt star-head, UEX, Wiki-API und Spieldaten und verlinkt die Liste.
+- Fan-Hinweis im Wortlaut der RSI-Nutzungsbedingungen („Inoffizielle Fan-Seite … Spielinhalte © CIG“).
+
+### Behoben
+- Tooltip zum Lagerwert nannte „UEX“ als Preisquelle; die Preise kommen als UEX-Angebote über die Star Citizen Wiki API.
+
 ## [1.59.0] – 2026-12-06
 
 ### Neu

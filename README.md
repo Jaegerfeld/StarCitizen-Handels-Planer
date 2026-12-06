@@ -47,6 +47,11 @@ Prices you read off a trade terminal yourself come in through the [SC Screenshot
 
 - Commodities, shops, prices: **star-head.de** (API `commodity`, `shop`, `shopitem/price`, `celestialobject`, `location`)
 - Cargo ledger (places with a freight elevator, commodities, ships with cargo space): **UEX** (API 2.0 `terminals`, `commodities`, `vehicles`)
+- Stock value (shop prices of items): **Star Citizen Wiki API** (`items`, with the UEX offers)
+- Reputation, commodity IDs, item catalogue: **Star Citizen game data** (`Data.p4k` → `Game2.dcb`, `global.ini`; only numbers, IDs and names)
+- German rank names and organisation → ladder: the **German community translation** of `global.ini` (SC-Deutsch), ladders supplemented by **sc-market.space**
+- Run-time libraries: **tesseract.js** (OCR in the reputation check) and **qrcode-generator** (phone QR) from jsDelivr, fonts from Google Fonts
+- Everything with its terms: [QUELLEN.md](QUELLEN.md)
 
 ## License
 
