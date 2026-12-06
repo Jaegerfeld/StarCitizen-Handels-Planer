@@ -115,7 +115,7 @@ Goal: you see per organisation how far you are from the next rank.
 7. For a single organisation, click the upper half of its card or ▾. Organisations without an alignment are listed by name under "Not aligned"; a click unfolds the card. Then click **Align with the mobiGlas …**.
 8. Let **Read screenshot …** fill in the fields, or enter them yourself: **Rank (highlighted tile)** is your current rank, **Bar of this tile in %** the way to the next rank. Check **Time of the look** and click **Apply**.
 9. From the alignment on, the tab adds every mission you complete afterwards from the logs. Load the log folder again after playing.
-10. Unfolded, the card shows under **Missions by rank** which missions are unlocked and what comes next.
+10. Unfolded, the card shows under **Fastest way to …** up to three unlocked missions with the most reputation per mission and roughly how many completions the next rank takes (“≈ 5×”). It counts with the lowest value and the card's factor; missions you have flown already say “flown n× already”. The tool does not know how long a mission takes. Below, **Missions by rank** shows which missions are unlocked and what comes next.
 
 ### Tips
 

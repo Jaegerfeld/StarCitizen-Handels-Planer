@@ -115,7 +115,7 @@ Ziel: Du siehst je Organisation, wie weit du vom nächsten Rang entfernt bist.
 7. Für eine einzelne Organisation klick auf die obere Hälfte ihrer Karte oder auf ▾. Organisationen ohne Abgleich stehen unter „Ohne Abgleich“ als Namen; ein Klick klappt die Karte auf. Dann klick **Stand aus dem mobiGlas abgleichen …**.
 8. Lass dort per **Screenshot auswerten …** die Felder ausfüllen, oder trag sie selbst ein: **Rang (hervorgehobene Kachel)** ist dein aktueller Rang, **Balken dieser Kachel in %** der Weg zum nächsten Rang. Prüf **Zeitpunkt des Blicks** und klick **Übernehmen**.
 9. Ab dem Abgleich zählt der Reiter jede Mission, die du danach abschließt, aus den Logs dazu. Lade dafür nach dem Spielen den Log-Ordner neu.
-10. Aufgeklappt zeigt die Karte unter **Missionen nach Rufstufe**, welche Missionen freigeschaltet sind und was als Nächstes kommt.
+10. Aufgeklappt zeigt die Karte unter **Schnellster Weg zu …** die bis zu drei freigeschalteten Aufträge mit dem meisten Ruf je Auftrag und wie viele Abschlüsse ungefähr bis zum nächsten Rang nötig sind („≈ 5×“). Gerechnet wird mit dem niedrigsten Wert und dem Faktor der Karte; Aufträge, die du schon geflogen hast, tragen „schon n× geflogen“. Wie lange ein Auftrag dauert, weiß das Werkzeug nicht. Darunter zeigt **Missionen nach Rufstufe**, welche Missionen freigeschaltet sind und was als Nächstes kommt.
 
 ### Tipps
 
