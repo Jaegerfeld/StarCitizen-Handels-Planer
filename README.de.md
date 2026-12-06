@@ -53,4 +53,4 @@ Preise, die du selbst an der Handelskonsole abgelesen hast, kommen über den [SC
 
 ## Lizenz
 
-BSD-3-Clause, siehe `LICENSE`. Inoffizielle Fan-Seite, nicht mit Cloud Imperium Games verbunden; Spielinhalte © CIG. Star Citizen® ist eine Marke von CIG.
+BSD-3-Clause, siehe `LICENSE`. This site is not endorsed by or affiliated with the Cloud Imperium or Roberts Space Industries group of companies. All game content and materials are copyright Cloud Imperium Rights LLC and Cloud Imperium Rights Ltd. Star Citizen®, Squadron 42®, Roberts Space Industries®, and Cloud Imperium® are registered trademarks of Cloud Imperium Rights LLC. All rights reserved.
