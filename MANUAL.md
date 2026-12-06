@@ -27,7 +27,7 @@ The Trade Planner shows you which commodity to buy where and where to sell it at
 - Prices, stock and places come from [star-head.de](https://star-head.de). They are maintained by the community and may be days old (column "As of"). Check prices in game before buying.
 - Margin/SCU excludes fuel, time and risk.
 - The online version is rebuilt every day. **Load latest build (GitHub)** fetches that build, also from an offline copy. Right-click the button to go back to the built-in data.
-- The places, commodities and ships in the cargo ledger come from UEX.
+- The places, commodities and ships in the cargo ledger come from UEX. A **(UEX: …)** next to the cargo means UEX differs from the game data; the ledger uses the game value, which FleetYards confirms as well.
 
 ### What stays in the browser
 

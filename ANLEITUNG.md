@@ -27,7 +27,7 @@ Der Handels-Planer zeigt dir, welche Ware du wo kaufst und wo du sie mit Gewinn 
 - Preise, Bestände und Orte kommen von [star-head.de](https://star-head.de). Sie sind von der Community gepflegt und teils Tage alt (Spalte „Stand“). Prüf die Preise vor dem Kauf im Spiel.
 - Marge/SCU rechnet ohne Sprit, Zeit und Risiko.
 - Die Online-Version wird jeden Tag neu gebaut. **Neuesten Stand laden (GitHub)** holt diesen Stand, auch in einer Offline-Kopie. Ein Rechtsklick auf den Knopf geht zurück zu den eingebauten Daten.
-- Die Orte, Waren und Schiffe im Fracht-Logbuch kommen von UEX.
+- Die Orte, Waren und Schiffe im Fracht-Logbuch kommen von UEX. Steht beim Laderaum **(UEX: …)**, weicht UEX von den Spieldaten ab; das Logbuch rechnet mit dem Spielwert, den auch FleetYards bestätigt.
 
 ### Was im Browser bleibt
 
