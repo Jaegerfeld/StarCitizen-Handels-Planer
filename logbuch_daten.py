@@ -3,7 +3,7 @@
 # Repository:     https://github.com/Jaegerfeld/StarCitizen-Handels-Planer
 # KI-Unterstützung: Erstellt mit Unterstützung von Claude (Anthropic)
 # Erstellt:       18.11.2026
-# Geändert:       27.11.2026
+# Geändert:       06.12.2026
 # Lizenz:         BSD-3-Clause (siehe LICENSE)
 #
 # Fachliche Funktion:
@@ -16,6 +16,11 @@
 #   zusammengefasst (größte Containergröße des Aufzugs je Ort mitgeführt).
 #   Schiffe: alle mit Laderaum (SCU > 0), ohne reine Konzepte, mit den erlaubten
 #   Containergrößen. Waren: alle sichtbaren, mit Hinweisen illegal/flüchtig.
+#   Laderaum-Berichtigung: laderaum_spiel.json (byte-gleich im
+#   Schiffskauf-Planer) nennt Schiffe, bei denen Spieldaten (Game2.dcb) und
+#   FleetYards.net denselben, von UEX abweichenden Laderaum nennen. Für sie gilt
+#   der Spielwert; der UEX-Wert bleibt als Hinweis ("su"). Die Tabelle gilt nur
+#   für ihren Patch (PATCH in version.py), sonst bleibt UEX.
 #   Wikelo-Zutaten: die Namen aller Zutaten aus den Tauschangeboten, wie sie der
 #   Wikelo-Planer veröffentlicht (dessen data.json); sie dienen dem Buch für
 #   wichtige Gegenstände als Vorschlagsliste. Ist die Datei nicht erreichbar,
@@ -34,6 +39,8 @@ HERE = pathlib.Path(__file__).resolve().parent
 #: UEX API base; requests carry a tool User-Agent.
 API = "https://api.uexcorp.space/2.0"
 UA = {"User-Agent": "sc-tools-handels-planer (github.com/Jaegerfeld)"}
+#: Hand-kept cargo corrections confirmed by game data and FleetYards.net (same file as in the ship purchase planner).
+GAME_CARGO = HERE / "laderaum_spiel.json"
 #: Local cache for ``--cache`` builds (gitignored).
 CACHE = HERE / "logbuch_cache.json"
 #: Published data of the Wikelo-Planer (built daily); its recipes name the ingredients.
@@ -210,16 +217,47 @@ def wares(commodities: list[dict]) -> list[dict]:
     return sorted(out, key=lambda w: w["n"].lower())
 
 
-def ships(vehicles: list[dict]) -> list[dict]:
-    """Ships and vehicles with cargo space and their allowed container sizes."""
+def game_cargo() -> dict[int, int]:
+    """Cargo corrections by UEX vehicle id, if the table was checked for this repo's patch.
+
+    The patch is read from this repo's version.py as text: the cockpit imports this module
+    with its own version.py first on the path.
+
+    Returns:
+        ``{uex id: SCU from the game data}``; empty if the table is missing or for another patch.
+    """
+    try:
+        table = json.loads(GAME_CARGO.read_text(encoding="utf-8"))
+        patch = re.search(r'^PATCH = "([^"]+)"', (HERE / "version.py").read_text(encoding="utf-8"), re.M).group(1)
+    except (OSError, ValueError, AttributeError):
+        return {}
+    if not patch.startswith(table.get("patch") or "?"):
+        print(f"WARNUNG: Laderaum-Berichtigung ausgesetzt: Tabelle für Patch {table.get('patch')}, Daten für {patch}.")
+        return {}
+    return {e["uex_id"]: e["scu"] for e in table.get("schiffe", [])}
+
+
+def ships(vehicles: list[dict], fixes: dict[int, int] | None = None) -> list[dict]:
+    """Ships and vehicles with cargo space and their allowed container sizes.
+
+    Args:
+        vehicles: UEX ``vehicles`` records.
+        fixes: Cargo from the game data by UEX id (see :func:`game_cargo`); such a ship
+            keeps its UEX value in ``su``.
+    """
+    fixes = fixes or {}
     out = []
     for v in vehicles:
-        scu = v.get("scu") or 0
+        uex = v.get("scu") or 0
+        scu = fixes.get(v["id"], uex)
         if scu <= 0 or v.get("is_concept"):
             continue
         sizes = [int(s) for s in str(v.get("container_sizes") or "").split(",") if s.strip().isdigit()]
-        out.append({"id": v["id"], "n": v.get("name_full") or v["name"], "scu": scu,
-                    "cs": max(sizes) if sizes else None})
+        rec = {"id": v["id"], "n": v.get("name_full") or v["name"], "scu": scu,
+               "cs": max(sizes) if sizes else None}
+        if scu != uex:
+            rec["su"] = uex
+        out.append(rec)
     return sorted(out, key=lambda s: s["n"].lower())
 
 
@@ -266,5 +304,5 @@ def build(use_cache: bool = False) -> dict:
     """
     raw = load_raw(use_cache)
     return {"places": places(raw["terminals"]), "wares": wares(raw["commodities"]),
-            "ships": ships(raw["vehicles"]), "sizes": SIZES, "wikelo": wikelo_items(raw.get("wikelo")),
+            "ships": ships(raw["vehicles"], game_cargo()), "sizes": SIZES, "wikelo": wikelo_items(raw.get("wikelo")),
             "built": time.strftime("%d.%m.%Y")}

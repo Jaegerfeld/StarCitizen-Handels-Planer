@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.60.0] – 2026-12-06
+
+### Hinzugefügt
+- **Fracht-Logbuch: Laderaum aus den Spieldaten berichtigt.** Wo die Spieldaten (Frachtgitter der Standardausstattung in `Game2.dcb`) und FleetYards.net denselben Laderaum nennen und UEX abweicht, rechnet das Logbuch mit dem Spielwert; in der Schiffsauswahl und unter dem Füllstand steht der UEX-Wert als Hinweis. Das betrifft zurzeit Crusader A2 Hercules Starlifter (216 statt 234 SCU) und Drake MULE (1 statt 2 SCU). Gleiche Tabelle `laderaum_spiel.json` wie im Schiffskauf-Planer 1.17.0; sie gilt nur für Patch 4.10.3.
+
 ## [1.59.2] – 2026-12-06
 
 ### Geändert

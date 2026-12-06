@@ -483,7 +483,7 @@ function warnings(loc,w,z,addScu){const out=[]; const wa=WA[w];
 function fillBar(s,loc){const c=cap(s), u=used(loc), top=Math.max(c.max,u,1);
   const pct=Math.min(100,u/top*100), mark=c.base/top*100, over=u>c.base;
   return `<div class="lb-fill" role="img" aria-label="${nf(u)} / ${nf(c.base)} SCU"><i class="${over?'over':''}" style="width:${pct}%"></i>${c.max>c.base?`<s style="left:${mark}%"></s>`:''}</div>
-    <div class="lb-scu">${nf(u)} / ${nf(c.base)} SCU${over?` · <span class="lb-ow">⚠ ${T('überladen','overloaded')} +${nf(u-c.base)}</span>`:''}${s.ov&&!over?` · ${T('Überladen an','overload on')} (+${s.op||33} %)`:''}</div>`;}
+    <div class="lb-scu">${nf(u)} / ${nf(c.base)} SCU${SH[s.t]?.su!=null?` <span title="${T('Laderaum aus den Spieldaten (von FleetYards bestätigt); UEX meldet einen anderen Wert','Cargo from the game data (confirmed by FleetYards); UEX reports a different value')}">(UEX: ${nf(SH[s.t].su)})</span>`:''}${over?` · <span class="lb-ow">⚠ ${T('überladen','overloaded')} +${nf(u-c.base)}</span>`:''}${s.ov&&!over?` · ${T('Überladen an','overload on')} (+${s.op||33} %)`:''}</div>`;}
 function renderShips(){const box=$l('ships');
   box.innerHTML=S.ships.length?S.ships.map(s=>{const loc='s:'+s.id;
     return `<button type="button" class="lb-ship" data-loc="${loc}" aria-current="${S.sel===loc}"><b>${esc(s.n)}</b><small>${esc(SH[s.t]?.n||'?')}</small>${itemFlag(loc)}${S.notes[loc]?memoFlag():''}${merkFlag(loc)}${fillBar(s,loc)}</button>`}).join('')
@@ -571,7 +571,7 @@ function noPhone(){try{return typeof HY==='undefined';}catch(e){return false;}}
 function render(){const sys=$l('sys'), cur=sys.value; $l('handy').hidden=noPhone();
   sys.innerHTML=`<option value="">${T('alle Systeme','all systems')}</option>`+[...new Set(M.places.map(p=>p.sys))].map(x=>`<option${x===cur?' selected':''}>${esc(x)}</option>`).join('');
   $l('wlist').innerHTML=M.wares.map(w=>`<option value="${esc(w.n)}">`).join('');
-  $l('slist').innerHTML=M.ships.map(s=>`<option value="${esc(s.n)}">${s.scu} SCU</option>`).join('');
+  $l('slist').innerHTML=M.ships.map(s=>`<option value="${esc(s.n)}">${s.scu} SCU${s.su!=null?` (UEX ${s.su})`:''}</option>`).join('');
   renderShips(); renderPlaces(); renderMid(); renderLog(); renderFound(); storeInfo(); renderInbox(); $l('undo').disabled=!UNDO.length; itemLists(); if(MODE!=='items') itemsHere();
   const all=worth(S.stock), scu=S.stock.reduce((a,p)=>a+p.z*p.n,0);
   $l('total').innerHTML=scu?`${T('Gesamt','Total')}: ${nf(scu)} SCU${all.known?` · ≈ ${nf(all.v)} aUEC`:''}`:'';}

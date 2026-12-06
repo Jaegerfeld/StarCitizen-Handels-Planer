@@ -1,0 +1,11 @@
+{
+  "_hinweis": "Berichtigungstabelle Laderaum (SCU). Nur Schiffe, bei denen die Spieldaten (Frachtgitter der Standardausstattung in Game2.dcb, Innenmaß / 1,25³ m³) UND FleetYards.net denselben Wert nennen und UEX abweicht. Gilt nur für den genannten Patch; bei anderem Patch setzt der Bau die Berichtigung aus. Von Hand gepflegt, Konzept: Hilfe + Tipps/Schiffskauf-Planer/Konzept_FleetYards_Gegenprobe_2026-12-06.md.",
+  "patch": "4.10.3",
+  "stand": "2026-12-06",
+  "schiffe": [
+    {"uex_id": 14, "name": "Crusader A2 Hercules Starlifter", "klasse": "CRUS_Starlifter_A2", "scu": 216, "uex_scu": 234,
+     "beleg": "Game2.dcb: CRUS_Starlifter_CargoGrid_Small_A2 = 216 SCU; FleetYards.net: 216"},
+    {"uex_id": 127, "name": "Drake MULE", "klasse": "DRAK_Mule", "scu": 1, "uex_scu": 2,
+     "beleg": "Game2.dcb: DRAK_Mule_CargoGrid_Rear = 1 SCU; FleetYards.net: 1"}
+  ]
+}
