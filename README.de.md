@@ -45,7 +45,12 @@ Preise, die du selbst an der Handelskonsole abgelesen hast, kommen über den [SC
 
 - Waren, Shops, Preise: **star-head.de** (API `commodity`, `shop`, `shopitem/price`, `celestialobject`, `location`)
 - Fracht-Logbuch (Orte mit Frachtaufzug, Waren, Schiffe mit Laderaum): **UEX** (API 2.0 `terminals`, `commodities`, `vehicles`)
+- Lagerwert (Shop-Preise der Gegenstände): **Star Citizen Wiki API** (`items`, mit den UEX-Angeboten)
+- Ruf, Waren-Kennungen, Gegenstandskatalog: **Spieldaten von Star Citizen** (`Data.p4k` → `Game2.dcb`, `global.ini`; nur Zahlen, Kennungen und Namen)
+- Deutsche Rangnamen und Zuordnung Organisation → Leiter: **deutsche Community-Übersetzung** der `global.ini` (SC-Deutsch), Ruf-Leitern ergänzend von **sc-market.space**
+- Bibliotheken zur Laufzeit: **tesseract.js** (Texterkennung im Ruf-Abgleich) und **qrcode-generator** (Handy-QR) von jsDelivr, Schriften von Google Fonts
+- Alles mit Bedingungen: [QUELLEN.md](QUELLEN.md)
 
 ## Lizenz
 
-BSD-3-Clause, siehe `LICENSE`. Inoffizielles Fan-Projekt, nicht mit Cloud Imperium Games verbunden. Star Citizen® ist eine Marke von CIG.
+BSD-3-Clause, siehe `LICENSE`. Inoffizielle Fan-Seite, nicht mit Cloud Imperium Games verbunden; Spielinhalte © CIG. Star Citizen® ist eine Marke von CIG.
