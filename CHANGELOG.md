@@ -2,6 +2,15 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.59.0] – 2026-12-06
+
+### Neu
+- **Ruf-Reiter: „Schnellster Weg zu …“ (V2 aus dem Konzept Ruf v2).** Die aufgeklappte Karte einer abgeglichenen Organisation nennt bis zu drei freigeschaltete Aufträge mit dem meisten Ruf auf ihrer Leiter und wie viele Abschlüsse ungefähr bis zum nächsten Rang nötig sind („≈ 5×“). Gerechnet wird mit dem niedrigsten Wert der Spanne (Werte unterscheiden sich je System) und dem Faktor der Karte; geteilte Aufträge zählen dabei voll. Aufträge aus den geladenen Logs tragen „schon n× geflogen“, Abzüge bei anderen Organisationen die bekannte ⚠-Warnung. Aufträge ohne Mindeststufe in den Spieldaten sind mit ✱ markiert; darunter sind auch Ereignis-Aufträge, die es nur zeitweise gibt (z. B. XenoThreat bei den Headhunters). Ohne Abgleich steht dort ein Hinweis, beim höchsten Rang nichts.
+
+### Bekannt
+- Wie lange ein Auftrag dauert, weiß das Werkzeug nicht; „schnell“ heißt hier: wenige Abschlüsse.
+- Ob ein Auftrag gerade im Spiel angeboten wird, steht nicht in den Daten. Geprüft mit Kopien von Roberts letzten 25 Logs und Probe-Abgleichen im Browser (DE, EN, Handybreite), nicht im Spiel.
+
 ## [1.58.0] – 2026-12-05
 
 ### Geändert

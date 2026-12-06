@@ -252,6 +252,12 @@ RF_CSS = r"""
   #view-rep .rf-guild>summary small{font-size:12.5px;color:var(--muted)}
   #view-rep .rf-guild>summary .rf-gd{flex-basis:100%;margin-left:26px}
   #view-rep .rf-toggle.off{opacity:.55;cursor:not-allowed}
+  #view-rep .rf-fast{margin:10px 0 0;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 8px 8px 0;padding:6px 10px}
+  #view-rep .rf-fast h4{margin:0 0 4px;font-family:var(--disp);font-size:14px}
+  #view-rep .rf-fast ol{margin:0;padding:0 0 0 20px}
+  #view-rep .rf-fast li{font-size:13px;padding:3px 0;border-bottom:1px solid var(--line)}
+  #view-rep .rf-fast li:last-child{border-bottom:0}
+  #view-rep .rf-fast .rf-n{font-weight:600;white-space:nowrap}
   #view-rep .rf-lvl{margin:10px 0 0;border-left:4px solid var(--line);padding:2px 0 2px 10px}
   #view-rep .rf-lvl h4{margin:0 0 4px;font-family:var(--disp);font-size:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
   #view-rep .rf-lvl.done{border-left-color:var(--ok)}
@@ -691,6 +697,22 @@ function overview(o,est){const groups=byRank(o); if(!groups.length) return '';
     return `<div class="rf-lvl${cls}"><h4>${esc(rank)} <small>· ${g.list.length}</small>${tag}</h4><ul>${items}</ul></div>`;}).join('');
   const hint=mid==null?`<p class="rf-meta">${T('Nach dem ersten Abgleich siehst du hier, was freigeschaltet ist und was als Nächstes kommt.','After the first alignment you see here what is unlocked and what comes next.')}</p>`:'';
   return `<details data-ov="${esc(o)}"${OVOPEN.has(o)?' open':''}><summary>${T('Missionen nach Rufstufe','Missions by rank')} (${n})</summary>${hint}${html}</details>`;}
+// V2 (Konzept Ruf v2): fastest way to the next rank – the unlocked missions of the organisation's own ladder with the
+// most reputation per mission, at most three; the number of completions to the next rank uses the card's factor and
+// the lowest value of the range (values differ per system). The tool does not know how long a mission takes.
+function fastest(o,est){if(!est.cal) return `<p class="rf-meta">${T('Nach dem ersten Abgleich steht hier, welche Aufträge dich am schnellsten zum nächsten Rang bringen.','After the first alignment you see here which missions take you to the next rank fastest.')}</p>`;
+  const mid=(est.lo+est.hi)/2, [,next]=band(o,mid); if(!next) return '';
+  const need=Math.max(0,next[0]-mid), f=est.fac.f, flown={};
+  for(const m of est.mine) if(m.res==='Complete') flown[normT(m.title)]=(flown[normT(m.title)]||0)+1;
+  const cand=[]; for(const g of byRank(o)){if(g.msc||(g.min!=null&&g.min>mid)) continue;
+    for(const x of g.list) if(!x.ps&&x.lo>0) cand.push(Object.assign({nomin:g.min==null},x));}
+  cand.sort((a,b)=>b.lo-a.lo||b.hi-a.hi||a.title.localeCompare(b.title));
+  const top=cand.slice(0,3), head=T(`Schnellster Weg zu ${esc(shortRank(o,next[1]))}`,`Fastest way to ${esc(shortRank(o,next[1]))}`)+` <small>· ${T(`noch ≈ ${fmt(need)} XP`,`≈ ${fmt(need)} XP to go`)}</small>`;
+  if(!top.length) return `<div class="rf-fast"><h4>${head}</h4><p class="rf-meta">${T('Für deine Stufe kennt die Tabelle keinen freigeschalteten Auftrag mit Ruf auf dieser Leiter.','For your rank the table knows no unlocked mission with reputation on this ladder.')}</p></div>`;
+  const items=top.map(x=>{const n=Math.max(1,Math.ceil(need/(x.lo*f))), k=flown[normT(x.title)]||0;
+    return `<li><span class="rf-n">≈ ${n}×</span> ${esc(prettyT(x.title))}${x.nomin?' ✱':''} <small>· ${x.lo===x.hi?fmt(x.lo):fmt(x.lo)+'–'+fmt(x.hi)} XP${k?` · ${T(`schon ${k}× geflogen`,`flown ${k}× already`)}`:''}</small>${x.pen.map(p=>`<span class="rf-tag fail">⚠ ${T(`kostet Ruf bei ${esc(p[0])} (${fmt(p[1])})`,`costs reputation with ${esc(p[0])} (${fmt(p[1])})`)}</span>`).join('')}</li>`;}).join('');
+  const star=top.some(x=>x.nomin)?' '+T('✱ Ohne Mindeststufe in den Spieldaten; darunter sind auch Ereignis-Aufträge, die es nur zeitweise gibt.','✱ No minimum rank in the game data; some of these are event missions that only run for a while.'):'';
+  return `<div class="rf-fast"><h4>${head}</h4><ol>${items}</ol><p class="rf-meta">${T(`Gezählt sind Abschlüsse mit dem niedrigsten Wert und Faktor ${f.toFixed(2).replace('.',',')}; geteilte Aufträge bringen weniger. Wie lange ein Auftrag dauert, weiß das Werkzeug nicht.`,`Counted as completions at the lowest value and factor ${f.toFixed(2)}; shared missions give less. The tool does not know how long a mission takes.`)}${star}</p></div>`;}
 const OVOPEN=new Set();
 // Read the needed descriptions from the player's global.ini once (only keys of the table).
 // From the file in the loaded folder (and keep its texts), else the texts saved from a picked file.
@@ -824,7 +846,7 @@ function card(o,list,st){const est=estimate(o,list,st), os=orgState(st,o), isOpe
   const guess=ladderGuess(o)?`<p class="rf-meta"><span class="est">${T('Rangleiter nicht bekannt – Auftragnehmer-Stufen angenommen.','Rank ladder unknown – contractor ranks assumed.')}</span></p>`:'';
   const icon=est.cal?rankBadge(o,(est.lo+est.hi)/2):badge(0,'later',26);
   return `<article class="rf-org${os.fav?' fav':''}${isOpen?' open':''}" data-org="${esc(o)}" style="--gc:${gCol(o)}"><div class="rf-top" data-top="${esc(o)}"><div class="rf-head">${icon}<h3 title="${esc(o)}">${esc(o)}</h3>${star}${tog}</div>${top}</div>`
-    +`<div class="rf-more"${isOpen?'':' hidden'}>${body}${guess}${acts}${OPEN===o&&!OPENSC?form(o,est):''}${sec}${det}${overview(o,est)}</div></article>`;}
+    +`<div class="rf-more"${isOpen?'':' hidden'}>${body}${guess}${acts}${OPEN===o&&!OPENSC?form(o,est):''}${sec}${fastest(o,est)}${det}${overview(o,est)}</div></article>`;}
 const EXP=new Set();   // organisations whose card is unfolded (kept while the page is open)
 // One row of the list view (aligned organisations); a click unfolds it into the full card.
 function row(o,list,st){const est=estimate(o,list,st), os=orgState(st,o), mid=(est.lo+est.hi)/2, b=bar(o,est);
