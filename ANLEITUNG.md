@@ -98,6 +98,7 @@ Kurz und mit Schema: [Guide „Telemetrie & Fracht-Logbuch“](https://jaegerfel
 - Der **Name der Ware** (gepunktet unterstrichen) und **alle Verkaufsorte ↗** springen zu **Alle Waren**: Suche auf diese Ware, ihre Zeile aufgeklappt mit allen Kauf- und Verkaufsorten. Waren ohne Handelspreise (z. B. Rohstoffe, die kein Terminal handelt) haben keinen Link.
 - Sichere dein Logbuch mit **Export JSON** und lies es mit **JSON einlesen** wieder ein. **Export XLSX** erzeugt eine Excel-Datei.
 - In Chrome und Edge legt **Speicherort …** das Logbuch zusätzlich in eine Datei, z. B. auf einem USB-Stick.
+- **🗑 Fracht: alles löschen …** bzw. **🗑 Inventar: alles löschen …** (je nach Modus) leert die ganze Fracht oder das ganze Inventar. Ein Dialog fragt vorher nach. Rückgängig geht, solange die Seite offen bleibt; sichere vorher mit **Export JSON**.
 - **☆ Als Favorit merken** stellt einen Ort direkt nach der Homebase in alle Ortslisten.
 - **🚀 Schiffe hier** am gewählten Ort: Mit **Schiff hier abstellen** merkst du dir, wo ein Schiff steht (jedes Schiff der Flotte); bei Frachtschiffen geht das auch in ihrer Ansicht unter **Steht an**.
 - **🏠 Als Homebase merken** am gewählten Ort stellt diesen Ort in allen Ortslisten und Zielauswahlen an den Anfang. **Homebase aufheben** nimmt das zurück.
