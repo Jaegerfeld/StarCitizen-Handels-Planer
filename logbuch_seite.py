@@ -3,7 +3,7 @@
 # Repository:     https://github.com/Jaegerfeld/StarCitizen-Handels-Planer
 # KI-Unterstützung: Erstellt mit Unterstützung von Claude (Anthropic)
 # Erstellt:       18.11.2026
-# Geändert:       02.12.2026
+# Geändert:       07.12.2026
 # Lizenz:         BSD-3-Clause (siehe LICENSE)
 #
 # Fachliche Funktion:
@@ -41,6 +41,11 @@
 #   nennt, schätzt das Logbuch aus der Menge; fragen nur mit „Kistengrößen
 #   abfragen“ (seit 1.55.0). Konzept: Hilfe + Tipps/
 #   Fracht-Logbuch/Konzept_Logbuch_aus_dem_Log.md (L1–L6, 30.11.2026).
+#   Was überwacht wird (seit 1.61.0): Im Inventar wählt der Spieler, welche
+#   Arten und Unterarten (aus dem Katalog) aus dem Log übernommen werden, dazu
+#   das Merkmal Wikelo; ersetzt den Schalter „nur Wichtiges“. Auslagern zählt
+#   nach Bestand, gemischte Ereignisse übernehmen nur den überwachten Teil.
+#   Konzept: Hilfe + Tipps/Fracht-Logbuch/Konzept_Inventar_Ueberwachung.md.
 # =============================================================================
 """HTML, CSS and JS fragments of the "Fracht-Logbuch" tab, inserted by the page builder."""
 
@@ -155,7 +160,7 @@ LB_CSS = r"""
   @media (max-width:760px){#view-ledger .lb-itab .note-col{display:none}}
   #view-ledger .lb-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 6px}
   #view-ledger .lb-inbox{border:1px solid var(--line);border-radius:10px;background:var(--panel2);padding:10px 12px;margin:0 0 10px}
-  #view-ledger .lb-inbox[hidden],#view-ledger.lb-items-on .lb-inbox{display:none}
+  #view-ledger .lb-inbox[hidden],#view-ledger.lb-items-on #lb-inbox{display:none}
   #view-ledger .lb-inbox.quiet{background:none;padding:6px 12px;color:var(--muted)}
   #view-ledger .lb-ibh{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
   #view-ledger .lb-ibh>span{flex:1 1 320px}
@@ -173,6 +178,21 @@ LB_CSS = r"""
   #view-ledger .lb-quiet{background:none;border:none;color:var(--muted);text-decoration:underline;cursor:pointer;min-height:40px;padding:0 6px;font:inherit;font-size:13px}
   #view-ledger .lb-auto{display:inline-flex;gap:6px;align-items:center;min-height:44px;cursor:pointer}
   #view-ledger .lb-auto input{width:20px;height:20px}
+  #view-ledger .lb-iun{color:var(--muted)}
+  #view-ledger .lb-wsum{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;flex-basis:100%;font-size:13px;color:var(--muted)}
+  #view-ledger .lb-wsum .btn{min-height:44px}
+  #view-ledger .lb-watch{flex-basis:100%;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:10px 12px;margin-top:6px}
+  #view-ledger .lb-watch h4{margin:0 0 4px;font-size:14px}
+  #view-ledger .lb-wpre{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;margin:0 0 6px}
+  #view-ledger .lb-wpre label,#view-ledger .lb-wart,#view-ledger .lb-wua{display:inline-flex;gap:6px;align-items:center;min-height:44px;cursor:pointer}
+  #view-ledger .lb-watch input{width:20px;height:20px;flex:none}
+  #view-ledger .lb-wgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:4px 18px}
+  #view-ledger .lb-wblk h5{margin:8px 0 0;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  #view-ledger .lb-wrow{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px}
+  #view-ledger .lb-wart small,#view-ledger .lb-wua small{color:var(--muted)}
+  #view-ledger .lb-wsub{display:flex;flex-direction:column;padding-left:28px;flex-basis:100%}
+  #view-ledger .lb-wexp{min-height:44px;min-width:44px}
+  #view-ledger .lb-whint{font-size:12px;color:var(--muted);margin:8px 0 0}
   #view-ledger .lb-ibf{display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap}
   #view-ledger .lb-bar .btn{min-height:44px}
   #view-ledger .lb-sp{flex:1}
@@ -315,11 +335,23 @@ const cleanFav=a=>Array.isArray(a)?[...new Set(a.filter(h=>cleanHome(h)))]:[];
 const cleanAt=o=>{const out={}; if(o&&typeof o==='object') for(const k in o){const v=o[k]; if(v&&cleanHome(v.l)) out[String(k)]={l:v.l,t:typeof v.t==='string'?v.t:''};} return out;};
 // Trades from the log: on = from when they are offered (switch-on time), auto = take ready ones without asking,
 // done = keys taken over ('u') or dropped ('x'); keys older than 120 days are forgotten (they are past "on" anyway).
-// box: what each SCU box holds (from the log) and in which storage it was counted; fok: hide consumables.
+// box: what each SCU box holds (from the log) and in which storage it was counted; watch: what is watched (see cleanWatch).
 const cleanBox=o=>{const out={}; if(!o||typeof o!=='object') return out; for(const id of Object.keys(o).slice(-60)){const b=o[id]; if(!b||typeof b!=='object') continue;
   const it={}; if(b.it&&typeof b.it==='object') for(const c in b.it) if(b.it[c]>0) it[c]=Math.floor(b.it[c]); out[String(id)]={c:String(b.c||''),it,l:cleanHome(b.l)?b.l:null};} return out;};
 // sz: ask for the container sizes of a buy when the log does not name them (off by default since 1.55.0).
-const cleanLg=o=>{const out={on:null,auto:false,done:{},inv:{},box:{},fok:true,sz:false}; if(!o||typeof o!=='object') return out; out.box=cleanBox(o.box); out.fok=o.fok!==false; out.sz=o.sz===true;
+// watch: what the inventory takes from the log (since 1.61.0, replaces fok): preset p and, for 'eigen', the rules r.
+/* What is watched: a list of rules, each {wo:'global', art, ua (sub-kind), m:'wikelo' or k (catalogue key), an}.
+   Today only 'global' and art/ua/m are set; places (wo:'ort:…') and single items (k) are kept for later.
+   Presets: 'alles' = no rule (all on), 'wichtig' = the old "important only" switch. Konzept:
+   Hilfe + Tipps/Fracht-Logbuch/Konzept_Inventar_Ueberwachung.md (07.12.2026). */
+const WPRE={alles:[],wichtig:[{wo:'global',art:'5',an:false},{wo:'global',art:'6',an:false},{wo:'global',art:'1',ua:'Granate',an:false},
+  {wo:'global',art:'2',ua:'Magazin',an:false},{wo:'global',art:'7',ua:'Hacking-/Zugangschip',an:false}]};
+const cleanRule=q=>{if(!q||typeof q!=='object') return null; const r={wo:typeof q.wo==='string'?q.wo:'global',an:q.an!==false};
+  if(typeof q.k==='string') r.k=q.k.toLowerCase(); else if(q.m==='wikelo') r.m='wikelo'; else if(typeof q.art==='string'){r.art=q.art; if(typeof q.ua==='string') r.ua=q.ua;} else return null; return r;};
+// Without a stored choice: the old switch "important only" (fok, on by default) becomes the preset 'wichtig', off becomes 'alles'.
+const cleanWatch=(o,fok)=>{if(!o||typeof o!=='object') return {v:1,p:fok?'wichtig':'alles',r:[]};
+  const p=['alles','wichtig','eigen'].includes(o.p)?o.p:'wichtig'; return {v:1,p,r:p==='eigen'&&Array.isArray(o.r)?o.r.map(cleanRule).filter(Boolean).slice(0,500):[]};};
+const cleanLg=o=>{const out={on:null,auto:false,done:{},inv:{},box:{},watch:{v:1,p:'wichtig',r:[]},sz:false}; if(!o||typeof o!=='object') return out; out.box=cleanBox(o.box); out.watch=cleanWatch(o.watch,o.fok!==false); out.sz=o.sz===true;
   if(typeof o.on==='string') out.on=o.on; out.auto=!!o.auto; const lim=new Date(Date.now()-120*864e5).toISOString();
   // Inventory: item events count from ion on (set when they arrived, so older ones do not flood in); inv: storage
   // number of the game -> ledger place, confirmed once by the player.
@@ -680,10 +712,30 @@ function boxSync(){const o=logItems(); if(!o||!S.lg.on) return false; const from
     if(e.kind==='boxat'){const b=boxOf(e.box); if(e.cls) b.c=e.cls; const l=invPlace(e);
       if(l&&b.l===l||!boxList(b).length){if(l) b.l=l; S.lg.done[e.k]='u'; ch=true;}}}
   if(ch) save(); return ch;}
-// Consumables (ammunition, food, medicine): with fok on, the box leaves them out; the important items stay.
-const isCons=c=>{const x=kItem(c); return !!x&&(x[3]==='essen'||(x[3]==='waffe'&&/^(Magazine|Grenade)$/.test(x[4]||'')));};
-const iImportant=e=>e.kind==='boxat'?boxList(S.lg.box[e.box]||{it:{}}).some(([c])=>!isCons(c)):e.u>0||e.it.some(([c])=>!isCons(c));
-const iShown=()=>{const l=iPending(); return S.lg.fok&&KAT?l.filter(iImportant):l;};
+/* ---------- what is watched (since 1.61.0) ---------- */
+// The rules in force: the preset's or the player's own. The most specific matching rule decides: item (k) before
+// Wikelo before sub-kind before kind; no rule = watched. Wikelo "on" thus beats a kind that is off (Robert's example:
+// ship components and Wikelo items only), a rule for the single item beats Wikelo.
+const wRules=()=>S.lg.watch.p==='eigen'?S.lg.watch.r:WPRE[S.lg.watch.p]||[];
+function wRank(q,x,noWik){if(q.wo!=='global') return -1;
+  if(q.k) return q.k===String(x[0]).toLowerCase()?4:-1;
+  if(q.m) return !noWik&&x[9]?3:-1;
+  if(q.ua!=null) return q.art===x[7]&&q.ua===x[8]?2:-1;
+  return q.art===x[7]?1:-1;}
+function wOn(x,noWik){let best=null, rk=-1; for(const q of wRules()){const r=wRank(q,x,noWik); if(r>rk){rk=r; best=q;}} return best?best.an:true;}
+// An item from the log: unknown to the catalogue (new patch content, old catalogue) counts as watched, so it never vanishes.
+const watched=c=>{const x=kItem(c); return !x||x.length<10||wOn(x,false);};
+// Whether an event is offered: something watched in it, stacks without a name (what they are is unknown), and when
+// taking out, also anything that is in the inventory at that place (E3: the stock decides, so it stays right).
+function iRelevant(e){
+  if(e.kind==='boxat'){const it=boxList(S.lg.box[e.box]||{it:{}}); return !it.length||it.some(([c])=>watched(c));}
+  if(e.u>0||e.it.some(([c])=>watched(c))) return true;
+  if(e.kind!=='out') return false; const l=invPlace(e)||(e.pl&&PL[e.pl]?'p:'+e.pl:null);
+  return !l||e.it.some(([c])=>haveAt(l,c)>0);}
+const iShown=()=>{const l=iPending(); return KAT?l.filter(iRelevant):l;};
+// Items of an event split into watched and not watched (the latter are named, not taken over).
+const iSplit=it=>{const a=[], b=[]; for(const p of it) (watched(p[0])?a:b).push(p); return [a,b];};
+const unTxt=b=>b.length?T(`nicht überwacht: ${b.map(([c,n])=>`${n}× ${clsName(c)}`).join(', ')}`,`not watched: ${b.map(([c,n])=>`${n}× ${clsName(c)}`).join(', ')}`):'';
 // Stock at a place for picking what an elevator order took out (the log gives only the count): key -> name.
 const stockAt=l=>{const m=new Map(); for(const y of S.items) if(y.l===l&&y.k&&!m.has(y.k.toLowerCase())) m.set(y.k.toLowerCase(),[y.k,y.n]); return [...m.values()];};
 // Picked items of an event as [[class,n]] (choice '-' = not in the inventory, nothing taken off).
@@ -709,9 +761,11 @@ function iState(e){const ed=IED[e.k]||{}, need=[]; let l=ed.l||null, sug=null;
 function iApply(e,st){if(e.inv&&st.l&&!S.lg.inv[e.inv]) S.lg.inv[e.inv]=st.l;  // learn the storage number on taking over
   if(e.kind==='boxat'){const b=boxOf(e.box), it=boxList(b), txt=it.map(([c,n])=>`${n}× ${clsName(c)}`).join(', ');
     if(b.l&&b.l!==st.l) for(const [c,n] of it){let rest=n; for(const y of S.items.filter(y=>y.l===b.l&&String(y.k||'').toLowerCase()===c.toLowerCase())){const d=Math.min(y.c,rest); y.c-=d; rest-=d; if(!rest) break;}}
-    for(const [c,n] of it){const y=S.items.find(y=>y.l===st.l&&String(y.k||'').toLowerCase()===c.toLowerCase()&&!y.q); if(y) y.c+=n; else S.items.push({l:st.l,n:clsName(c),k:c,c:n});}
+    const [wa,wb]=KAT?iSplit(it):[it,[]];
+    for(const [c,n] of wa){const y=S.items.find(y=>y.l===st.l&&String(y.k||'').toLowerCase()===c.toLowerCase()&&!y.q); if(y) y.c+=n; else S.items.push({l:st.l,n:clsName(c),k:c,c:n});}
     S.items=S.items.filter(y=>y.c>0); b.l=st.l; S.lg.done[e.k]='u';
-    log(T(`Aus dem Log: ${boxName(b.c)} im Lager ${locName(st.l)}, Inhalt übernommen: ${txt}`,`From the log: ${boxName(b.c)} in storage ${locName(st.l)}, content taken over: ${txt}`)); return;}
+    const wt=wb.length?wa.map(([c,n])=>`${n}× ${clsName(c)}`).join(', ')||'–':txt;
+    log(T(`Aus dem Log: ${boxName(b.c)} im Lager ${locName(st.l)}, Inhalt übernommen: ${wt}`,`From the log: ${boxName(b.c)} in storage ${locName(st.l)}, content taken over: ${wt}`)+(wb.length?' · '+unTxt(wb)+T(' (nicht ins Inventar)',' (not into the inventory)'):'')); return;}
   for(const id of iBoxPicks(e)) if(S.lg.box[id]) S.lg.box[id].l=null;
   if(e.bx) boxAdd(boxOf(e.bx),e.it,e.kind==='in'?-1:1);
   const l=st.l, all=iAll(e), unk=e.u>0?((IED[e.k]||{}).p||[]).filter(c=>c==='-').length:0;
@@ -721,11 +775,12 @@ function iApply(e,st){if(e.inv&&st.l&&!S.lg.inv[e.inv]) S.lg.inv[e.inv]=st.l;  /
     S.items=S.items.filter(y=>y.c>0);
     log(T(`Aus dem Log: ausgelagert ${txt} ← ${locName(l)}${e.via==='aufzug'?' (Frachtaufzug)':''}`,`From the log: taken out ${txt} ← ${locName(l)}${e.via==='aufzug'?' (freight elevator)':''}`));}
   else if(st.bag) log(T(`Aus dem Log: gekauft ${txt} für ${nf(e.v)} aUEC, getragen (nicht im Lager)`,`From the log: bought ${txt} for ${nf(e.v)} aUEC, carried (not in storage)`));
-  else{const each=e.kind==='buy'&&e.v&&e.it[0]?Math.round(e.v/Math.max(1,e.it[0][1])):0;
-    for(const [c,n] of e.it){const y=S.items.find(y=>y.l===l&&String(y.k||'').toLowerCase()===c.toLowerCase()&&!y.q);
+  else{const each=e.kind==='buy'&&e.v&&e.it[0]?Math.round(e.v/Math.max(1,e.it[0][1])):0, [wa,wb]=KAT?iSplit(e.it):[e.it,[]];
+    for(const [c,n] of wa){const y=S.items.find(y=>y.l===l&&String(y.k||'').toLowerCase()===c.toLowerCase()&&!y.q);
       if(y){y.c+=n; if(each) y.bp=each;} else S.items.push({l,n:clsName(c),k:c,c:n,...(each?{bp:each}:{})});}
-    log(e.kind==='buy'?T(`Aus dem Log: gekauft ${txt} → ${locName(l)} für ${nf(e.v)} aUEC`,`From the log: bought ${txt} → ${locName(l)} for ${nf(e.v)} aUEC`)
-      :T(`Aus dem Log: eingelagert ${txt} → ${locName(l)}`,`From the log: stored ${txt} → ${locName(l)}`));}
+    const wt=wb.length?wa.map(([c,n])=>`${n}× ${clsName(c)}`).join(', ')||'–':txt;
+    log((e.kind==='buy'?T(`Aus dem Log: gekauft ${wt} → ${locName(l)} für ${nf(e.v)} aUEC`,`From the log: bought ${wt} → ${locName(l)} for ${nf(e.v)} aUEC`)
+      :T(`Aus dem Log: eingelagert ${wt} → ${locName(l)}`,`From the log: stored ${wt} → ${locName(l)}`))+(wb.length?' · '+unTxt(wb)+T(' (nicht ins Inventar)',' (not into the inventory)'):''));}
   S.lg.done[e.k]='u';}
 function iTake(list,auto){if(!list.some(e=>!iState(e).need.length)) return false;
   // In time order, each checked against the stock as the ones before left it (stored, then taken out again).
@@ -734,13 +789,13 @@ function iTake(list,auto){if(!list.some(e=>!iState(e).need.length)) return false
   toastUndo((auto?T('Automatisch aus dem Log übernommen: ','Taken over from the log automatically: '):T('Aus dem Log übernommen: ','Taken over from the log: '))+`${go.length} ${T(go.length===1?'Bewegung':'Bewegungen',go.length===1?'movement':'movements')}`); return true;}
 function iAuto(){if(!S.lg.on) return false; const ch=boxSync(); if(!S.lg.auto) return false; return iTake(iShown(),true)||(ch&&false);}
 function iRow(e,st){const k=esc(e.k), icon={buy:'🛒',in:'⬇',out:'⬆',boxat:'📦'}[e.kind];
-  if(e.kind==='boxat'){const b=S.lg.box[e.box]||{it:{}}, items=boxList(b).map(([c,n])=>`${nf(n)}× ${esc(clsName(c))}`).join(', ');
+  if(e.kind==='boxat'){const b=S.lg.box[e.box]||{it:{}}, items=boxList(b).map(([c,n])=>KAT&&!watched(c)?`<span class="lb-iun">${nf(n)}× ${esc(clsName(c))} (${T('nicht überwacht','not watched')})</span>`:`${nf(n)}× ${esc(clsName(c))}`).join(', ');
     const inv=st.need.includes('inv')?`<label>${T(`Lager Nr. ${esc(e.inv)} – welche Station?`,`Storage no. ${esc(e.inv)} – which station?`)}<select data-iinvsel="${k}"><option value="">${T('bitte wählen','please choose')}</option>${placeOptions((IED[e.k]||{}).s||st.sug)}</select></label><button type="button" class="btn" data-iinv="${k}">✓ ${T('Merken','Remember')}</button>`:'';
     return `<li class="lb-tr"><div class="lb-trx"><small>${lgTime(e.t)}</small> <b>📦 ${T(`${boxName(b.c)} im Lager geöffnet`,`${boxName(b.c)} opened in storage`)}: ${items}</b>${st.l?' · '+esc(locName(st.l)):''}</div>
       <p class="lb-need">${T('Der Inhalt stammt aus dem Log (eingelegt, herausgenommen). Übernehmen zählt ihn in diesem Lager.','The content comes from the log (put in, taken out). Taking over counts it in this storage.')}${b.l&&st.l&&b.l!==st.l?' '+T(`Bisher gezählt in ${esc(locName(b.l))}, dort wird er abgezogen.`,`So far counted in ${esc(locName(b.l))}; it is taken off there.`):''}</p>${inv}
       <button type="button" class="btn" data-itake="${k}"${st.need.length?' disabled':''}>${T('Übernehmen','Take over')}</button><button type="button" class="lb-quiet" data-idrop="${k}">${T('Verwerfen','Drop')}</button></li>`;}
   const what=e.kind==='buy'?T('Kauf','Buy'):e.kind==='in'?T('Eingelagert','Stored'):e.via==='aufzug'?T('Ausgelagert (Frachtaufzug)','Taken out (freight elevator)'):T('Ausgelagert','Taken out');
-  const items=e.it.map(([c,n])=>`${nf(n)}× ${esc(clsName(c))}`).concat(e.u>0?[T(`${e.u} Stapel ohne Namen im Log`,`${e.u} ${e.u===1?'stack':'stacks'} without a name in the log`)]:[]).join(', ');
+  const un=e.kind!=='out'&&KAT, items=e.it.map(([c,n])=>un&&!watched(c)?`<span class="lb-iun" title="${esc(T('nicht überwacht: wird nicht ins Inventar übernommen','not watched: not taken into the inventory'))}">${nf(n)}× ${esc(clsName(c))} (${T('nicht überwacht','not watched')})</span>`:`${nf(n)}× ${esc(clsName(c))}`).concat(e.u>0?[T(`${e.u} Stapel ohne Namen im Log`,`${e.u} ${e.u===1?'stack':'stacks'} without a name in the log`)]:[]).join(', ');
   const where=st.l?' · '+esc(locName(st.l)):'', extra=e.kind==='buy'&&e.v?` · ${nf(e.v)} aUEC`:'';
   let inputs='';
   if(st.need.includes('inv')) inputs+=`<label>${T(`Lager Nr. ${esc(e.inv)} – welche Station?`,`Storage no. ${esc(e.inv)} – which station?`)}<select data-iinvsel="${k}"><option value="">${T('bitte wählen','please choose')}</option>${placeOptions((IED[e.k]||{}).s||st.sug)}</select></label><button type="button" class="btn" data-iinv="${k}">✓ ${T('Merken','Remember')}</button>`;
@@ -754,11 +809,57 @@ function iRow(e,st){const k=esc(e.k), icon={buy:'🛒',in:'⬇',out:'⬆',boxat:
 function iInboxHtml(){const o=logItems();
   if(!S.lg.on) return o&&o.ev.length?`<div class="lb-inbox quiet"><div class="lb-ibh"><span>📒 ${T('Der Reiter „Sitzungen“ erkennt Käufe im Laden sowie Ein- und Auslagern ins Stationslager im Game.log. Das Inventar kann sie dir zum Übernehmen anbieten, wie beim Fracht-Abgleich und mit demselben Schalter.','The “Sessions” tab recognises shop buys and storing into or taking out of a station storage in the game log. The inventory can offer them for you to take over, as with the cargo matching and with the same switch.')}</span><button type="button" class="btn pri" data-ilg="on">${T('Abgleich einschalten','Turn on')}</button></div></div>`:'';
   boxSync(); const all=iPending(), list=iShown(), hid=all.length-list.length;
-  const fok=`<label class="lb-auto"><input type="checkbox" data-ifok${S.lg.fok?' checked':''}> ${T('nur Wichtiges (ohne Munition, Essen, Medizin)','important only (no ammunition, food, medicine)')}</label>${hid?` <small>${T(`${hid} Verbrauchsgüter ausgeblendet`,`${hid} consumables hidden`)}</small>`:''}`;
+  const fok=wHtml(hid);
   if(!list.length) return `<div class="lb-inbox quiet"><div class="lb-ibh"><span>📒 ${T(`Abgleich mit dem Game.log an. Nichts Neues im Inventar${o?` (zuletzt gelesen ${hm(o.at)})`:''}.`,`Log matching on. Nothing new for the inventory${o?` (last read ${hm(o.at)})`:''}.`)}</span>${fok}</div></div>`;
   const st=list.map(iState), ready=st.filter(s=>!s.need.length).length;
   return `<div class="lb-inbox"><div class="lb-ibh"><h3>📒 ${T('Aus dem Log erkannt','Recognised in the log')} (${list.length})</h3><label class="lb-auto"><input type="checkbox" data-ilga${S.lg.auto?' checked':''}> ${T('automatisch übernehmen','take over automatically')}</label><button type="button" class="btn pri" data-ilg="all"${ready?'':' disabled'}>${T(`Alle übernehmen (${ready})`,`Take over all (${ready})`)}</button>${fok}</div>
     <ol>${list.map((e,i)=>iRow(e,st[i])).join('')}</ol><div class="lb-ibf"><button type="button" class="lb-quiet" data-ilg="drop">${T('alle verwerfen','drop all')}</button></div></div>`;}
+// The selection: a summary line (what is watched, how many events are hidden) and the panel to change it.
+let WOPEN=false; const WEXP=new Set();
+const WBLK=[['Ausrüstung','Equipment',['1','2','3','4','5','6','7']],['Schiff','Ship',['8','9','13']],
+  ['Ressourcen','Resources',['10a','10b','10c','10d','10e','10f']],['Sammeln & Sonstiges','Collecting & other',['11','12','S']]];
+let WIDX=null;  // kind -> {n, wik, ua: Map sub-kind -> count}, from the catalogue
+function wIdx(){if(WIDX||!KAT) return WIDX; WIDX=new Map();
+  for(const x of KAT.items){if(x.length<10) continue; let a=WIDX.get(x[7]); if(!a) WIDX.set(x[7],a={n:0,wik:0,ua:new Map()}); a.n++; if(x[9]) a.wik++; a.ua.set(x[8],(a.ua.get(x[8])||0)+1);}
+  return WIDX;}
+const artName=a=>KAT&&KAT.arten&&KAT.arten[a]?T(KAT.arten[a][0],KAT.arten[a][1]):a;
+const uaName=u=>u?(L()==='en'&&KAT&&KAT.unterarten&&KAT.unterarten[u]?KAT.unterarten[u]:u):T('ohne Unterart','no sub-kind');
+// State of a kind / sub-kind without Wikelo (what the boxes show): 1 on, 0 off, 0.5 partly.
+const uaOn=(a,u)=>wOn(['','','','','','','',a,u,0],true);
+function artState(a){const ix=wIdx(), m=ix&&ix.get(a); if(!m) return 1; let on=0; for(const u of m.ua.keys()) if(uaOn(a,u)) on++; return on===m.ua.size?1:on?0.5:0;}
+const wWik=()=>wRules().some(q=>q.wo==='global'&&q.m==='wikelo'&&q.an);
+function wSumTxt(){const ix=wIdx(); if(!ix) return ''; let full=0, part=0; for(const a of ix.keys()){const s=artState(a); if(s===1) full++; else if(s) part++;}
+  return T(`Überwacht: ${full} von ${ix.size} Arten`,`Watched: ${full} of ${ix.size} kinds`)+(part?T(`, ${part} teilweise`,`, ${part} partly`):'')+(wWik()?' + Wikelo':'');}
+function wHtml(hid){if(!KAT||!wIdx()||!wIdx().size) return '';
+  const pre={alles:T('Alles','Everything'),wichtig:T('Nur Wichtiges','Important only'),eigen:T('Eigene Auswahl','Own choice')}[S.lg.watch.p];
+  const sum=`<div class="lb-wsum"><span>👁 ${wSumTxt()} · ${pre}${hid?` · <b>${T(`${hid} ${hid===1?'Ereignis':'Ereignisse'} ausgeblendet (nicht überwacht)`,`${hid} ${hid===1?'event':'events'} hidden (not watched)`)}</b>`:''}</span>
+    <button type="button" class="btn" data-wopen aria-expanded="${WOPEN}">${WOPEN?T('Auswahl schließen','Close selection'):T('Auswahl ändern','Change selection')}</button></div>`;
+  return sum+(WOPEN?wPanel():'');}
+function wPanel(){const ix=wIdx(), p=S.lg.watch.p, wik=[...ix.values()].reduce((s,m)=>s+m.wik,0);
+  const radio=(v,de,en,tip)=>`<label title="${esc(tip)}"><input type="radio" name="lb-wpre" data-wpre="${v}"${p===v?' checked':''}> ${T(de,en)}</label>`;
+  const box=(attrs,st,label,n)=>`<input type="checkbox" ${attrs}${st===1?' checked':''}${st===0.5?' data-wpart':''}> ${label} <small>${nf(n)}${st===0.5?T(' · teilweise',' · partly'):''}</small>`;
+  const art=a=>{const m=ix.get(a); if(!m) return ''; const st=artState(a), subs=[...m.ua.entries()].sort((u,v)=>u[0].localeCompare(v[0])), many=subs.length>1, open=WEXP.has(a);
+    return `<div class="lb-wrow"><label class="lb-wart">${box(`data-wart="${esc(a)}"`,st,esc(artName(a)),m.n)}</label>${many?`<button type="button" class="lb-quiet lb-wexp" data-wexp="${esc(a)}" aria-expanded="${open}">${open?'▾':'▸'} ${T(`${subs.length} Unterarten`,`${subs.length} sub-kinds`)}</button>`:''}
+      ${many&&open?`<div class="lb-wsub">${subs.map(([u,n])=>`<label class="lb-wua">${box(`data-wua="${esc(u)}" data-wart2="${esc(a)}"`,uaOn(a,u)?1:0,esc(uaName(u)),n)}</label>`).join('')}</div>`:''}</div>`;};
+  return `<div class="lb-watch" role="group" aria-label="${esc(T('Was soll überwacht werden?','What should be watched?'))}"><h4>${T('Was soll aus dem Log ins Inventar kommen?','What should go from the log into the inventory?')}</h4>
+    <div class="lb-wpre">${radio('alles','Alles','Everything',T('Jeder erkannte Gegenstand wird angeboten.','Every recognised item is offered.'))}${radio('wichtig','Nur Wichtiges','Important only',T('Ohne Essen & Trinken, Medizin, Magazine, Granaten und Hacking-Chips.','Without food & drink, medicine, magazines, grenades and hacking chips.'))}${radio('eigen','Eigene Auswahl','Own choice',T('Was du unten anhakst.','What you tick below.'))}</div>
+    <label class="lb-wart"><input type="checkbox" data-wwik${wWik()?' checked':''}> ${T('Wikelo-Gegenstände immer überwachen','Always watch Wikelo items')} <small>${nf(wik)} ${T('im Katalog','in the catalogue')}${KAT.wikelo_stand?T(`, Rezepte Stand ${KAT.wikelo_stand}`,`, recipes as of ${KAT.wikelo_stand}`):''}</small></label>
+    <div class="lb-wgrid">${WBLK.map(([de,en,as])=>`<div class="lb-wblk"><h5>${T(de,en)}</h5>${as.map(art).join('')}</div>`).join('')}</div>
+    <p class="lb-whint">${T('Gilt für neue Ereignisse aus dem Log. Was schon im Inventar steht, bleibt. Auslagern wird angeboten, solange der Gegenstand dort im Inventar steht. Von Hand eintragen kannst du alles. Bauplan- und Wikelo-Planer sehen nur, was im Inventar steht.','Applies to new events from the log. What is in the inventory already stays. Taking out is offered as long as the item is in the inventory there. You can add anything by hand. The blueprint and Wikelo planners only see what is in the inventory.')}</p></div>`;}
+// A change of the selection: from now on the own choice, starting from the rules in force.
+function wSet(fn,text){snap(); const r=wRules().map(q=>({...q})); S.lg.watch={v:1,p:'eigen',r:fn(r)||r}; commit(text);}
+function wArt(a,on){wSet(r=>{const k=r.filter(q=>!(q.wo==='global'&&q.art===a)); if(!on) k.push({wo:'global',art:a,an:false}); return k;},
+  T(`Überwachung: ${artName(a)} ${on?'an':'aus'}`,`Watching: ${artName(a)} ${on?'on':'off'}`));}
+function wUa(a,u,on){wSet(r=>{const k=r.filter(q=>!(q.wo==='global'&&q.art===a&&q.ua===u)); const base=wOnRules(k,a); if(base!==on) k.push({wo:'global',art:a,ua:u,an:on}); return k;},
+  T(`Überwachung: ${artName(a)} · ${uaName(u)} ${on?'an':'aus'}`,`Watching: ${artName(a)} · ${uaName(u)} ${on?'on':'off'}`));}
+const wOnRules=(r,a)=>{const q=r.find(q=>q.wo==='global'&&q.art===a&&q.ua==null&&!q.k&&!q.m); return q?q.an:true;};
+function wWikSet(on){wSet(r=>{const k=r.filter(q=>!(q.wo==='global'&&q.m==='wikelo')); if(on) k.push({wo:'global',m:'wikelo',an:true}); return k;},
+  T(`Überwachung: Wikelo-Gegenstände ${on?'immer':'nicht extra'}`,`Watching: Wikelo items ${on?'always':'not extra'}`));}
+function wPreset(p){snap(); S.lg.watch={v:1,p,r:p==='eigen'?wRules().map(q=>({...q})):[]};
+  commit(T(`Überwachung: ${{alles:'Alles',wichtig:'Nur Wichtiges',eigen:'Eigene Auswahl'}[p]}`,`Watching: ${{alles:'everything',wichtig:'important only',eigen:'own choice'}[p]}`));}
+// After drawing: half-ticked kinds show as indeterminate; keep the focus on the box just used.
+function wAfter(focus){view.querySelectorAll('input[data-wpart]').forEach(i=>{i.indeterminate=true;}); if(focus) view.querySelector(focus)?.focus();}
+
 // New item events from the sessions tab (this page or another tab): take what is ready, else redraw.
 document.addEventListener('sc:logitems',()=>{if(!iAuto()&&MODE==='items') render();});
 window.addEventListener('storage',e=>{if(e.key===IKEY&&!iAuto()&&MODE==='items') render();});
@@ -890,7 +991,8 @@ function renderMidItems(){const box=$l('mid'), loc=S.sel, a=document.activeEleme
         <div id="lb-ibox">${itemOverview()}</div>`
        :`<p class="lb-iempty">${T('Noch kein Gegenstand eingetragen.','No item entered yet.')}</p>`}`;
   }
-  if(foc){const el=document.getElementById(foc); if(el){el.focus({preventScroll:true}); if(foc==='lb-isq'){try{el.setSelectionRange(el.value.length,el.value.length);}catch(e){}}}}}
+  if(foc){const el=document.getElementById(foc); if(el){el.focus({preventScroll:true}); if(foc==='lb-isq'){try{el.setSelectionRange(el.value.length,el.value.length);}catch(e){}}}}
+  wAfter();}
 function itemEdit(i){const e=S.items[i]; if(!e) return; IEDIT=i; IKEEP=false; S.sel=e.l; save(); render();
   $l('iform')?.scrollIntoView({behavior:'smooth',block:'nearest'}); $l('in')?.focus({preventScroll:true});}
 // Add or change an entry. An entry with the same item, quality and place is added up instead of listed twice.
@@ -1289,7 +1391,10 @@ view.addEventListener('change',e=>{const s=e.target.closest('select[data-park]')
   const iq=e.target.closest('input[data-ipq]'); if(iq){const ed=IED[iq.dataset.ipq]=IED[iq.dataset.ipq]||{}; (ed.q=ed.q||[])[+iq.dataset.i]=Math.max(1,Math.floor(+iq.value||1)); return;}
   const ip=e.target.closest('select[data-ipick]'); if(ip){const ed=IED[ip.dataset.ipick]=IED[ip.dataset.ipick]||{}; (ed.p=ed.p||[])[+ip.dataset.i]=ip.value; render(); return;}
   const iv=e.target.closest('select[data-iinvsel]'); if(iv){(IED[iv.dataset.iinvsel]=IED[iv.dataset.iinvsel]||{}).s=iv.value||null; return;}  // only a choice until “Remember”
-  if(e.target.matches('[data-ifok]')){S.lg.fok=e.target.checked; save(); render(); return;}
+  const wp=e.target.closest('[data-wpre]'); if(wp){wPreset(wp.dataset.wpre); wAfter(`[data-wpre="${wp.dataset.wpre}"]`); return;}
+  const wu=e.target.closest('[data-wua]'); if(wu){wUa(wu.dataset.wart2,wu.dataset.wua,wu.checked); wAfter(`[data-wua="${CSS.escape(wu.dataset.wua)}"][data-wart2="${CSS.escape(wu.dataset.wart2)}"]`); return;}
+  const wa=e.target.closest('[data-wart]'); if(wa){wArt(wa.dataset.wart,wa.checked); wAfter(`[data-wart="${CSS.escape(wa.dataset.wart)}"]`); return;}
+  if(e.target.matches('[data-wwik]')){wWikSet(e.target.checked); wAfter('[data-wwik]'); return;}
   if(e.target.matches('[data-ilga]')){S.lg.auto=e.target.checked; save(); if(!iAuto()&&!lgAuto()) render();}});
 view.addEventListener('input',e=>{
   if(e.target.id==='lb-in'&&e.target.closest('#lb-iform')){itemSuggest(e.target.value);
@@ -1313,6 +1418,8 @@ view.addEventListener('click',e=>{const t=e.target;
     commit(T(`Aus dem Log verworfen: ${e.it.map(([c,n])=>`${n}× ${clsName(c)}`).join(', ')}`,`Dropped from the log: ${e.it.map(([c,n])=>`${n}× ${clsName(c)}`).join(', ')}`)); return;}
   const iv=t.closest('[data-iinv]'); if(iv){const e=iPending().find(x=>x.k===iv.dataset.iinv), s=view.querySelector(`[data-iinvsel="${CSS.escape(iv.dataset.iinv)}"]`);
     if(!e||!s||!s.value) return; snap(); S.lg.inv[e.inv]=s.value; if(!iAuto()) commit(T(`Lager Nr. ${e.inv} gemerkt: ${locName(s.value)}`,`Storage no. ${e.inv} remembered: ${locName(s.value)}`)); return;}
+  if(t.closest('[data-wopen]')){WOPEN=!WOPEN; render(); wAfter('[data-wopen]'); return;}
+  const wx=t.closest('[data-wexp]'); if(wx){const a=wx.dataset.wexp; if(WEXP.has(a)) WEXP.delete(a); else WEXP.add(a); render(); wAfter(`[data-wexp="${CSS.escape(a)}"]`); return;}
   const ok=t.closest('[data-iok]'); if(ok){(IED[ok.dataset.iok]=IED[ok.dataset.iok]||{}).ok=true; render(); return;}
   const il=t.closest('[data-ilg]'); if(il){const a=il.dataset.ilg;
     if(a==='on'){snap(); S.lg.on=new Date().toISOString(); S.lg.ion=new Date(Date.now()-864e5).toISOString(); S.lg.iv=2; commit(T('Abgleich mit dem Game.log eingeschaltet: Fracht ab jetzt, Inventar ab den letzten 24 Stunden','Log matching turned on: cargo from now on, inventory from the last 24 hours'));}

@@ -16,6 +16,10 @@
 #   SAttachableComponentParams.AttachDef, ResourceType,
 #   CraftingQualityQuantizationRecord) und Data\Localization\*\global.ini.
 #   Bei jedem neuen Patch einmal laufen lassen und die JSON committen.
+#   Seit 1.61.0 bekommt jeder Eintrag Art, Unterart und das Merkmal Wikelo
+#   (arten.py; Wikelo aus dem Klon des Wikelo-Planers). Für die Inventar-
+#   Auswahl „Was wird überwacht?“. Nur neu einteilen, ohne Spieldaten:
+#     py werkzeuge/spieldaten/katalog_bauen.py --nur-arten
 #
 #   Aufruf:
 #     py werkzeuge/spieldaten/katalog_bauen.py --p4k "F:\...\StarCitizen\LIVE\Data.p4k"
@@ -38,9 +42,18 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
+import arten  # noqa: E402
 import dcb as dcbmod  # noqa: E402
 
 OUT = ROOT / "gegenstaende_katalog.json"
+#: Wikelo planner clone next to this repository (its data.json holds the recipes).
+WIKELO = ROOT.parent / "StarCitizen-Wikelo-Planer" / "data.json"
+INFO = ("Gegenstands-Katalog für das Inventar, aus den Spieldaten gelesen (werkzeuge/spieldaten/katalog_bauen.py). "
+        "items: [Schlüssel, Name EN, Name DE (leer = wie EN), Gruppe, Untertyp, Größe, Güteklasse, Art, Unterart, "
+        "Wikelo 0/1]; Schlüssel = Klassenname wie im Game.log, bei Ressourcen 'res:<ResourceType>'. "
+        "arten: Art -> [DE, EN]; unterarten: Unterart DE -> EN (werkzeuge/spieldaten/arten.py). "
+        "baender: Qualitätsbänder 0–1000 der Ressourcen in mit_band (Abweichungen in baender_abw). "
+        "Bei jedem neuen Patch neu bauen.")
 #: Groups of the inventory: key -> (German, English).
 GROUPS = {
     "waffe": ("Waffen & Zubehör", "Weapons & attachments"),
@@ -181,6 +194,58 @@ def build(db, en: dict, de: dict) -> dict:
             "mit_band": sorted(with_band), "items": items}
 
 
+def zuordnen(cat: dict, wikelo_file: Path = WIKELO, alt: dict | None = None) -> str:
+    """Give every entry its kind, sub-kind and Wikelo mark; add the kind and sub-kind names.
+
+    Args:
+        cat: Catalogue dict (items, …), changed in place.
+        wikelo_file: data.json of the Wikelo planer.
+        alt: Previous catalogue: its Wikelo marks are kept when the Wikelo planer is missing.
+
+    Returns:
+        Date of the Wikelo data used ('' if none).
+    """
+    data = ROOT / "data.json"
+    markt = arten.markt_aus(json.loads(data.read_text(encoding="utf-8"))) if data.exists() else {}
+    stand = ""
+    if wikelo_file.exists():
+        wd = json.loads(wikelo_file.read_text(encoding="utf-8"))
+        keys = arten.wikelo_keys(cat["items"], arten.wikelo_zutaten(wd))
+        stand = ((wd.get("wikelo") or {}).get("meta") or {}).get("data_updated", "")
+    else:
+        print(f"  WARNUNG: {wikelo_file} fehlt; Wikelo-Merkmal aus dem bisherigen Katalog.", file=sys.stderr)
+        keys = {str(x[0]).lower() for x in (alt or {}).get("items") or [] if len(x) > 9 and x[9]}
+        stand = (alt or {}).get("wikelo_stand", "")
+    arten.annotate(cat["items"], markt, keys)
+    cat["arten"] = {k: list(v) for k, v in arten.ARTEN.items()}
+    cat["unterarten"] = dict(arten.UNTERARTEN)
+    cat["wikelo_stand"] = stand
+    return stand
+
+
+def nur_arten(aus: Path, wikelo_file: Path) -> int:
+    """Re-annotate an existing catalogue (no game data needed)."""
+    cat = json.loads(aus.read_text(encoding="utf-8"))
+    alt = json.loads(json.dumps(cat))
+    zuordnen(cat, wikelo_file, alt)
+    cat["_info"] = INFO
+    aus.write_text(json.dumps(cat, ensure_ascii=False, separators=(",", ":")), encoding="utf-8", newline="\n")
+    _report(aus, cat)
+    return 0
+
+
+def _report(aus: Path, cat: dict) -> None:
+    by, art = {}, {}
+    for it in cat["items"]:
+        by[it[3]] = by.get(it[3], 0) + 1
+        art[it[7]] = art.get(it[7], 0) + 1
+    print(f"Geschrieben: {aus} ({aus.stat().st_size // 1024} KB, {len(cat['items'])} Einträge)")
+    print("  " + ", ".join(f"{GROUPS[k][0]} {v}" for k, v in by.items()))
+    print("  Arten: " + ", ".join(f"{k} {art.get(k, 0)}" for k in arten.ARTEN))
+    print(f"  Wikelo: {sum(1 for it in cat['items'] if it[9])} (Stand {cat.get('wikelo_stand') or '–'})")
+    print(f"  Ressourcen mit Qualitätsbändern: {len(cat['mit_band'])}")
+
+
 def main(argv: list[str]) -> int:
     for s in (sys.stdout, sys.stderr):
         if hasattr(s, "reconfigure"):
@@ -189,7 +254,11 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--p4k", type=Path, help="Data.p4k von Star Citizen (LIVE)")
     ap.add_argument("--ordner", type=Path, help="Ordner mit Game2.dcb, global_en.ini, global_de.ini")
     ap.add_argument("--aus", type=Path, default=OUT, help="Zieldatei (Standard: gegenstaende_katalog.json)")
+    ap.add_argument("--wikelo", type=Path, default=WIKELO, help="data.json des Wikelo-Planers (für das Merkmal Wikelo)")
+    ap.add_argument("--nur-arten", action="store_true", help="nur Art/Unterart/Wikelo im vorhandenen Katalog neu setzen")
     a = ap.parse_args(argv)
+    if a.nur_arten:
+        return nur_arten(a.aus, a.wikelo)
     build_info = ""
     if a.ordner:
         dcb_bytes = (a.ordner / "Game2.dcb").read_bytes()
@@ -214,19 +283,11 @@ def main(argv: list[str]) -> int:
     sys.path.insert(0, str(ROOT))
     from version import PATCH
     cat = build(dcbmod.DCB(dcb_bytes), ini(en_t), ini(de_t))
-    out = {"_info": "Gegenstands-Katalog für das Inventar, aus den Spieldaten gelesen (werkzeuge/spieldaten/"
-                    "katalog_bauen.py). items: [Schlüssel, Name EN, Name DE (leer = wie EN), Gruppe, Untertyp, Größe, "
-                    "Güteklasse]; Schlüssel = Klassenname wie im Game.log, bei Ressourcen 'res:<ResourceType>'. "
-                    "baender: Qualitätsbänder 0–1000 der Ressourcen in mit_band (Abweichungen in baender_abw). "
-                    "Bei jedem neuen Patch neu bauen.",
-           "patch": PATCH, "build": build_info, "erstellt": date.today().isoformat(), **cat}
+    alt = json.loads(a.aus.read_text(encoding="utf-8")) if a.aus.exists() else None
+    zuordnen(cat, a.wikelo, alt)
+    out = {"_info": INFO, "patch": PATCH, "build": build_info, "erstellt": date.today().isoformat(), **cat}
     a.aus.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8", newline="\n")
-    by = {}
-    for it in cat["items"]:
-        by[it[3]] = by.get(it[3], 0) + 1
-    print(f"Geschrieben: {a.aus} ({a.aus.stat().st_size // 1024} KB, {len(cat['items'])} Einträge)")
-    print("  " + ", ".join(f"{GROUPS[k][0]} {v}" for k, v in by.items()))
-    print(f"  Ressourcen mit Qualitätsbändern: {len(cat['mit_band'])}")
+    _report(a.aus, out)
     return 0
 
 
