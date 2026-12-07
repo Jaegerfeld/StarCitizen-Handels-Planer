@@ -2,6 +2,15 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.61.0] – 2026-12-07
+
+### Hinzugefügt
+- **Inventar: Was soll überwacht werden?** Im Feld „Aus dem Log erkannt“ wählst du, welche Gegenstände aus dem Game.log ins Inventar kommen. Vorgaben „Alles“, „Nur Wichtiges“ (wie der bisherige Schalter) oder eine eigene Auswahl nach 19 Arten und ihren Unterarten (z. B. nur Schiffskomponenten, ohne Magazine). Dazu „Wikelo-Gegenstände immer überwachen“: Was in einem Wikelo-Rezept vorkommt, wird auch dann angeboten, wenn seine Art aus ist. Nicht Überwachtes blendet das Feld aus und zählt es; ein Kauf mit überwachten und nicht überwachten Gegenständen übernimmt nur den überwachten Teil. Auslagern wird angeboten, solange der Gegenstand dort im Inventar steht, damit der Bestand stimmt. Jede Änderung lässt sich rückgängig machen.
+- **Katalog mit Art, Unterart und Wikelo-Merkmal.** `katalog_bauen.py` teilt jeden Eintrag einer Art zu (neues Modul `werkzeuge/spieldaten/arten.py`) und markiert die Zutaten der Wikelo-Rezepte aus dem Klon des Wikelo-Planers; `--nur-arten` teilt einen vorhandenen Katalog neu ein, ohne Spieldaten.
+
+### Entfernt
+- Schalter „nur Wichtiges (ohne Munition, Essen, Medizin)“: aufgegangen in der Vorgabe „Nur Wichtiges“. Wer ihn an hatte, bekommt diese Vorgabe, wer ihn aus hatte, „Alles“. Abweichung: Flaschen, Gewürze, Rationen und Becher aus der Gruppe „Sonstiges“ gelten jetzt als Essen & Trinken und sind bei „Nur Wichtiges“ aus; die Vent Slug zählt zu den Ernte- & Fundstücken und ist an.
+
 ## [1.60.0] – 2026-12-06
 
 ### Hinzugefügt
