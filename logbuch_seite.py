@@ -71,6 +71,7 @@ LB_HTML = r"""
       <button type="button" class="btn" id="lb-imp">⬆ <span class="de">JSON einlesen</span><span class="en">Import JSON</span></button>
       <button type="button" class="btn" id="lb-handy">📱 <span class="de">Aufs Handy …</span><span class="en">To the phone …</span></button>
       <button type="button" class="btn" id="lb-store">💾 <span class="de">Speicherort …</span><span class="en">Storage …</span></button>
+      <button type="button" class="btn danger lb-wipe" id="lb-wipe">🗑 <span class="lb-o-c"><span class="de">Fracht: alles löschen …</span><span class="en">Cargo: delete all …</span></span><span class="lb-o-i"><span class="de">Inventar: alles löschen …</span><span class="en">Inventory: delete all …</span></span></button>
       <input type="file" id="lb-file" accept=".json,application/json" hidden>
     </div>
     <p class="lb-note" id="lb-storeinfo"></p>
@@ -108,6 +109,7 @@ LB_CSS = r"""
   #view-ledger.lb-items-on .lb-find,#view-ledger.lb-items-on #lb-found,#view-ledger.lb-items-on #lb-total{display:none}
   #view-ledger .lb-o-i,#view-ledger.lb-items-on .lb-o-c{display:none}
   #view-ledger.lb-items-on .lb-o-i{display:inline}
+  #view-ledger .lb-wipe{margin-left:12px}
   #view-ledger .lb-iform{display:grid;grid-template-columns:minmax(0,2fr) 84px minmax(0,1fr);gap:10px 12px;align-items:end;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:12px 0 14px}
   #view-ledger .lb-iform h3{grid-column:1/-1;margin:0;font-size:16px}
   #view-ledger .lb-iform .lb-f{margin:0}
@@ -604,7 +606,7 @@ function render(){const sys=$l('sys'), cur=sys.value; $l('handy').hidden=noPhone
   sys.innerHTML=`<option value="">${T('alle Systeme','all systems')}</option>`+[...new Set(M.places.map(p=>p.sys))].map(x=>`<option${x===cur?' selected':''}>${esc(x)}</option>`).join('');
   $l('wlist').innerHTML=M.wares.map(w=>`<option value="${esc(w.n)}">`).join('');
   $l('slist').innerHTML=M.ships.map(s=>`<option value="${esc(s.n)}">${s.scu} SCU${s.su!=null?` (UEX ${s.su})`:''}</option>`).join('');
-  renderShips(); renderPlaces(); renderMid(); renderLog(); renderFound(); storeInfo(); renderInbox(); $l('undo').disabled=!UNDO.length; itemLists(); if(MODE!=='items') itemsHere();
+  renderShips(); renderPlaces(); renderMid(); renderLog(); renderFound(); storeInfo(); renderInbox(); $l('undo').disabled=!UNDO.length; $l('wipe').disabled=MODE==='items'?!S.items.length:!S.stock.length; itemLists(); if(MODE!=='items') itemsHere();
   const all=worth(S.stock), scu=S.stock.reduce((a,p)=>a+p.z*p.n,0);
   $l('total').innerHTML=scu?`${T('Gesamt','Total')}: ${nf(scu)} SCU${all.known?` · ≈ ${nf(all.v)} aUEC`:''}`:'';}
 // Where is a commodity? Every place and ship holding it, with container sizes; a click selects it.
@@ -1026,6 +1028,21 @@ function dialog(title,body,buttons,onInput){const d=$l('dlg'); $l('dt').textCont
   dlgOk=buttons; const upd=()=>{if(onInput){const w=onInput(); $l('dw').innerHTML=w.map(x=>typeof x==='object'?`<p>ℹ ${esc(x.i)}</p>`:`<p>⚠ ${esc(x)}</p>`).join('');}};
   $l('db').oninput=upd; $l('db').onchange=upd; upd(); d.showModal(); const f=d.querySelector('input,select'); if(f) f.focus();}
 function closeDlg(){$l('dlg').close();}
+// Delete all cargo (cargo mode) or the whole inventory (inventory mode) after a confirmation.
+// Ships, notes, home base, favourites and the log markers stay; undo works while the page is open.
+function openWipe(){const it=MODE==='items', list=it?S.items:S.stock, n=list.length; if(!n) return;
+  const locs=new Set(list.map(x=>x.l)).size, pl=locs===1;
+  const what=it?T(`Das löscht <b>${n===1?'den einzigen Eintrag':`alle ${nf(n)} Einträge`} im Inventar</b> (${pcs(S.items.reduce((a,x)=>a+x.c,0))}) an ${nf(locs)} ${pl?'Ort':'Orten'}.`,`This deletes <b>${n===1?'the only inventory entry':`all ${nf(n)} inventory entries`}</b> (${pcs(S.items.reduce((a,x)=>a+x.c,0))}) at ${nf(locs)} ${pl?'place':'places'}.`)
+    :T(`Das löscht <b>${n===1?'den einzigen Frachtposten':`alle ${nf(n)} Frachtposten`}</b> an ${pl?'1 Ort':`${nf(locs)} Orten (Stationen und Schiffe)`}.`,`This deletes <b>${n===1?'the only cargo post':`all ${nf(n)} cargo posts`}</b> at ${pl?'1 place':`${nf(locs)} places (stations and ships)`}.`);
+  const keep=it?T('Fracht, Schiffe, Notizen und die Auswahl, was überwacht wird, bleiben. Schon übernommene oder verworfene Log-Ereignisse kommen nicht wieder.','Cargo, ships, notes and the selection of what is watched stay. Log events already taken over or dropped do not come back.')
+    :T('Schiffe, Notizen, Homebase, Favoriten und das Inventar bleiben.','Ships, notes, home base, favourites and the inventory stay.');
+  const back=T(`Rückgängig geht, solange diese Seite offen bleibt (↶ Rückgängig oder Strg+Z).${FH?` Die verknüpfte Datei „${esc(FH.name)}“ wird mit geleert.`:''} Zur Sicherheit vorher <b>Export JSON</b>.`,`You can undo while this page stays open (↶ Undo or Ctrl+Z).${FH?` The linked file “${esc(FH.name)}” is emptied as well.`:''} To be safe, use <b>Export JSON</b> first.`);
+  dialog(it?T('Ganzes Inventar löschen?','Delete the whole inventory?'):T('Alle Fracht löschen?','Delete all cargo?'),`<p class="lb-info">${what}</p><p class="lb-info">${keep}</p><p class="lb-hint">${back}</p>`,
+    [{id:'cx',label:T('Abbrechen','Cancel')},{id:'go',label:it?T('Ja, Inventar löschen','Yes, delete inventory'):T('Ja, alle Fracht löschen','Yes, delete all cargo'),cls:'danger'}]);
+  const cx=$l('dbtn').querySelector('[data-b="cx"]'); if(cx) cx.focus();
+  dlgAct=b=>{closeDlg(); if(b!=='go') return; snap();
+    if(it){S.items=[]; IEDIT=null; IKEEP=false; commit(T(`Inventar geleert: ${n} ${n===1?'Eintrag':'Einträge'} an ${locs} ${pl?'Ort':'Orten'} gelöscht`,`Inventory emptied: ${n} ${n===1?'entry':'entries'} at ${locs} ${pl?'place':'places'} deleted`));}
+    else{S.stock=[]; commit(T(`Alle Fracht gelöscht: ${n} Posten an ${locs} ${pl?'Ort':'Orten'}`,`All cargo deleted: ${n} ${n===1?'post':'posts'} at ${locs} ${pl?'place':'places'}`));}};}
 // Targets of a move: my ships, then the home base, the favourites, then all places by system.
 function targetOptions(except){const hp=S.home?PL[S.home.slice(2)]:null, fv=favList(), top=new Set([hp,...fv]); const sh=S.ships.map(s=>`<option value="s:${s.id}"${'s:'+s.id===except?' disabled':''}>${esc(s.n)}</option>`).join('');
   let pl='',ls=''; for(const p of M.places){if(top.has(p)) continue; if(p.sys!==ls){pl+=(ls?'</optgroup>':'')+`<optgroup label="${esc(p.sys)}">`; ls=p.sys;} pl+=`<option value="p:${esc(p.id)}"${'p:'+p.id===except?' disabled':''}>${esc(p.n)}${p.body?' · '+esc(p.body):''}</option>`;}
@@ -1369,6 +1386,7 @@ $l('file').addEventListener('change',e=>{const f=e.target.files[0]; if(f) import
 for(const id of ['q','sys','only']) $l(id).addEventListener(id==='q'?'input':'change',renderPlaces);
 $l('fq').addEventListener('input',renderFound);
 $l('store').addEventListener('click',openStore);
+$l('wipe').addEventListener('click',openWipe);
 $l('storeinfo').addEventListener('click',e=>{const b=e.target.closest('[data-fs]'); if(!b) return; const a=b.dataset.fs;
   if(a==='re') fsReconnect(); else if(a==='over'){writeFile(true);} else if(a==='load'){(async()=>{try{const {o,mod}=await readFile(FH); FLAST=mod; if(o){snap(true); applyData(o); log(T(`Aus Datei geladen: ${FH.name}`,`Loaded from file: ${FH.name}`)); try{localStorage.setItem(KEY,JSON.stringify(S));}catch(x){}} FSTATE=''; render(); storeInfo();}catch(x){FSTATE='err'; storeInfo();}})();}});
 $l('dbtn').addEventListener('click',e=>{const b=e.target.closest('[data-b]'); if(b&&dlgAct) dlgAct(b.dataset.b);});

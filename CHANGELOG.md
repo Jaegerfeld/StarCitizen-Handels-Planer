@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.62.0] – 2026-12-07
+
+### Hinzugefügt
+- **Fracht-Logbuch: „alles löschen“.** Neuer Knopf in der Leiste oben. Im Modus Fracht heißt er „Fracht: alles löschen …“ und löscht alle Frachtposten an Stationen und auf Schiffen; im Modus Inventar heißt er „Inventar: alles löschen …“ und leert das ganze Inventar. Vorher fragt ein Dialog nach und nennt, wie viele Einträge an wie vielen Orten wegfallen und was bleibt (Schiffe, Notizen, Homebase, Favoriten, beim Inventar auch die Auswahl, was überwacht wird). „Abbrechen“ hat den Fokus. Rückgängig geht, solange die Seite offen bleibt. Ist das jeweilige Feld leer, ist der Knopf gesperrt.
+
 ## [1.61.0] – 2026-12-07
 
 ### Hinzugefügt
