@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.63.0] – 2026-12-07
+
+### Hinzugefügt
+- **Inventar: Nullpunkt für den Log-Abgleich.** Statt beim ersten Abgleich jede Zeile der letzten 24 Stunden abzuhaken, setzt du im Feld „Aus dem Log erkannt“ mit „⏱ Nullpunkt setzen …“ einen Zeitpunkt (Vorgabe: jetzt). Ältere Ereignisse bietet das Inventar nicht mehr an; sie werden weder übernommen noch als erledigt markiert. Die Zeile nennt den Nullpunkt und wie viele Ereignisse übersprungen sind; „Verschieben …“ ändert ihn, „Nullpunkt zurücknehmen“ hebt ihn auf, auch nach dem Neuladen, und die übersprungenen Ereignisse erscheinen wieder. Ist der Abgleich aus, gibt es neben „Abgleich einschalten“ den Knopf „Ab jetzt einschalten (Älteres überspringen)“. Die Fracht ist nicht betroffen; ihr Abgleich beginnt ohnehin beim Einschalten.
+
 ## [1.62.0] – 2026-12-07
 
 ### Hinzugefügt

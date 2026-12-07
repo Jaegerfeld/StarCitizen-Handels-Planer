@@ -357,7 +357,7 @@ const cleanLg=o=>{const out={on:null,auto:false,done:{},inv:{},box:{},watch:{v:1
   if(typeof o.on==='string') out.on=o.on; out.auto=!!o.auto; const lim=new Date(Date.now()-120*864e5).toISOString();
   // Inventory: item events count from ion on (set when they arrived, so older ones do not flood in); inv: storage
   // number of the game -> ledger place, confirmed once by the player.
-  if(typeof o.ion==='string') out.ion=o.ion; if(o.iv===2) out.iv=2; out.inv={}; if(o.inv&&typeof o.inv==='object') for(const k in o.inv) if(cleanHome(o.inv[k])) out.inv[String(k)]=o.inv[k];
+  if(typeof o.ion==='string') out.ion=o.ion; if(typeof o.nul==='string') out.nul=o.nul; if(o.iv===2) out.iv=2; out.inv={}; if(o.inv&&typeof o.inv==='object') for(const k in o.inv) if(cleanHome(o.inv[k])) out.inv[String(k)]=o.inv[k];
   if(o.done&&typeof o.done==='object') for(const k in o.done) if(k>=lim&&(o.done[k]==='u'||o.done[k]==='x')) out.done[k]=o.done[k];
   return out;};
 const UNDO=[];
@@ -694,7 +694,12 @@ function valTxt(list){if(!KAT) return ''; const {v,miss,echt}=valSum(list); if(!
 // out by the freight elevator. Same switch as the cargo matching (S.lg.on/auto), counted from S.lg.ion.
 const IKEY='scha_logitems_v1', IED={};
 function logItems(){try{const o=JSON.parse(localStorage.getItem(IKEY)||'null'); return o&&Array.isArray(o.ev)?o:null;}catch(e){return null;}}
-function iPending(){const o=logItems(); if(!o||!S.lg.on) return []; const from=S.lg.ion||S.lg.on;
+// Start of the inventory matching: from ion on, or from the zero point (nul) if the player set a later one.
+// The zero point only moves the limit: nothing is marked done, so taking it back brings the older events again.
+const iBase=()=>S.lg.ion||S.lg.on, iFrom=()=>{const b=iBase(); return S.lg.nul&&S.lg.nul>b?S.lg.nul:b;};
+const iOpen=from=>{const o=logItems(); if(!o||!S.lg.on) return []; return o.ev.filter(e=>e&&e.k&&e.t>=from&&!S.lg.done[e.k]&&Array.isArray(e.it)&&(e.it.length||e.u>0||e.kind==='boxat'));};
+const iSkipped=nul=>{const b=iBase(); if(!nul||nul<=b) return 0; return iOpen(b).filter(e=>e.t<nul&&e.kind!=='bin'&&e.kind!=='bout').length;};
+function iPending(){const o=logItems(); if(!o||!S.lg.on) return []; const from=iFrom();
   return o.ev.filter(e=>e&&e.k&&e.t>=from&&!S.lg.done[e.k]&&Array.isArray(e.it)&&(e.it.length||e.u>0||e.kind==='boxat'));}
 /* SCU boxes: the log tells what goes into a box and out of it, and when it is opened at a storage terminal; not how
    it got there (the freight elevator writes nothing). boxSync keeps S.lg.box up to date without asking; a box seen in
@@ -706,7 +711,7 @@ const invPlace=e=>e.inv&&S.lg.inv[e.inv]?S.lg.inv[e.inv]:e.inv&&e.pl&&PL[e.pl]?'
 const boxAdd=(b,it,sg)=>{for(const [c,n] of it){b.it[c]=(b.it[c]||0)+sg*n; if(b.it[c]<=0) delete b.it[c];}};
 const boxName=c=>{const n=(/(\d+)SCU/i.exec(c||'')||[])[1]; return n?T(`Box ${n} SCU`,`${n} SCU box`):T('Box','Box');};
 const boxList=b=>Object.entries(b.it);
-function boxSync(){const o=logItems(); if(!o||!S.lg.on) return false; const from=S.lg.ion||S.lg.on; let ch=false;
+function boxSync(){const o=logItems(); if(!o||!S.lg.on) return false; const from=iFrom(); let ch=false;
   for(const e of o.ev){if(!e||!e.k||e.t<from||S.lg.done[e.k]) continue;
     if(e.kind==='bin'||e.kind==='bout'){const b=boxOf(e.box); if(e.cls) b.c=e.cls; boxAdd(b,e.it,e.kind==='bin'?1:-1); S.lg.done[e.k]='u'; ch=true; continue;}
     // A storage move from/into a box already counted in that storage only moves things inside it: no stock change.
@@ -809,13 +814,28 @@ function iRow(e,st){const k=esc(e.k), icon={buy:'🛒',in:'⬇',out:'⬆',boxat:
   return `<li class="lb-tr"><div class="lb-trx"><small>${lgTime(e.t)}</small> <b>${icon} ${what}: ${items}</b>${where}${extra}</div>${inputs}
     ${st.need.includes('dest')?'':`<button type="button" class="btn" data-itake="${k}"${st.need.length?' disabled':''}>${T('Übernehmen','Take over')}</button>`}<button type="button" class="lb-quiet" data-idrop="${k}">${T('Verwerfen','Drop')}</button></li>`;}
 function iInboxHtml(){const o=logItems();
-  if(!S.lg.on) return o&&o.ev.length?`<div class="lb-inbox quiet"><div class="lb-ibh"><span>📒 ${T('Der Reiter „Sitzungen“ erkennt Käufe im Laden sowie Ein- und Auslagern ins Stationslager im Game.log. Das Inventar kann sie dir zum Übernehmen anbieten, wie beim Fracht-Abgleich und mit demselben Schalter.','The “Sessions” tab recognises shop buys and storing into or taking out of a station storage in the game log. The inventory can offer them for you to take over, as with the cargo matching and with the same switch.')}</span><button type="button" class="btn pri" data-ilg="on">${T('Abgleich einschalten','Turn on')}</button></div></div>`:'';
+  if(!S.lg.on) return o&&o.ev.length?`<div class="lb-inbox quiet"><div class="lb-ibh"><span>📒 ${T('Der Reiter „Sitzungen“ erkennt Käufe im Laden sowie Ein- und Auslagern ins Stationslager im Game.log. Das Inventar kann sie dir zum Übernehmen anbieten, wie beim Fracht-Abgleich und mit demselben Schalter.','The “Sessions” tab recognises shop buys and storing into or taking out of a station storage in the game log. The inventory can offer them for you to take over, as with the cargo matching and with the same switch.')}</span><button type="button" class="btn pri" data-ilg="on">${T('Abgleich einschalten','Turn on')}</button><button type="button" class="btn" data-ilg="on0">${T('Ab jetzt einschalten (Älteres überspringen)','Turn on from now (skip older)')}</button></div></div>`:'';
   boxSync(); const all=iPending(), list=iShown(), hid=all.length-list.length;
-  const fok=wHtml(hid);
+  const fok=nulHtml()+wHtml(hid);
   if(!list.length) return `<div class="lb-inbox quiet"><div class="lb-ibh"><span>📒 ${T(`Abgleich mit dem Game.log an. Nichts Neues im Inventar${o?` (zuletzt gelesen ${hm(o.at)})`:''}.`,`Log matching on. Nothing new for the inventory${o?` (last read ${hm(o.at)})`:''}.`)}</span>${fok}</div></div>`;
   const st=list.map(iState), ready=st.filter(s=>!s.need.length).length;
   return `<div class="lb-inbox"><div class="lb-ibh"><h3>📒 ${T('Aus dem Log erkannt','Recognised in the log')} (${list.length})</h3><label class="lb-auto"><input type="checkbox" data-ilga${S.lg.auto?' checked':''}> ${T('automatisch übernehmen','take over automatically')}</label><button type="button" class="btn pri" data-ilg="all"${ready?'':' disabled'}>${T(`Alle übernehmen (${ready})`,`Take over all (${ready})`)}</button>${fok}</div>
     <ol>${list.map((e,i)=>iRow(e,st[i])).join('')}</ol><div class="lb-ibf"><button type="button" class="lb-quiet" data-ilg="drop">${T('alle verwerfen','drop all')}</button></div></div>`;}
+// Zero point: the player skips the first matching (or any span) without ticking every row; it can be taken back.
+function nulHtml(){if(S.lg.nul){const n=iSkipped(S.lg.nul);
+    return `<div class="lb-wsum"><span>⏱ ${T(`Nullpunkt: ${hm(S.lg.nul)}`,`Zero point: ${hm(S.lg.nul)}`)}${n?T(` · ${n} ${n===1?'älteres Ereignis':'ältere Ereignisse'} übersprungen`,` · ${n} older ${n===1?'event':'events'} skipped`):''}</span>`
+      +`<button type="button" class="btn" data-ilg="nul">${T('Verschieben …','Move …')}</button><button type="button" class="btn" data-ilg="nul0">${T('Nullpunkt zurücknehmen','Take back zero point')}</button></div>`;}
+  return `<div class="lb-wsum"><span>⏱ ${T('Ältere Ereignisse nicht einzeln abhaken?','Skip older events without ticking each?')}</span><button type="button" class="btn" data-ilg="nul">${T('Nullpunkt setzen …','Set zero point …')}</button></div>`;}
+const dtLocal=iso=>{const d=iso?new Date(iso):new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,16);};
+function openNul(){const now=dtLocal(), base=iBase();
+  const pick=()=>{const v=$l('nz')&&$l('nz').value, d=v?new Date(v):null; if(!d||isNaN(d)) return null; return new Date(Math.min(d.getTime(),Date.now())).toISOString();};
+  dialog(T('Nullpunkt für den Abgleich','Zero point for the matching'),`<p class="lb-info">${T('Ereignisse aus dem Log vor diesem Zeitpunkt bietet das Inventar nicht mehr an. Sie werden nicht übernommen und nicht als erledigt markiert: Nimmst du den Nullpunkt zurück, erscheinen sie wieder.','The inventory no longer offers log events before this point. They are not taken over and not marked done: if you take the zero point back, they appear again.')}</p>`
+    +`<label>${T('Zeitpunkt','Point in time')}<input type="datetime-local" id="lb-nz" value="${S.lg.nul?dtLocal(S.lg.nul):now}" max="${now}"></label><p class="lb-hint">${T('Vorgabe ist jetzt. Ein früherer Zeitpunkt lässt neuere Ereignisse stehen.','The default is now. An earlier point keeps newer events.')}</p>`,
+    [{id:'ok',label:T('Nullpunkt setzen','Set zero point'),cls:'pri'},{id:'cx',label:T('Abbrechen','Cancel')}],
+    ()=>{const z=pick(); if(!z) return [T('Bitte Datum und Uhrzeit wählen.','Please choose a date and time.')]; if(base&&z<=base) return [T(`Liegt vor dem Beginn des Abgleichs (${hm(base)}): ändert nichts.`,`Before the start of the matching (${hm(base)}): changes nothing.`)];
+      const n=iSkipped(z); return [{i:n?T(`${n} ${n===1?'Ereignis wird':'Ereignisse werden'} übersprungen.`,`${n} ${n===1?'event is':'events are'} skipped.`):T('Davor liegt nichts Offenes.','Nothing open lies before it.')}];});
+  dlgAct=b=>{if(b==='cx'){closeDlg(); return;} const z=pick(); if(!z||(base&&z<=base)){$l('nz').focus(); return;} closeDlg(); const n=iSkipped(z); snap(); S.lg.nul=z;
+    commit(T(`Nullpunkt gesetzt: ${hm(z)}${n?`, ${n} ${n===1?'Ereignis':'Ereignisse'} übersprungen`:''}`,`Zero point set: ${hm(z)}${n?`, ${n} ${n===1?'event':'events'} skipped`:''}`));};}
 // The selection: a summary line (what is watched, how many events are hidden) and the panel to change it.
 let WOPEN=false; const WEXP=new Set();
 const WBLK=[['Ausrüstung','Equipment',['1','2','3','4','5','6','7']],['Schiff','Ship',['8','9','13']],
@@ -1313,7 +1333,7 @@ lgBox().addEventListener('click',e=>{const b=e.target.closest('button'); if(!b||
   if(b.dataset.lgx){const x=pending().find(y=>y.k===b.dataset.lgx); if(!x) return; const wn=WA[lgState(x).w]?.n||x.name||''; snap(); S.lg.done[x.k]='x'; delete ED[x.k];
     commit(T(`Aus dem Log verworfen: ${x.buy?'Kauf':'Verkauf'} ${nf(x.scu)} SCU ${wn}`,`Dropped from the log: ${x.buy?'buy':'sale'} ${nf(x.scu)} SCU ${wn}`)); return;}
   const a=b.dataset.lg;
-  if(a==='on'){snap(); S.lg.on=new Date().toISOString(); S.lg.ion=new Date(Date.now()-864e5).toISOString(); S.lg.iv=2; commit(T('Abgleich mit dem Game.log eingeschaltet: Käufe und Verkäufe ab jetzt','Log matching turned on: buys and sales from now on'));}
+  if(a==='on'){snap(); S.lg.on=new Date().toISOString(); S.lg.ion=new Date(Date.now()-864e5).toISOString(); S.lg.iv=2; delete S.lg.nul; commit(T('Abgleich mit dem Game.log eingeschaltet: Käufe und Verkäufe ab jetzt','Log matching turned on: buys and sales from now on'));}
   else if(a==='off'){snap(); S.lg.on=null; S.lg.auto=false; commit(T('Abgleich mit dem Game.log ausgeschaltet','Log matching turned off'));}
   else if(a==='all') lgTake(pending(),false);
   else if(a==='gcopy'){const m=gmap(), o={}; for(const g of Object.keys(m).sort()) o[g]={n:m[g].n,s:m[g].s||'wahl',t:String(m[g].t||'').slice(0,10)};
@@ -1440,7 +1460,10 @@ view.addEventListener('click',e=>{const t=e.target;
   const wx=t.closest('[data-wexp]'); if(wx){const a=wx.dataset.wexp; if(WEXP.has(a)) WEXP.delete(a); else WEXP.add(a); render(); wAfter(`[data-wexp="${CSS.escape(a)}"]`); return;}
   const ok=t.closest('[data-iok]'); if(ok){(IED[ok.dataset.iok]=IED[ok.dataset.iok]||{}).ok=true; render(); return;}
   const il=t.closest('[data-ilg]'); if(il){const a=il.dataset.ilg;
-    if(a==='on'){snap(); S.lg.on=new Date().toISOString(); S.lg.ion=new Date(Date.now()-864e5).toISOString(); S.lg.iv=2; commit(T('Abgleich mit dem Game.log eingeschaltet: Fracht ab jetzt, Inventar ab den letzten 24 Stunden','Log matching turned on: cargo from now on, inventory from the last 24 hours'));}
+    if(a==='on'){snap(); S.lg.on=new Date().toISOString(); S.lg.ion=new Date(Date.now()-864e5).toISOString(); S.lg.iv=2; delete S.lg.nul; commit(T('Abgleich mit dem Game.log eingeschaltet: Fracht ab jetzt, Inventar ab den letzten 24 Stunden','Log matching turned on: cargo from now on, inventory from the last 24 hours'));}
+    else if(a==='on0'){snap(); const t=new Date().toISOString(); S.lg.on=t; S.lg.ion=new Date(Date.now()-864e5).toISOString(); S.lg.iv=2; S.lg.nul=t; commit(T('Abgleich mit dem Game.log eingeschaltet, ab jetzt: Älteres übersprungen (Nullpunkt, zurücknehmbar)','Log matching turned on from now: older skipped (zero point, can be taken back)'));}
+    else if(a==='nul') openNul();
+    else if(a==='nul0'){if(!S.lg.nul) return; const n=iSkipped(S.lg.nul); snap(); delete S.lg.nul; commit(T(`Nullpunkt zurückgenommen${n?`: ${n} ${n===1?'Ereignis erscheint':'Ereignisse erscheinen'} wieder`:''}`,`Zero point taken back${n?`: ${n} ${n===1?'event appears':'events appear'} again`:''}`));}
     else if(a==='all') iTake(iShown(),false);
     else if(a==='drop'){const list=iShown(); if(!list.length) return; snap(); for(const e of list){S.lg.done[e.k]='x'; delete IED[e.k];}
       commit(T(`Aus dem Log verworfen: ${list.length} ${list.length===1?'Bewegung':'Bewegungen'}`,`Dropped from the log: ${list.length} ${list.length===1?'movement':'movements'}`));}
