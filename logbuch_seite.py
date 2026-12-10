@@ -129,6 +129,8 @@ LB_CSS = r"""
   #view-ledger .lb-itools .lb-f{margin:0;flex:1 1 220px} #view-ledger .lb-itools input{width:100%;min-height:38px}
   #view-ledger .lb-igrp{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:14px} #view-ledger .lb-igrp .btn{min-height:36px}
   #view-ledger .lb-isum{color:var(--muted);font-size:14px;flex-basis:100%}
+  #view-ledger .lb-itools .lb-f.lb-isort,#view-ledger .lb-itools .lb-f.lb-iqmin{flex:0 1 190px} #view-ledger .lb-itools select{width:100%;min-height:38px}
+  #view-ledger .lb-ihid{color:var(--muted);font-size:13px;margin:4px 0 0}
   #view-ledger .lb-itab{width:100%;border-collapse:collapse;background:var(--panel)}
   #view-ledger .lb-itab th,#view-ledger .lb-itab td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle;font-size:14px}
   #view-ledger .lb-itab th{font-size:13px;color:var(--muted);background:var(--panel2)}
@@ -668,6 +670,30 @@ function qualField(n,q){const x=kByName(n), bs=bandsOf(x);
   if(bs) return `<label class="lb-f lb-i-q">${T('Qualitätsband','Quality band')}<select id="lb-iq"><option value="">${T('– nicht angegeben –','– not given –')}</option>${bs.map(b=>`<option${bandTxt(b)===q?' selected':''}>${bandTxt(b)}</option>`).join('')}</select></label>`;
   return `<label class="lb-f lb-i-q">${T('Qualität (optional)','Quality (optional)')}<input id="lb-iq" list="lb-qlist" autocomplete="off" maxlength="30" value="${esc(q||'')}"></label>`;}
 let IGF='all';
+// View settings of the inventory (since 1.64.0): search, grouping, group filter, sort, system, minimum quality and the
+// search of a single place; kept in their own key so they survive a reload and never touch the inventory data.
+const IVKEY='sc_inventar_ansicht_v1'; let IV={sort:'name', sys:'all', qmin:'', lq:''};
+function ivLoad(){try{const o=JSON.parse(localStorage.getItem(IVKEY)||'null'); if(!o) return; IV=Object.assign(IV,o.iv||{});
+  if(typeof o.sq==='string') ISQ=o.sq; if(o.grp==='item'||o.grp==='loc') IGRP=o.grp; if(typeof o.gf==='string') IGF=o.gf;}catch(e){}}
+function ivSave(){try{localStorage.setItem(IVKEY,JSON.stringify({iv:IV,sq:ISQ,grp:IGRP,gf:IGF}));}catch(e){}}
+// System of an inventory place; a ship counts in the system of the place it is parked at ('' = unknown).
+function sysOf(l){if(!l) return ''; if(l[0]==='s'){const a=S.at[l.slice(2)]; return a&&a.l&&a.l[0]==='p'?PL[a.l.slice(2)]?.sys||'':'';} return PL[l.slice(2)]?.sys||'';}
+// Quality as a number: the first number of the entry (a band "500–749" counts with its lower bound); null = none.
+function qNum(q){const m=String(q||'').match(/\d+/); return m?+m[0]:null;}
+// Sort of single rows and of groups by the chosen key; ties fall back to the name.
+const IVSORTS=[['name','Name A–Z','Name A–Z'],['count','Stückzahl (viel zuerst)','Count (most first)'],['value','Wert (teuer zuerst)','Value (highest first)'],['qual','Qualität (hoch zuerst)','Quality (highest first)']];
+function rowKey(r){const s=IV.sort; if(s==='count') return r.x.c; if(s==='value'){const v=itemVal(r.x); return v==null?-1:v;} if(s==='qual'){const q=qNum(r.x.q); return q==null?-1:q;} return 0;}
+function grpKey(g){const s=IV.sort; if(s==='count') return g.reduce((a,r)=>a+r.x.c,0); if(s==='value') return g.reduce((a,r)=>{const v=itemVal(r.x); return a+(v||0);},0); if(s==='qual') return Math.max(...g.map(r=>{const q=qNum(r.x.q); return q==null?-1:q;})); return 0;}
+const byName=(a,b)=>dispName(a.x).localeCompare(dispName(b.x))||String(a.x.q||'').localeCompare(String(b.x.q||''));
+function sortRows(list){return list.sort((a,b)=>IV.sort==='name'?byName(a,b):rowKey(b)-rowKey(a)||byName(a,b));}
+// Filters besides the text search: group, system, minimum quality.
+function ivPass(x){if(IGF!=='all'&&groupOf(x)!==IGF) return false; if(IV.sys!=='all'&&sysOf(x.l)!==IV.sys) return false;
+  const qm=parseInt(IV.qmin,10); if(qm>0){const q=qNum(x.q); if(q==null||q<qm) return false;} return true;}
+function sysChips(){const by={}; for(const x of S.items){const s=sysOf(x.l)||'?'; by[s]=(by[s]||0)+1;}
+  const keys=Object.keys(by).filter(k=>k!=='?').sort(); if(keys.length<2&&IV.sys==='all') return ''; if(IV.sys!=='all'&&!by[IV.sys]) IV.sys='all';
+  const b=(k,txt,n)=>`<button type="button" class="btn lb-gchip" data-isys="${esc(k)}" aria-pressed="${IV.sys===k}">${esc(txt)}${n!=null?` <small>${nf(n)}</small>`:''}</button>`;
+  return `<div class="lb-gchips" role="group" aria-label="${T('Nach System filtern','Filter by system')}" title="${esc(T('Ein Schiff zählt im System des Orts, an dem es abgestellt ist. Gegenstände auf Schiffen ohne Standort erscheinen nur unter „Alle Systeme“.','A ship counts in the system of the place it is parked at. Items on ships without a location appear only under “All systems”.'))}">${b('all',T('Alle Systeme','All systems'),S.items.length)}${keys.map(k=>b(k,k,by[k])).join('')}</div>`;}
+const sortSel=id=>`<label class="lb-f lb-isort">${T('Sortieren nach','Sort by')}<select id="${id}">${IVSORTS.map(([k,de,en])=>`<option value="${k}"${IV.sort===k?' selected':''}>${T(de,en)}</option>`).join('')}</select></label>`;
 
 /* ---------- stock value (G5, since 1.53.0) ---------- */
 // Per entry: own purchase price from the log (bp) first, else the cheapest shop price of the item (catalogue,
@@ -973,16 +999,24 @@ function groupChips(){const by={}; for(const x of S.items){const g=groupOf(x); b
   if(IGF!=='all'&&!by[IGF]) IGF='all';
   const b=(k,txt,n)=>`<button type="button" class="btn lb-gchip" data-igf="${k}" aria-pressed="${IGF===k}">${esc(txt)}${n!=null?` <small>${nf(n)}</small>`:''}</button>`;
   return `<div class="lb-gchips" role="group" aria-label="${T('Nach Gruppe filtern','Filter by group')}">${b('all',T('Alle','All'),S.items.length)}${keys.map(k=>b(k,k==='frei'?T('Ohne Katalog','Not in the catalogue'):kGroup(k),by[k])).join('')}</div>`;}
+// Items of one place, searched and sorted like the overview.
+function placeItems(loc){const q=IV.lq.trim().toLowerCase(), all=S.items.map((x,i)=>({x,i})).filter(r=>r.x.l===loc);
+  const list=sortRows(all.filter(r=>!q||[r.x.n,dispName(r.x),kMeta(kItem(r.x.k)),r.x.q||'',r.x.x||''].join(' ').toLowerCase().includes(q)));
+  if(!list.length) return `<p class="lb-iempty">${T('Kein Eintrag hier passt zu dieser Suche.','No entry here matches this search.')}</p>`;
+  return `<div class="tablewrap"><table class="lb-itab"><thead><tr><th>${T('Gegenstand','Item')}</th><th>${T('Qualität','Quality')}</th><th class="num">${T('Stück','Count')}</th><th class="note-col">${T('Notiz','Note')}</th><th></th></tr></thead><tbody>${list.map(r=>`<tr><td>${nameCell(r.x)}</td><td>${qual(r.x)}</td><td class="num">${nf(r.x.c)}</td><td class="note-col">${esc(r.x.x||'')}</td>${itemAct(r)}</tr>`).join('')}</tbody></table></div>`
+    +(list.length<all.length?`<p class="lb-ihid">${T(`${all.length-list.length} von ${all.length} Einträgen ausgeblendet (Suche).`,`${all.length-list.length} of ${all.length} entries hidden (search).`)}</p>`:'');}
 // All items, grouped by item or by place; the home base leads where places are ordered.
 function itemOverview(){const q=ISQ.trim().toLowerCase();
-  const rows=S.items.map((x,i)=>({x,i,ln:locName(x.l)})).filter(r=>(IGF==='all'||groupOf(r.x)===IGF)&&(!q||[r.x.n,dispName(r.x),kMeta(kItem(r.x.k)),r.x.q||'',r.ln,r.x.x||''].join(' ').toLowerCase().includes(q)));
-  if(!rows.length) return `<p class="lb-iempty">${T('Kein Eintrag passt zu dieser Suche.','No entry matches this search.')}</p>`;
+  const rows=S.items.map((x,i)=>({x,i,ln:locName(x.l)})).filter(r=>ivPass(r.x)&&(!q||[r.x.n,dispName(r.x),kMeta(kItem(r.x.k)),r.x.q||'',r.ln,r.x.x||''].join(' ').toLowerCase().includes(q)));
+  if(!rows.length) return `<p class="lb-iempty">${T('Kein Eintrag passt zu dieser Suche und diesen Filtern.','No entry matches this search and these filters.')}</p>`;
   const byItem=IGRP==='item', gk=r=>byItem?(r.x.k||r.x.n).toLowerCase():r.x.l, groups=new Map(), hf=l=>isHome(l)?0:1;
   for(const r of rows){const k=gk(r); if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(r);}
-  const order=[...groups.values()].sort((a,b)=>byItem?dispName(a[0].x).localeCompare(dispName(b[0].x)):hf(a[0].x.l)-hf(b[0].x.l)||a[0].ln.localeCompare(b[0].ln));
+  const gName=(a,b)=>byItem?dispName(a[0].x).localeCompare(dispName(b[0].x)):hf(a[0].x.l)-hf(b[0].x.l)||a[0].ln.localeCompare(b[0].ln);
+  const order=[...groups.values()].sort((a,b)=>IV.sort==='name'?gName(a,b):grpKey(b)-grpKey(a)||gName(a,b));
   const locBtn=r=>`<button type="button" class="lb-iloc" data-goloc="${esc(r.x.l)}">${isHome(r.x.l)?'🏠 ':r.x.l[0]==='s'?'🚀 ':'📍 '}${esc(r.ln)}</button>`;
   const body=order.map(g=>{const sum=g.reduce((a,r)=>a+r.x.c,0), np=new Set(g.map(r=>r.x.l)).size;
-    g.sort((a,b)=>byItem?hf(a.x.l)-hf(b.x.l)||a.ln.localeCompare(b.ln)||String(a.x.q||'').localeCompare(String(b.x.q||'')):dispName(a.x).localeCompare(dispName(b.x))||String(a.x.q||'').localeCompare(String(b.x.q||'')));
+    const rName=(a,b)=>byItem?hf(a.x.l)-hf(b.x.l)||a.ln.localeCompare(b.ln)||String(a.x.q||'').localeCompare(String(b.x.q||'')):byName(a,b);
+    g.sort((a,b)=>IV.sort==='name'?rName(a,b):rowKey(b)-rowKey(a)||rName(a,b));
     const head=byItem?`${nameCell(g[0].x)}<small>${pcs(sum)} · ${nf(np)} ${T(np===1?'Ort':'Orte',np===1?'place':'places')}</small>`
       :`${locBtn(g[0])}<small>${nf(g.length)} ${T(g.length===1?'Eintrag':'Einträge',g.length===1?'entry':'entries')} · ${pcs(sum)}</small>`;
     return `<tr class="grp"><td colspan="5">${head}</td></tr>`+g.map(r=>`<tr><td>${byItem?locBtn(r):nameCell(r.x)}</td><td>${qual(r.x)}</td><td class="num">${nf(r.x.c)}</td><td class="note-col">${esc(r.x.x||'')}</td>${itemAct(r)}</tr>`).join('');}).join('');
@@ -992,13 +1026,13 @@ function renderMidItems(){const box=$l('mid'), loc=S.sel, a=document.activeEleme
   const keep=IKEEP&&$l('iform')?{v:['in','ic','iq','ix'].map(i=>$l(i)?.value),loc,ed:IEDIT}:null, foc=IKEEP&&a&&a.id&&box.contains(a)?a.id:null; IKEEP=true;
   if(loc){const isShip=loc[0]==='s', s=isShip?shipById(loc.slice(2)):null, p=isShip?null:PL[loc.slice(2)];
     if(isShip&&!s||!isShip&&!p){S.sel=null; renderMidItems(); return;}
-    const list=S.items.map((x,i)=>({x,i})).filter(r=>r.x.l===loc).sort((u,v)=>u.x.n.localeCompare(v.x.n)||String(u.x.q||'').localeCompare(String(v.x.q||''))), sum=list.reduce((n,r)=>n+r.x.c,0);
+    const list=S.items.map((x,i)=>({x,i})).filter(r=>r.x.l===loc), sum=list.reduce((n,r)=>n+r.x.c,0);
     const meta=isShip?esc(SH[s.t]?.n||'?'):`${esc(p.sys)}${p.body?' · '+esc(p.body):''}`, u=used(loc);
     box.innerHTML=`${iInboxHtml()}<p class="lb-iback"><button type="button" class="lb-link" data-iall>← ${T('Ganzes Inventar','Whole inventory')}</button></p>
       <h2>${isHome(loc)?'🏠 ':isFav(loc)?'★ ':''}${esc(isShip?s.n:p.n)}</h2><div class="lb-meta">${meta}${list.length?` · ${nf(list.length)} ${T(list.length===1?'Eintrag':'Einträge',list.length===1?'entry':'entries')}, ${pcs(sum)}${valTxt(list.map(r=>r.x))}`:''}</div>
       <div class="lb-acts">${homeBtn(loc)}<button type="button" class="btn" data-mode2="cargo">📦 ${u?`${nf(u)} SCU `:''}${T('Fracht an diesem Ort','Cargo at this place')} →</button></div>
       ${itemFormHtml()}
-      ${list.length?`<div class="tablewrap"><table class="lb-itab"><thead><tr><th>${T('Gegenstand','Item')}</th><th>${T('Qualität','Quality')}</th><th class="num">${T('Stück','Count')}</th><th class="note-col">${T('Notiz','Note')}</th><th></th></tr></thead><tbody>${list.map(r=>`<tr><td>${nameCell(r.x)}</td><td>${qual(r.x)}</td><td class="num">${nf(r.x.c)}</td><td class="note-col">${esc(r.x.x||'')}</td>${itemAct(r)}</tr>`).join('')}</tbody></table></div>`
+      ${list.length?`${list.length>1?`<div class="lb-itools"><label class="lb-f">${T('Hier suchen (Name, Qualität, Notiz)','Search here (name, quality, note)')}<input type="search" id="lb-ilq" autocomplete="off" value="${esc(IV.lq)}"></label>${sortSel('lb-ilsort')}</div>`:''}<div id="lb-ilbox">${placeItems(loc)}</div>`
         :`<p class="lb-empty">${T('Hier liegt noch kein Gegenstand. Trag oben ein, was du hier abgelegt hast.','No item here yet. Enter above what you stored here.')}</p>`}`;
     const e=IEDIT!=null?S.items[IEDIT]:null; if(e&&$l('il')) $l('il').value=e.l;
     if(keep&&keep.loc===loc&&keep.ed===IEDIT) ['in','ic','iq','ix'].forEach((i,k)=>{if($l(i)&&keep.v[k]!=null) $l(i).value=keep.v[k];});
@@ -1008,8 +1042,10 @@ function renderMidItems(){const box=$l('mid'), loc=S.sel, a=document.activeEleme
       ${S.items.length?`<div class="lb-itools"><label class="lb-f">${T('Gegenstände suchen (Name, Qualität, Ort)','Search items (name, quality, place)')}<input type="search" id="lb-isq" autocomplete="off" value="${esc(ISQ)}"></label>
         <div class="lb-igrp" role="group" aria-label="${T('Gruppieren nach','Group by')}"><span>${T('Gruppieren nach:','Group by:')}</span>
           <button type="button" class="btn" data-grp="item" aria-pressed="${IGRP==='item'}">${T('Gegenstand','Item')}</button><button type="button" class="btn" data-grp="loc" aria-pressed="${IGRP==='loc'}">${T('Ort','Place')}</button></div>
+        ${sortSel('lb-isort')}
+        <label class="lb-f lb-iqmin" title="${esc(T('Zeigt nur Einträge mit Qualität ab diesem Wert; bei einem Band zählt die Untergrenze. Leer = alle.','Shows only entries with a quality from this value on; for a band the lower bound counts. Empty = all.'))}">${T('Qualität ab','Quality from')}<input type="number" id="lb-iqmin" min="0" max="1000" step="50" inputmode="numeric" autocomplete="off" placeholder="${T('alle','all')}" value="${esc(IV.qmin)}"></label>
         <span class="lb-isum">${nf(new Set(S.items.map(x=>x.n.toLowerCase())).size)} ${T(new Set(S.items.map(x=>x.n.toLowerCase())).size===1?'Gegenstand':'Gegenstände',new Set(S.items.map(x=>x.n.toLowerCase())).size===1?'item':'items')} · ${pcs(all)} · ${nf(new Set(S.items.map(x=>x.l)).size)} ${T(new Set(S.items.map(x=>x.l)).size===1?'Ort':'Orte',new Set(S.items.map(x=>x.l)).size===1?'place':'places')}${valTxt(S.items)}</span></div>
-        ${groupChips()}
+        ${groupChips()}${sysChips()}
         <div id="lb-ibox">${itemOverview()}</div>`
        :`<p class="lb-iempty">${T('Noch kein Gegenstand eingetragen.','No item entered yet.')}</p>`}`;
   }
@@ -1037,7 +1073,7 @@ function itemDel(i){const e=S.items[i]; if(!e) return; snap(); S.items.splice(i,
 function itemsHere(){const box=$l('mid'); if(!box) return; box.querySelector('.lb-ihere')?.remove(); const loc=S.sel; if(!loc) return; const n=itemsAt(loc).length;
   box.insertAdjacentHTML('beforeend',`<p class="lb-ihere"><button type="button" class="btn" data-mode2="items">🎖 ${n?T(`${n} ${n===1?'Gegenstand':'Gegenstände'} hier`,`${n} ${n===1?'item':'items'} here`):T('Gegenstand hier eintragen','Add an item here')} →</button></p>`);}
 // Show all items filtered by a text (used by the cockpit's jump from an item's name).
-function findItem(q){ISQ=q||''; S.sel=null; IEDIT=null; IKEEP=false; if(MODE==='items') render(); else mode('items');}
+function findItem(q){ISQ=q||''; IGF='all'; IV.sys='all'; IV.qmin=''; ivSave(); S.sel=null; IEDIT=null; IKEEP=false; if(MODE==='items') render(); else mode('items');}
 
 /* ---------- dialogs ---------- */
 let dlgOk=null;
@@ -1440,14 +1476,18 @@ view.addEventListener('input',e=>{
     const box=$l('iqbox'), cur=$l('iq'), want=bandsOf(kByName(e.target.value))?'SELECT':'INPUT';
     if(box&&cur&&cur.tagName!==want) box.innerHTML=qualField(e.target.value,want==='INPUT'&&cur.tagName==='INPUT'?cur.value:'');
     return;}
-  if(e.target.id!=='lb-isq') return; ISQ=e.target.value; const b=$l('ibox'); if(b) b.innerHTML=itemOverview();});
+  if(e.target.id==='lb-ilq'){IV.lq=e.target.value; ivSave(); const b=$l('ilbox'); if(b&&S.sel) b.innerHTML=placeItems(S.sel); return;}
+  if(e.target.id==='lb-iqmin'){IV.qmin=e.target.value; ivSave(); const b=$l('ibox'); if(b) b.innerHTML=itemOverview(); return;}
+  if(e.target.id!=='lb-isq') return; ISQ=e.target.value; ivSave(); const b=$l('ibox'); if(b) b.innerHTML=itemOverview();});
+view.addEventListener('change',e=>{const id=e.target.id; if(id!=='lb-isort'&&id!=='lb-ilsort') return; IV.sort=e.target.value; ivSave(); render(); $l(id.slice(3))?.focus();});
 view.addEventListener('click',e=>{const t=e.target;
   if(t.closest('#lb-icancel')){IEDIT=null; IKEEP=false; render(); return;}
   const ed=t.closest('[data-iedit]'); if(ed){itemEdit(+ed.dataset.iedit); return;}
   const dl=t.closest('[data-idel]'); if(dl){itemDel(+dl.dataset.idel); return;}
   const up=t.closest('[data-unpark]'); if(up){park(up.dataset.unpark,null); return;}
-  const g=t.closest('[data-grp]'); if(g){IGRP=g.dataset.grp; render(); return;}
-  const gf=t.closest('[data-igf]'); if(gf){IGF=gf.dataset.igf; render(); view.querySelector(`[data-igf="${IGF}"]`)?.focus(); return;}
+  const g=t.closest('[data-grp]'); if(g){IGRP=g.dataset.grp; ivSave(); render(); return;}
+  const gf=t.closest('[data-igf]'); if(gf){IGF=gf.dataset.igf; ivSave(); render(); view.querySelector(`[data-igf="${IGF}"]`)?.focus(); return;}
+  const gs=t.closest('[data-isys]'); if(gs){IV.sys=gs.dataset.isys; ivSave(); render(); view.querySelector(`[data-isys="${IV.sys}"]`)?.focus(); return;}
   // Inventory log box (ipick selects: see the change listener): take over, drop, remember a storage number, confirm what was there before.
   const dd=t.closest('[data-idest]'); if(dd){const e=iPending().find(x=>x.k===dd.dataset.k); if(!e) return; (IED[e.k]=IED[e.k]||{}).dest=dd.dataset.idest;
     if(!iState(e).need.length) iTake([e],false); else render(); return;}
@@ -1474,7 +1514,7 @@ view.addEventListener('click',e=>{const t=e.target;
 
 // Top of the view tabs of the trade planner page (0 where the ledger runs without that page).
 const tabsTop=()=>{const t=document.querySelector('.tabs'); return t?t.offsetTop-8:0;};
-load(); if(pullFleet()) save(); else pushFleet(); fsInit(); mode('cargo'); lgAuto(); setTimeout(pubInv,2000);
+load(); ivLoad(); if(pullFleet()) save(); else pushFleet(); fsInit(); mode('cargo'); lgAuto(); setTimeout(pubInv,2000);
 // Another tab (trade planner or cockpit) saved the ledger: take its state over instead of overwriting it
 // with the older one here on the next save. The selection of this tab stays.
 window.addEventListener('storage',e=>{if(e.key!==KEY||$l('dlg').open||document.activeElement?.id==='lb-memo') return;

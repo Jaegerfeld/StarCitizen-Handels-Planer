@@ -2,6 +2,13 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.64.0] – 2026-12-10
+
+### Hinzugefügt
+- **Inventar sortieren und filtern:** In der Gesamtliste „Sortieren nach“ Name, Stückzahl (viel zuerst), Wert (teuer zuerst) oder Qualität (hoch zuerst) – wirkt auf Gruppen und Zeilen. Filter-Knöpfe nach **System** (ein Schiff zählt im System seines Abstellorts; Schiffe ohne Standort nur unter „Alle Systeme“) und Feld **Qualität ab** (bei Bändern zählt die Untergrenze).
+- **Suche und Sortierung auch in der Ansicht eines Orts**; ein Hinweis zeigt, wie viele Einträge die Suche ausblendet.
+- Suche, Gruppierung, Sortierung und Filter bleiben beim Neuladen erhalten (eigener Speicher `sc_inventar_ansicht_v1`, die Inventardaten bleiben unberührt).
+
 ## [1.63.0] – 2026-12-07
 
 ### Hinzugefügt
