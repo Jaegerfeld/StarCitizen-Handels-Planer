@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.64.0] – 2026-12-10
+
+### Hinzugefügt
+- **Inventar: suchen, sortieren, filtern – auch im einzelnen Lager.** Ein Klick auf die Spaltenköpfe Gegenstand (bzw. Ort), Qualität und Stück sortiert die Liste, ein zweiter Klick dreht die Reihenfolge um (▲/▼); die Wahl merkt sich die Seite. Einträge ohne Qualität stehen beim Sortieren nach Qualität immer am Ende. Neu ist der Filter **„Qualität ab …“** (Stufen nach den Qualitätsbändern des Katalogs); er erscheint nur, wo Einträge eine Qualität haben. Die Ansicht eines Orts oder Schiffs hat jetzt dieselben Werkzeuge wie die Gesamtliste: Suche über Name, Qualität und Notiz, Gruppenfilter mit Anzahl je Gruppe und den Qualitätsfilter (ab zwei Einträgen oder solange ein Filter aktiv ist). Suche und Filter gelten in beiden Ansichten gemeinsam.
+
 ## [1.63.0] – 2026-12-07
 
 ### Hinzugefügt

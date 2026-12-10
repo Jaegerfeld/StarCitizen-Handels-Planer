@@ -136,6 +136,10 @@ LB_CSS = r"""
   #view-ledger .lb-itab tr.grp td{background:var(--panel2);font-weight:700}
   #view-ledger .lb-itab tr.grp small{font-weight:400;color:var(--muted);margin-left:8px}
   #view-ledger .lb-itab .act{white-space:nowrap;text-align:right}
+  #view-ledger .lb-itab th .lb-isort{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0 2px;font:inherit;color:inherit}
+  #view-ledger .lb-itab th .lb-isort:hover{color:var(--text)} #view-ledger .lb-itab th .lb-isort:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+  #view-ledger .lb-itab th[aria-sort="ascending"],#view-ledger .lb-itab th[aria-sort="descending"]{color:var(--accent)}
+  #view-ledger .lb-iqf{margin:0;flex:0 0 auto} #view-ledger .lb-iqf select{min-height:38px}
   #view-ledger .lb-itab .act .btn{min-height:36px;padding:4px 10px;font-size:13px}
   #view-ledger .lb-itab .act .lb-idel{margin-left:14px;border-color:transparent;color:var(--muted)}
   #view-ledger .lb-itab .act .lb-idel:hover{color:var(--bad,#c0392b);border-color:currentColor}
@@ -668,6 +672,28 @@ function qualField(n,q){const x=kByName(n), bs=bandsOf(x);
   if(bs) return `<label class="lb-f lb-i-q">${T('Qualitätsband','Quality band')}<select id="lb-iq"><option value="">${T('– nicht angegeben –','– not given –')}</option>${bs.map(b=>`<option${bandTxt(b)===q?' selected':''}>${bandTxt(b)}</option>`).join('')}</select></label>`;
   return `<label class="lb-f lb-i-q">${T('Qualität (optional)','Quality (optional)')}<input id="lb-iq" list="lb-qlist" autocomplete="off" maxlength="30" value="${esc(q||'')}"></label>`;}
 let IGF='all';
+// Inventory tools (since 1.64.0): sort by name, quality or count (header click, remembered), quality filter "from N";
+// both views (whole inventory and one place) share search, group and quality filter.
+const ISKEY='sc_logbuch_isort_v1';
+let ISORT=(()=>{try{const o=JSON.parse(localStorage.getItem(ISKEY)||'null'); if(o&&['n','q','c'].includes(o.k)&&(o.d===1||o.d===-1)) return o;}catch(e){} return {k:'n',d:1};})();
+let IQF=0;
+// Quality as a number: the first number of the entry ("700–799" -> 700, "850" -> 850); none -> null.
+const qNum=x=>{const m=String(x.q||'').match(/\d+/); return m?+m[0]:null;};
+function iMatch(x,ln){const q=ISQ.trim().toLowerCase(), qn=qNum(x);
+  return (IGF==='all'||groupOf(x)===IGF)&&(!IQF||qn!=null&&qn>=IQF)&&(!q||[x.n,dispName(x),kMeta(kItem(x.k)),x.q||'',ln||'',x.x||''].join(' ').toLowerCase().includes(q));}
+// Row order; entries without a quality stay last in both directions, ties by name and quality.
+function iCmp(nameOf){return (a,b)=>{const d=ISORT.d; let r=0;
+  if(ISORT.k==='c') r=(a.x.c-b.x.c)*d;
+  else if(ISORT.k==='q'){const u=qNum(a.x),v=qNum(b.x); r=u==null&&v==null?0:u==null?1:v==null?-1:(u-v)*d;}
+  else r=nameOf(a).localeCompare(nameOf(b))*d;
+  return r||nameOf(a).localeCompare(nameOf(b))||String(a.x.q||'').localeCompare(String(b.x.q||''));};}
+function sortTh(k,label,cls){const on=ISORT.k===k, dir=ISORT.d===1;
+  return `<th${cls?` class="${cls}"`:''} aria-sort="${on?(dir?'ascending':'descending'):'none'}"><button type="button" class="lb-isort" data-isort="${k}" title="${esc(T('Sortieren','Sort'))}">${label}${on?(dir?' ▲':' ▼'):''}</button></th>`;}
+function itabHead(first){return `<thead><tr>${sortTh('n',first)}${sortTh('q',T('Qualität','Quality'))}${sortTh('c',T('Stück','Count'),'num')}<th class="note-col">${T('Notiz','Note')}</th><th></th></tr></thead>`;}
+// Quality filter: only where entries carry a quality; thresholds = the lower ends of the catalogue bands.
+function qualFilter(list){if(!list.some(x=>qNum(x)!=null)){IQF=0; return '';}
+  const th=(KAT&&KAT.baender||[]).map(b=>b[0]).filter(v=>v>0);
+  return `<label class="lb-f lb-iqf">${T('Qualität','Quality')}<select id="lb-iqf"><option value="0">${T('alle','all')}</option>${th.map(v=>`<option value="${v}"${IQF===v?' selected':''}>${T('ab','from')} ${v}</option>`).join('')}</select></label>`;}
 
 /* ---------- stock value (G5, since 1.53.0) ---------- */
 // Per entry: own purchase price from the log (bp) first, else the cheapest shop price of the item (catalogue,
@@ -968,44 +994,49 @@ function itemFormHtml(){const e=IEDIT!=null?S.items[IEDIT]:null;
 const qual=x=>x.q?`<span class="lb-iq">${esc(x.q)}</span>`:'<span class="note">–</span>';
 const itemAct=r=>`<td class="act"><button type="button" class="btn" data-iedit="${r.i}" aria-label="${esc(T('Ändern','Change')+': '+r.x.n)}">${T('Ändern','Change')}</button><button type="button" class="btn lb-idel" data-idel="${r.i}" aria-label="${esc(T('Entfernen','Remove')+': '+r.x.n)}">${T('Entfernen','Remove')}</button></td>`;
 // Group filter of the overview: the groups that occur, with their count; "free" = entries without the catalogue.
-function groupChips(){const by={}; for(const x of S.items){const g=groupOf(x); by[g]=(by[g]||0)+1;}
+function groupChips(list=S.items){const by={}; for(const x of list){const g=groupOf(x); by[g]=(by[g]||0)+1;}
   const keys=Object.keys(KAT&&KAT.gruppen||{}).filter(g=>by[g]); if(by.frei) keys.push('frei'); if(keys.length<2&&IGF==='all') return '';
   if(IGF!=='all'&&!by[IGF]) IGF='all';
   const b=(k,txt,n)=>`<button type="button" class="btn lb-gchip" data-igf="${k}" aria-pressed="${IGF===k}">${esc(txt)}${n!=null?` <small>${nf(n)}</small>`:''}</button>`;
-  return `<div class="lb-gchips" role="group" aria-label="${T('Nach Gruppe filtern','Filter by group')}">${b('all',T('Alle','All'),S.items.length)}${keys.map(k=>b(k,k==='frei'?T('Ohne Katalog','Not in the catalogue'):kGroup(k),by[k])).join('')}</div>`;}
+  return `<div class="lb-gchips" role="group" aria-label="${T('Nach Gruppe filtern','Filter by group')}">${b('all',T('Alle','All'),list.length)}${keys.map(k=>b(k,k==='frei'?T('Ohne Katalog','Not in the catalogue'):kGroup(k),by[k])).join('')}</div>`;}
 // All items, grouped by item or by place; the home base leads where places are ordered.
-function itemOverview(){const q=ISQ.trim().toLowerCase();
-  const rows=S.items.map((x,i)=>({x,i,ln:locName(x.l)})).filter(r=>(IGF==='all'||groupOf(r.x)===IGF)&&(!q||[r.x.n,dispName(r.x),kMeta(kItem(r.x.k)),r.x.q||'',r.ln,r.x.x||''].join(' ').toLowerCase().includes(q)));
+function itemOverview(){
+  const rows=S.items.map((x,i)=>({x,i,ln:locName(x.l)})).filter(r=>iMatch(r.x,r.ln));
   if(!rows.length) return `<p class="lb-iempty">${T('Kein Eintrag passt zu dieser Suche.','No entry matches this search.')}</p>`;
   const byItem=IGRP==='item', gk=r=>byItem?(r.x.k||r.x.n).toLowerCase():r.x.l, groups=new Map(), hf=l=>isHome(l)?0:1;
   for(const r of rows){const k=gk(r); if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(r);}
-  const order=[...groups.values()].sort((a,b)=>byItem?dispName(a[0].x).localeCompare(dispName(b[0].x)):hf(a[0].x.l)-hf(b[0].x.l)||a[0].ln.localeCompare(b[0].ln));
+  const gsum=g=>g.reduce((a,r)=>a+r.x.c,0);
+  const order=[...groups.values()].sort((a,b)=>ISORT.k==='c'&&gsum(a)!==gsum(b)?(gsum(a)-gsum(b))*ISORT.d:byItem?dispName(a[0].x).localeCompare(dispName(b[0].x)):hf(a[0].x.l)-hf(b[0].x.l)||a[0].ln.localeCompare(b[0].ln));
   const locBtn=r=>`<button type="button" class="lb-iloc" data-goloc="${esc(r.x.l)}">${isHome(r.x.l)?'🏠 ':r.x.l[0]==='s'?'🚀 ':'📍 '}${esc(r.ln)}</button>`;
   const body=order.map(g=>{const sum=g.reduce((a,r)=>a+r.x.c,0), np=new Set(g.map(r=>r.x.l)).size;
-    g.sort((a,b)=>byItem?hf(a.x.l)-hf(b.x.l)||a.ln.localeCompare(b.ln)||String(a.x.q||'').localeCompare(String(b.x.q||'')):dispName(a.x).localeCompare(dispName(b.x))||String(a.x.q||'').localeCompare(String(b.x.q||'')));
+    g.sort(ISORT.k==='n'&&ISORT.d===1&&byItem?(a,b)=>hf(a.x.l)-hf(b.x.l)||a.ln.localeCompare(b.ln)||String(a.x.q||'').localeCompare(String(b.x.q||'')):iCmp(r=>byItem?r.ln:dispName(r.x)));
     const head=byItem?`${nameCell(g[0].x)}<small>${pcs(sum)} · ${nf(np)} ${T(np===1?'Ort':'Orte',np===1?'place':'places')}</small>`
       :`${locBtn(g[0])}<small>${nf(g.length)} ${T(g.length===1?'Eintrag':'Einträge',g.length===1?'entry':'entries')} · ${pcs(sum)}</small>`;
     return `<tr class="grp"><td colspan="5">${head}</td></tr>`+g.map(r=>`<tr><td>${byItem?locBtn(r):nameCell(r.x)}</td><td>${qual(r.x)}</td><td class="num">${nf(r.x.c)}</td><td class="note-col">${esc(r.x.x||'')}</td>${itemAct(r)}</tr>`).join('');}).join('');
-  return `<div class="tablewrap"><table class="lb-itab"><thead><tr><th>${byItem?T('Ort','Place'):T('Gegenstand','Item')}</th><th>${T('Qualität','Quality')}</th><th class="num">${T('Stück','Count')}</th><th class="note-col">${T('Notiz','Note')}</th><th></th></tr></thead><tbody>${body}</tbody></table></div>`;}
+  return `<div class="tablewrap"><table class="lb-itab">${itabHead(byItem?T('Ort','Place'):T('Gegenstand','Item'))}<tbody>${body}</tbody></table></div>`;}
+// Table of one place: search, group and quality filter applied, sorted by the header choice.
+function placeTable(loc){const list=S.items.map((x,i)=>({x,i})).filter(r=>r.x.l===loc&&iMatch(r.x,'')).sort(iCmp(r=>dispName(r.x)));
+  if(!list.length) return `<p class="lb-iempty">${T('Kein Eintrag passt zu dieser Suche.','No entry matches this search.')}</p>`;
+  return `<div class="tablewrap"><table class="lb-itab">${itabHead(T('Gegenstand','Item'))}<tbody>${list.map(r=>`<tr><td>${nameCell(r.x)}</td><td>${qual(r.x)}</td><td class="num">${nf(r.x.c)}</td><td class="note-col">${esc(r.x.x||'')}</td>${itemAct(r)}</tr>`).join('')}</tbody></table></div>`;}
 // Middle column of the items view.
 function renderMidItems(){const box=$l('mid'), loc=S.sel, a=document.activeElement;
   const keep=IKEEP&&$l('iform')?{v:['in','ic','iq','ix'].map(i=>$l(i)?.value),loc,ed:IEDIT}:null, foc=IKEEP&&a&&a.id&&box.contains(a)?a.id:null; IKEEP=true;
   if(loc){const isShip=loc[0]==='s', s=isShip?shipById(loc.slice(2)):null, p=isShip?null:PL[loc.slice(2)];
     if(isShip&&!s||!isShip&&!p){S.sel=null; renderMidItems(); return;}
-    const list=S.items.map((x,i)=>({x,i})).filter(r=>r.x.l===loc).sort((u,v)=>u.x.n.localeCompare(v.x.n)||String(u.x.q||'').localeCompare(String(v.x.q||''))), sum=list.reduce((n,r)=>n+r.x.c,0);
+    const list=S.items.map((x,i)=>({x,i})).filter(r=>r.x.l===loc), sum=list.reduce((n,r)=>n+r.x.c,0), lx=list.map(r=>r.x);
     const meta=isShip?esc(SH[s.t]?.n||'?'):`${esc(p.sys)}${p.body?' · '+esc(p.body):''}`, u=used(loc);
     box.innerHTML=`${iInboxHtml()}<p class="lb-iback"><button type="button" class="lb-link" data-iall>← ${T('Ganzes Inventar','Whole inventory')}</button></p>
       <h2>${isHome(loc)?'🏠 ':isFav(loc)?'★ ':''}${esc(isShip?s.n:p.n)}</h2><div class="lb-meta">${meta}${list.length?` · ${nf(list.length)} ${T(list.length===1?'Eintrag':'Einträge',list.length===1?'entry':'entries')}, ${pcs(sum)}${valTxt(list.map(r=>r.x))}`:''}</div>
       <div class="lb-acts">${homeBtn(loc)}<button type="button" class="btn" data-mode2="cargo">📦 ${u?`${nf(u)} SCU `:''}${T('Fracht an diesem Ort','Cargo at this place')} →</button></div>
       ${itemFormHtml()}
-      ${list.length?`<div class="tablewrap"><table class="lb-itab"><thead><tr><th>${T('Gegenstand','Item')}</th><th>${T('Qualität','Quality')}</th><th class="num">${T('Stück','Count')}</th><th class="note-col">${T('Notiz','Note')}</th><th></th></tr></thead><tbody>${list.map(r=>`<tr><td>${nameCell(r.x)}</td><td>${qual(r.x)}</td><td class="num">${nf(r.x.c)}</td><td class="note-col">${esc(r.x.x||'')}</td>${itemAct(r)}</tr>`).join('')}</tbody></table></div>`
+      ${list.length?`${list.length>1||ISQ||IGF!=='all'||IQF?`<div class="lb-itools"><label class="lb-f">${T('In diesem Lager suchen (Name, Qualität, Notiz)','Search this storage (name, quality, note)')}<input type="search" id="lb-isq" autocomplete="off" value="${esc(ISQ)}"></label>${qualFilter(lx)}</div>${groupChips(lx)}`:''}<div id="lb-ibox">${placeTable(loc)}</div>`
         :`<p class="lb-empty">${T('Hier liegt noch kein Gegenstand. Trag oben ein, was du hier abgelegt hast.','No item here yet. Enter above what you stored here.')}</p>`}`;
     const e=IEDIT!=null?S.items[IEDIT]:null; if(e&&$l('il')) $l('il').value=e.l;
     if(keep&&keep.loc===loc&&keep.ed===IEDIT) ['in','ic','iq','ix'].forEach((i,k)=>{if($l(i)&&keep.v[k]!=null) $l(i).value=keep.v[k];});
   } else {
     const all=S.items.reduce((n,x)=>n+x.c,0);
     box.innerHTML=`${iInboxHtml()}<div class="lb-empty"><h2>${T('Inventar','Inventory')}</h2><p>${T('Wähle rechts einen Ort oder links ein Schiff, um dort einen Gegenstand einzutragen: Waffen, Rüstung, Essen, Werkzeuge, Schiffskomponenten, Paints, Ressourcen mit Qualität, Medaillen und Scrips.','Pick a place on the right or a ship on the left to add an item there: weapons, armour, food, tools, ship components, paints, resources with a quality, medals and scrip.')}</p></div>
-      ${S.items.length?`<div class="lb-itools"><label class="lb-f">${T('Gegenstände suchen (Name, Qualität, Ort)','Search items (name, quality, place)')}<input type="search" id="lb-isq" autocomplete="off" value="${esc(ISQ)}"></label>
+      ${S.items.length?`<div class="lb-itools"><label class="lb-f">${T('Gegenstände suchen (Name, Qualität, Ort)','Search items (name, quality, place)')}<input type="search" id="lb-isq" autocomplete="off" value="${esc(ISQ)}"></label>${qualFilter(S.items)}
         <div class="lb-igrp" role="group" aria-label="${T('Gruppieren nach','Group by')}"><span>${T('Gruppieren nach:','Group by:')}</span>
           <button type="button" class="btn" data-grp="item" aria-pressed="${IGRP==='item'}">${T('Gegenstand','Item')}</button><button type="button" class="btn" data-grp="loc" aria-pressed="${IGRP==='loc'}">${T('Ort','Place')}</button></div>
         <span class="lb-isum">${nf(new Set(S.items.map(x=>x.n.toLowerCase())).size)} ${T(new Set(S.items.map(x=>x.n.toLowerCase())).size===1?'Gegenstand':'Gegenstände',new Set(S.items.map(x=>x.n.toLowerCase())).size===1?'item':'items')} · ${pcs(all)} · ${nf(new Set(S.items.map(x=>x.l)).size)} ${T(new Set(S.items.map(x=>x.l)).size===1?'Ort':'Orte',new Set(S.items.map(x=>x.l)).size===1?'place':'places')}${valTxt(S.items)}</span></div>
@@ -1389,6 +1420,7 @@ view.addEventListener('input',e=>{const t=e.target; if(t.id!=='lb-memo') return;
   clearTimeout(memoTimer); memoTimer=setTimeout(memoFlush,500);});
 view.addEventListener('focusout',e=>{if(e.target.id==='lb-memo'&&memoTimer) memoFlush();});
 // Reminders at a place or ship: tick off, add a free one. The cockpit redraws the ledger after each change.
+view.addEventListener('change',e=>{if(e.target.id==='lb-iqf'){IQF=+e.target.value||0; render(); $l('iqf')?.focus(); return;}}); 
 view.addEventListener('change',e=>{const c=e.target.closest('input[data-merk]'); if(c&&window.SCData){SCData.toggle(c.dataset.merk,true); render();}});
 view.addEventListener('submit',e=>{const f=e.target.closest('.lb-merkadd'); if(!f||!window.SCData) return; e.preventDefault();
   const i=f.querySelector('input'), loc=f.dataset.loc;
@@ -1440,13 +1472,15 @@ view.addEventListener('input',e=>{
     const box=$l('iqbox'), cur=$l('iq'), want=bandsOf(kByName(e.target.value))?'SELECT':'INPUT';
     if(box&&cur&&cur.tagName!==want) box.innerHTML=qualField(e.target.value,want==='INPUT'&&cur.tagName==='INPUT'?cur.value:'');
     return;}
-  if(e.target.id!=='lb-isq') return; ISQ=e.target.value; const b=$l('ibox'); if(b) b.innerHTML=itemOverview();});
+  if(e.target.id!=='lb-isq') return; ISQ=e.target.value; const b=$l('ibox'); if(b) b.innerHTML=S.sel?placeTable(S.sel):itemOverview();});
 view.addEventListener('click',e=>{const t=e.target;
   if(t.closest('#lb-icancel')){IEDIT=null; IKEEP=false; render(); return;}
   const ed=t.closest('[data-iedit]'); if(ed){itemEdit(+ed.dataset.iedit); return;}
   const dl=t.closest('[data-idel]'); if(dl){itemDel(+dl.dataset.idel); return;}
   const up=t.closest('[data-unpark]'); if(up){park(up.dataset.unpark,null); return;}
   const g=t.closest('[data-grp]'); if(g){IGRP=g.dataset.grp; render(); return;}
+  const so=t.closest('[data-isort]'); if(so){const k=so.dataset.isort; ISORT=ISORT.k===k?{k,d:-ISORT.d}:{k,d:k==='n'?1:-1};
+    try{localStorage.setItem(ISKEY,JSON.stringify(ISORT));}catch(e){} render(); view.querySelector(`[data-isort="${k}"]`)?.focus(); return;}
   const gf=t.closest('[data-igf]'); if(gf){IGF=gf.dataset.igf; render(); view.querySelector(`[data-igf="${IGF}"]`)?.focus(); return;}
   // Inventory log box (ipick selects: see the change listener): take over, drop, remember a storage number, confirm what was there before.
   const dd=t.closest('[data-idest]'); if(dd){const e=iPending().find(x=>x.k===dd.dataset.k); if(!e) return; (IED[e.k]=IED[e.k]||{}).dest=dd.dataset.idest;
