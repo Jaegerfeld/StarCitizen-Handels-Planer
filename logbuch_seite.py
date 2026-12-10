@@ -639,8 +639,9 @@ function katLoad(){if(KATP) return KATP;
     katMigrate(); if(MODE==='items') render(); return k;});
   return KATP;}
 const kItem=k=>k&&KBY?KBY.get(String(k).toLowerCase())||null:null;
-// Paints keep their English name: only it names the ship ("300 Series Gilded Night Paint" vs "Goldene Nacht").
-const kName=x=>x?(L()==='de'&&x[2]&&x[3]!=='paint'?x[2]:x[1]):'';
+// Item names are proper names: always the English original of the game (Robert, 10.12.2026). The German name of
+// the catalogue (x[2]) only helps the search, so that typing it still finds the item.
+const kName=x=>x?x[1]:'';
 const kGroup=g=>KAT&&KAT.gruppen&&KAT.gruppen[g]?T(KAT.gruppen[g][0],KAT.gruppen[g][1]):'';
 // What a catalogue entry is, in a few words: group, sub-type or size, grade (raw number from the game data).
 function kMeta(x){if(!x) return ''; const b=[kGroup(x[3])];

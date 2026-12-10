@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.65.0] – 2026-12-10
+
+### Geändert
+- **Eigennamen immer im englischen Original.** Ränge, Rangleitern und Gegenstände stehen jetzt auch in der deutschen Ansicht englisch, wie im Spiel und auf star-head/UEX – keine Mischung aus deutschen und englischen Namen mehr. Ruf: die Rangnamen kommen aus den englischen Spieldaten (z. B. „Jr. Contractor“ statt „Auftragnehmer Junior“, „Standing“ statt „Ansehen“); die Ruf-Tabelle ist neu gebaut, an Schwellen und Aufträgen hat sich nichts geändert. Inventar: angezeigt wird der englische Name; wer den deutschen tippt, findet den Gegenstand weiter. „Screenshots abgleichen …“ erkennt die Leiter auch an der deutschen Überschrift („ANSEHEN“).
+
 ## [1.64.0] – 2026-12-10
 
 ### Hinzugefügt
