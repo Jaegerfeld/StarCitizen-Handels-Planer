@@ -158,7 +158,7 @@ Gezählt wird alles, was das Konto bewegt hat, also auch Auftragsprämien, Tanke
 1. Lade im Reiter **Sitzungen** die Kontostand-Datei und den Log-Ordner (siehe oben).
 2. Klick vor der Fahrt im Feld **⏱ Messung** auf **Messung ab jetzt**. Willst du ab einer früheren Kontoänderung messen, klapp bei **Zuletzt** die Änderungen auf und klick dort **ab hier messen**.
 3. Nach der Fahrt lade den Log-Ordner neu und klick auf **Messung beenden**.
-4. Die Messung zeigt jede Kontoänderung mit neuem Stand und am Ende das **Delta**. Käufe und Verkäufe am Warenterminal sind beschriftet, zum Beispiel „🛒 Kauf 24 SCU Taranit · Samson & Son's Salvage Center“. Was ohne Beschriftung bleibt, war kein Warenhandel, zum Beispiel Versicherung, Tanken oder eine Prämie.
+4. Die Messung zeigt jede Kontoänderung mit neuem Stand und am Ende das **Delta**. Käufe und Verkäufe am Warenterminal sind beschriftet, zum Beispiel „🛒 Kauf 24 SCU Taranite · Samson & Son's Salvage Center“. Was ohne Beschriftung bleibt, war kein Warenhandel, zum Beispiel Versicherung, Tanken oder eine Prämie.
 
 ### Warum sind die Preise anders als im Spiel?
 

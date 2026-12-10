@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.65.1] – 2026-12-10
+
+### Behoben
+- **Sitzungen: Warennamen englisch.** Die Beschriftung von Käufen und Verkäufen in der Messung zeigte für elf Waren noch eigene deutsche Namen (z. B. „Taranit“, „Ranta-Dung“, „Quantentreibstoff“). Sie steht jetzt in beiden Sprachen mit dem englischen Namen des Spiels (Taranite, Ranta Dung, Quantum Fuel, Organics …), wie im übrigen Planer seit 1.65.0.
+
 ## [1.65.0] – 2026-12-10
 
 ### Geändert

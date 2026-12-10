@@ -63,7 +63,7 @@ Das Game.log ist ausführlich. Wir werten nur bestimmte Zeilen aus:
   - Verkauf (`SendCommoditySellRequest`): Betrag und Menge.
   - Nach jedem Kauf listet das Spiel die eigenen Kisten am Ort (`AddPlayerCommodityItem`). Aus dem Unterschied vorher/nachher ergeben sich die gekauften Kisten. Das übernehmen wir nur, wenn genau eine Ware zur gekauften Menge passt.
   - **Welche Ware es war**, ergibt sich auf vier Wegen, in dieser Reihenfolge:
-    1. aus der Tabelle [`waren_kennnummern.json`](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/waren_kennnummern.json), die jeder Bau mitbringt (seit 1.44.0 alle 201 Waren des Spiels, aus den Spieldaten von Patch 4.10.3 gelesen; Taranit, Gold und Ranta-Dung zusätzlich von Hand geprüft);
+    1. aus der Tabelle [`waren_kennnummern.json`](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/waren_kennnummern.json), die jeder Bau mitbringt (seit 1.44.0 alle 201 Waren des Spiels, aus den Spieldaten von Patch 4.10.3 gelesen; Taranite, Gold und Ranta Dung zusätzlich von Hand geprüft);
     2. aus Kennnummern, die dein Logbuch bei früheren Übernahmen gemerkt hat (im Browser);
     3. aus der Warenliste, die das Spiel beim Öffnen des Terminals ins Log schreibt, wenn sie nur eine Ware zulässt, auch über mehrere Läden hinweg;
     4. als **Vorschlag nach dem Preis**: Passt der Preis je SCU an diesem Ort zu genau einer Ware in unseren Preisdaten (erst genau auf ±1 aUEC, sonst ±0,5 %), wählt das Logbuch sie vor. Das ist eine Vermutung, weil Community-Preise Tage alt sein können; du bestätigst sie einzeln.
@@ -119,7 +119,7 @@ Gezählt wird alles, was dein Konto bewegt: Warenhandel, Auftragsprämien, Tanke
 2. Klick vor der Fahrt im Feld **⏱ Messung** auf **Messung ab jetzt**. Hast du den Start verpasst, klapp bei **Zuletzt** die Änderungen auf und klick bei der passenden auf **ab hier messen**.
 3. Fahr deine Route: kaufen, fliegen, verkaufen.
 4. Lade danach den Log-Ordner neu (**⟳ Neu einlesen** oder **📁 Log-Ordner laden …**), damit die neuen Käufe und Verkäufe dazukommen. Dann klick **Messung beenden**.
-5. Die Messung zeigt jede Kontoänderung mit neuem Stand und am Ende das Delta. Kontoänderungen, die zu einem Kauf oder Verkauf im Log passen, sind beschriftet, zum Beispiel „🛒 Kauf 24 SCU Taranit · Samson & Son's Salvage Center“. Was ohne Beschriftung bleibt, war kein Warenhandel am Terminal, zum Beispiel Versicherung, Tanken oder eine Prämie.
+5. Die Messung zeigt jede Kontoänderung mit neuem Stand und am Ende das Delta. Kontoänderungen, die zu einem Kauf oder Verkauf im Log passen, sind beschriftet, zum Beispiel „🛒 Kauf 24 SCU Taranite · Samson & Son's Salvage Center“. Was ohne Beschriftung bleibt, war kein Warenhandel am Terminal, zum Beispiel Versicherung, Tanken oder eine Prämie.
 
 **Wie die Beschriftung zustande kommt:** Eine Kontoänderung bekommt einen Handel aus dem Log, wenn die Richtung stimmt (Kauf = Abbuchung), der Betrag bis auf 1 aUEC gleich ist und beide höchstens 90 Sekunden auseinanderliegen. Passen mehrere, gewinnt der zeitlich nächste. Gemessen lagen Kontoänderung und Logzeile 0 bis 3 Sekunden auseinander.
 
