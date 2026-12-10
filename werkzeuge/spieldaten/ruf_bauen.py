@@ -40,8 +40,8 @@
 #     scopes, tiles0  wie bisher (Roberts mobiGlas-Screenshots vom 21.11.2026;
 #                Northrock seit 05.12.2026 Kopfgeldjagd, die oben steht)
 #   Die Zuordnung Organisation -> Leiter (scopes) bleibt bei den Screenshots;
-#   ebenso die Ausnahmen in FEST (Shubin ohne Elite). Rangnamen: der bisherige
-#   deutsche Name bei gleicher Schwelle, sonst der englische. Ruf auf einer
+#   ebenso die Ausnahmen in FEST (Shubin ohne Elite). Rangnamen: die englischen
+#   der Spieldaten (Eigennamen stets im Original, Robert 10.12.2026). Ruf auf einer
 #   zweiten Leiter zählt getrennt (E2). Die verborgene Leiter „affinity“ (E4),
 #   Abzüge (E5) und Organisationen ohne Rangleiter in der Tabelle (E6: Ruto,
 #   Tar Pits) bleiben aus der Schätzung; das Skript nennt sie.
@@ -49,8 +49,7 @@
 #   Aufruf (bei jedem neuen Patch einmal, dann die JSON committen):
 #     py werkzeuge/spieldaten/ruf_bauen.py --p4k "F:\...\StarCitizen\LIVE\Data.p4k"
 #     py werkzeuge/spieldaten/ruf_bauen.py --ordner "E:\ssc data\_claude_extrakt"
-#       (Ordner mit Game2.dcb, global_en.ini und – für deutsche Rangnamen –
-#       global_de.ini)
+#       (Ordner mit Game2.dcb und global_en.ini)
 #
 #   Benötigt: Python 3.14+ (für die p4k).
 # =============================================================================
@@ -326,16 +325,14 @@ STILES0 = {"factionreputationscope": 0, "reputationscope_hauling": 1, "reputatio
 
 
 def ladders_from_game(old: dict, lad: dict) -> tuple[dict, dict, dict]:
-    """E1: rank ladders of the table orgs from the game data, with the German names of the old table.
+    """E1: rank ladders of the table orgs from the game data, with the English rank names of the game.
+
+    Proper names stay in the English original (Robert, 10.12.2026): no German rank names from translations.
 
     Returns:
-        ladders (org -> [[XP, name]]), names per ladder (ladder -> {XP: name}) and drift (org -> [[XP, drift, h]]).
+        ladders (org -> [[XP, name]]) and drift (org -> [[XP, drift, h]]).
     """
     scopes, old_l = old.get("scopes", {}), old.get("ladders", {})
-    de_names: dict[str, dict] = {}
-    for org, sc in scopes.items():
-        for x, n in old_l.get(org, []):
-            de_names.setdefault(sc, {}).setdefault(x, n)
     ladders, drift = {}, {}
     for org in sorted(old_l):
         sc = scopes.get(org)
@@ -344,11 +341,11 @@ def ladders_from_game(old: dict, lad: dict) -> tuple[dict, dict, dict]:
             ladders[org] = old_l[org]          # ladder not in the game data: keep the old one
             continue
         top = FEST.get(org)
-        ladders[org] = [[x, de_names.get(sc, {}).get(x) or en] for x, en, _, _ in rows if top is None or x <= top]
+        ladders[org] = [[x, en] for x, en, _, _ in rows if top is None or x <= top]
         d = [[x, dr, h] for x, _, dr, h in rows if dr and dr < 0]
         if d:
             drift[org] = d
-    return ladders, de_names, drift
+    return ladders, drift
 
 
 def _pay(e: dict, title: str, names: dict, ladders: dict, own, rep: dict, penalties: dict) -> dict[tuple, list]:
@@ -401,7 +398,7 @@ def merge(old: dict, cat: dict, names: dict[str, str], lad: dict) -> tuple[dict,
     Returns:
         The table and a report ``{"skip_org": Counter, "other_scope": Counter, …}``.
     """
-    ladders, de_names, drift = ladders_from_game(old, lad)
+    ladders, drift = ladders_from_game(old, lad)
     scopes = old.get("scopes", {})
     rep = {"skip_org": Counter(), "other_scope": Counter(), "no_title": 0, "two_results": 0, "penalty": Counter(),
            "min_other": Counter(), "kept_unknown": Counter()}
@@ -456,7 +453,7 @@ def merge(old: dict, cat: dict, names: dict[str, str], lad: dict) -> tuple[dict,
     for sc in sorted(used_scopes):
         rows = lad.get(sc, {}).get("rows") or []
         sladders[sc] = {"n": SCOPE_NAMES.get(sc, [sc, sc]),
-                        "r": [[x, de_names.get(sc, {}).get(x) or en] for x, en, _, _ in rows]}
+                        "r": [[x, en] for x, en, _, _ in rows]}
     table = {
         "missions": dict(sorted(out_m.items())),
         "ctitles": list(titles),

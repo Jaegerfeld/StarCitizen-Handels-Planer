@@ -423,7 +423,7 @@ function missions(){const S=(typeof SZ!=='undefined'&&SZ.sessions)?SZ.sessions()
 
 /* ---------- estimate ---------- */
 // Rank ladder of an organisation; without own data the contractor ladder is assumed (flagged by ladderGuess).
-const CONTRACTOR=()=>Object.values(TAB?TAB.ladders:{}).find(l=>l.some(r=>r[1]==='Auftragnehmer Elite'))||[];
+const CONTRACTOR=()=>Object.values(TAB?TAB.ladders:{}).find(l=>l.some(r=>r[1]==='Elite Contractor'))||[];
 const ladderGuess=o=>!(TAB&&TAB.ladders[o]&&TAB.ladders[o].length>1);
 const ladder=o=>ladderGuess(o)?CONTRACTOR():TAB.ladders[o];
 // Ranks of a ladder of an organisation: sc '' = its main ladder, else a second ladder from the table.
@@ -453,7 +453,8 @@ function otherLadders(o,list){const by={};
     a.lo+=g[0]; a.hi+=g[1]; a.n++;}
   return Object.values(by);}
 // Name of another ladder [DE, EN] and its ranks from the table.
-const sName=sc=>{const n=(TAB&&TAB.snames&&TAB.snames[sc])||(TAB&&TAB.sladders&&TAB.sladders[sc]||{}).n||[sc,sc]; return L()==='en'?n[1]:n[0];};
+// Ladder names are proper names of the game: always the English original (n = [DE, EN]).
+const sName=sc=>{const n=(TAB&&TAB.snames&&TAB.snames[sc])||(TAB&&TAB.sladders&&TAB.sladders[sc]||{}).n||[sc,sc]; return n[1];};
 // Heading of the main ladder of an organisation in the mobiGlas ('' when unknown).
 const mainName=o=>{const sc=TAB&&TAB.scopes&&TAB.scopes[o]; return sc&&TAB.snames&&TAB.snames[sc]?sName(sc):'';};
 // Second ladders shown in a card: those with an alignment or with completed missions in the loaded logs (Z4).
@@ -568,7 +569,10 @@ function headCanvas(cv){const s=cv.height/837, x=Math.max(0,cv.width/2-190*s), y
   for(let i=0;i<p.length;i+=4){const v=0.299*p[i]+0.587*p[i+1]+0.114*p[i+2]>170?0:255; p[i]=p[i+1]=p[i+2]=v;}
   g.putImageData(im,0,0); return c;}
 // Ladder of organisation o whose heading matches the read text: '' = main ladder, a scope, or null (not sure).
-function matchScope(o,text){const tx=compact(text); if(tx.length<3) return null; const cand=[['',mainName(o)],...orgScopes(o).map(sc=>[sc,sName(sc)])].filter(x=>x[1]);
+// Both names count (shown is only the English one): the heading reads "ANSEHEN" when the game runs with a German translation.
+const sNamesAll=sc=>[...new Set((TAB&&TAB.snames&&TAB.snames[sc])||(TAB&&TAB.sladders&&TAB.sladders[sc]||{}).n||[sc])];
+function matchScope(o,text){const tx=compact(text); if(tx.length<3) return null; const ms=TAB&&TAB.scopes&&TAB.scopes[o];
+  const cand=[...(mainName(o)?sNamesAll(ms).map(n=>['',n]):[]),...orgScopes(o).flatMap(sc=>sNamesAll(sc).map(n=>[sc,n]))].filter(x=>x[1]);
   let best=null; for(const [sc,n] of cand){const k=compact(n); const q=1-subDist(k,tx)/k.length; if(!best||q>best.q) best={sc,q};}
   return best&&best.q>=0.75?best.sc:null;}
 // Second ladders the table knows for an organisation (missions pay there).
@@ -689,7 +693,7 @@ function overview(o,est){const groups=byRank(o); if(!groups.length) return '';
   const oth=sc=>{const x=(est.sx||{})[sc]; return x?x.v:(est.other.find(y=>y.sc===sc)||{lo:0}).lo;}, othCal=sc=>!!((est.sx||{})[sc]||{}).cal;
   const nextMin=mid==null?null:(groups.find(g=>onL(g)&&g.min>mid)||{}).min;
   const html=groups.map(g=>{const gl=g.msc?sRanks(g.msc):l;
-    const rank=g.min==null?T('Stufe nicht angegeben','Rank not given'):((gl.find(r=>r[0]===g.min)||[0,g.nm?(L()==='en'?g.nm[0]:g.nm[1]||g.nm[0]):`${fmt(g.min)} XP`])[1]+` (${fmt(g.min)})`)
+    const rank=g.min==null?T('Stufe nicht angegeben','Rank not given'):((gl.find(r=>r[0]===g.min)||[0,g.nm?g.nm[0]:`${fmt(g.min)} XP`])[1]+` (${fmt(g.min)})`)
       +(g.msc?` · ${T('Leiter','ladder')} ${sName(g.msc)}`:'');
     const cls=!onL(g)||mid==null?'':g.min<=mid?' done':g.min===nextMin?' next':' later';
     const tag=g.msc&&g.min!=null?(oth(g.msc)>=g.min?`<span class="rf-tag">✓ ${othCal(g.msc)?T('freigeschaltet','unlocked'):T('laut Logs erreicht','reached according to the logs')}</span>`:''):!onL(g)||mid==null?'':g.min<=mid?`<span class="rf-tag">✓ ${T('freigeschaltet','unlocked')}</span>`:g.min===nextMin?`<span class="rf-tag">→ ${T(`als Nächstes, noch ≈ ${fmt(g.min-mid)} XP`,`next, ≈ ${fmt(g.min-mid)} XP to go`)}</span>`:`<span class="rf-tag">🔒 ${T('später','later')}</span>`;
@@ -799,7 +803,7 @@ function badge(i,st,sz){const fill=st==='done', col=st==='later'?'var(--muted)':
   if(i>=6) g+=`<path d="M10 5.5 L11.5 1.5 L14 4 L16 0.8 L18 4 L20.5 1.5 L22 5.5 Z" fill="${fill?col:'none'}" stroke="${col}" stroke-width="1.2" stroke-linejoin="round"/>`;
   return `<svg width="${sz}" height="${sz}" viewBox="0 0 32 32" aria-hidden="true" focusable="false">${g}</svg>`;}
 // Ladder as a row of badges like the mobiGlas tiles; x = XP now (null: not aligned, all grey).
-// Short rank name: the first word most ranks of the ladder share ("Auftragnehmer", "Sicherheitsagent") is left out.
+// Short rank name: the first word most ranks of the ladder share ("Verfolger" in older tables) is left out.
 function shortRank(o,n,sc){const l=lad(o,sc), fw={}; for(const r of l){const w=r[1].split(' ')[0]; fw[w]=(fw[w]||0)+1;}
   const com=Object.keys(fw).find(w=>fw[w]>=3&&fw[w]>=l.length/2); const s=com&&n.startsWith(com+' ')?n.slice(com.length+1):n; return /^[0-9IVX]+$/.test(s)?n:s;}   // never a bare number ("Prestige 1")
 function ladderStrip(o,x,sc){const l=lad(o,sc); if(!l.length) return '';
