@@ -502,8 +502,9 @@ function acct(s){if(!KROWS||!s.start) return null; const a=+new Date(s.start)-60
 /* ---------- labels: which balance change was a commodity trade ---------- */
 // Commodity ids of the game: the table waren_kennnummern.json, baked in by the build (checked or learned ids).
 const GUIDS=/*__GUIDS__*/{};
-const COM={RantaDung:['Ranta-Dung','Ranta dung'],Taranite:['Taranit','Taranite'],FreshFood:['Frische Lebensmittel','Fresh food'],CompBoard:['Comp-Boards','Comp boards'],OrganiMass:['Organimasse','OrganiMass'],ConstructionMaterials:['Baumaterial','Construction materials'],QuantumFuel:['Quantentreibstoff','Quantum fuel'],Iron:['Eisen','Iron'],Copper:['Kupfer','Copper'],Tungsten:['Wolfram','Tungsten'],Waste:['Abfall','Waste']};
-const comName=n=>COM[n]?T(COM[n][0],COM[n][1]):String(n).replace(/([a-z])([A-Z])/g,'$1 $2');
+// Commodity names are proper names of the game: always the English original, as in the game data (Robert, 10.12.2026).
+const COM={RantaDung:'Ranta Dung',Taranite:'Taranite',FreshFood:'Fresh Food',CompBoard:'Compboard',OrganiMass:'Organics',ConstructionMaterials:'Construction Materials',QuantumFuel:'Quantum Fuel',Iron:'Iron',Copper:'Copper',Tungsten:'Tungsten',Waste:'Waste'};
+const comName=n=>COM[n]||String(n).replace(/([a-z])([A-Z])/g,'$1 $2');
 // Name per GUID: the hand-checked table, else what all shop lists before buys/sells of that GUID have in common.
 function guidNames(){const c={};
   for(const s of SESS) for(const x of s.tr||[]){if(!x.g||!x.cand.length) continue; c[x.g]=c[x.g]?c[x.g].filter(n=>x.cand.includes(n)):x.cand.slice();}
