@@ -62,7 +62,7 @@ UNTERARTEN = {
     "Overall": "Jumpsuit", "Schürze": "Apron", "Anzug / Kleid": "Suit / dress", "Schuhe": "Shoes",
     "Hose / Rock": "Trousers / skirt", "Jacke / Weste": "Jacket / vest", "Oberteil": "Top",
     "Handschuhe": "Gloves", "Kopfbedeckung": "Headwear", "Brille": "Glasses", "Sonstige Kleidung": "Other clothing",
-    "MedPen": "MedPen", "MedPack": "MedPack", "Sauerstoff": "Oxygen",
+    "MedPen": "MedPen", "MedPack": "MedPack", "MedGel": "MedGel", "Sauerstoff": "Oxygen",
     "Essen": "Food", "Getränk / Gefäß": "Drink / vessel", "Essen / Getränk": "Food / drink",
     "Schild": "Shield", "Kühler": "Cooler", "Kraftwerk": "Power plant", "Quantenantrieb": "Quantum drive",
     "Quanten-Störer": "Quantum interdiction", "Radar": "Radar", "EMP": "EMP",
@@ -115,7 +115,7 @@ KLEID = [(r"jumpsuit|overall", "Overall"), (r"apron", "Schürze"), (r"suit|dress
          (r"jacket|coat|vest|hoodie|sweater", "Jacke / Weste"),
          (r"shirt|top|tshirt|blouse", "Oberteil"), (r"pants|shorts|trousers|skirt", "Hose / Rock"),
          (r"boots|shoes|sneaker|sandal", "Schuhe"), (r"gloves", "Handschuhe"),
-         (r"hat|beanie|cap|helmet|bandana|hood|mask", "Kopfbedeckung"), (r"glasses|goggles", "Brille")]
+         (r"hat|beanie|cap|helmet|bandana|hood|mask", "Kopfbedeckung"), (r"glasses|goggles|monocle", "Brille")]
 KOMP = [(r"^shld", "Schild"), (r"^cool", "Kühler"), (r"^powr|^pwr", "Kraftwerk"), (r"^qdrv", "Quantenantrieb"),
         (r"^qdmp|^qig|^qed_|interdiction", "Quanten-Störer"), (r"^radr|radar", "Radar"), (r"^emp|_emp_", "EMP"),
         (r"tractor", "Traktorstrahl"), (r"salvage", "Bergungskopf / -modul"),
@@ -207,6 +207,8 @@ def _ruestung(k: str, u: str) -> tuple[str, str]:
 def _essen(k: str, u: str) -> tuple[str, str]:
     if u in ("Medical", "MedPack", "OxygenCap"):
         return "5", {"Medical": "MedPen", "MedPack": "MedPack", "OxygenCap": "Sauerstoff"}[u]
+    if u == "MedGel":
+        return "5", "MedGel"
     if u == "Hacking":
         return "7", "Hacking-/Zugangschip"
     if u == "Harvestable":

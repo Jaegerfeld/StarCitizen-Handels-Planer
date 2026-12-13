@@ -76,6 +76,21 @@ TYPES = {"WeaponPersonal": "waffe", "WeaponAttachment": "waffe",
          "Paints": "paint"}
 #: Types whose sub-type to show comes from the class name (arten.karten_typ): access cards, comp-boards, drives, scrips.
 KARTEN_TYPES = {"RemovableChip", "Currency"}
+#: Hand weapons the game data give no name (their text key is missing in global.ini, 4.10.3): class name -> name.
+#: "Verdict LMG" follows from the game's own "Verdict \"Derivation\" LMG" (same class) and the RSI roadmap. The others
+#: have no known name, so they get a description marked "unnamed"; replace them once the game names them. A name
+#: from the game data always wins.
+OHNE_NAMEN = {
+    "ksar_lmg_energy_01": "Verdict LMG", "ksar_lmg_energy_01_mag": "Verdict LMG Magazine",
+    "ksar_pistol_energy_01": "Kastak Energy Pistol (unnamed)",
+    "ksar_pistol_energy_01_mag": "Kastak Energy Pistol Magazine (unnamed)",
+    "asad_rifle_energy_01": "ASAD Energy Rifle (unnamed)",
+    "asad_rifle_energy_01_mag": "ASAD Energy Rifle Magazine (unnamed)",
+    "asad_rifle_energy_01_store01": "ASAD Energy Rifle (unnamed, Store 1)",
+    **{f"ksar_lmg_energy_01_tint0{i}": f"Verdict LMG (Tint {i})" for i in (1, 2, 3)},
+    **{f"ksar_pistol_energy_01_tint0{i}": f"Kastak Energy Pistol (unnamed, Tint {i})" for i in (1, 2, 3)},
+    **{f"asad_rifle_energy_01_tint0{i}": f"ASAD Energy Rifle (unnamed, Tint {i})" for i in (1, 2, 3, 4)},
+}
 #: Misc sub-types that are things a player carries (medals, coins, plushies, harvestables, trophies, junk …).
 MISC = {"Harvestable", "Utility", "Personal", "Trophy", "Junk", "Consumable", "Mission", "Flair_Wall_Picture",
         "Flair_Static", "Magazine", "UNDEFINED"}
@@ -99,6 +114,10 @@ def group_of(t: str, sub: str) -> str | None:
         return TYPES[t]
     if t in KARTEN_TYPES:
         return "sonstiges"
+    if t == "Container" and sub == "Medical":  # MedGel canisters
+        return "essen"
+    if t == "Char_Accessory_Eyes":  # glasses, goggles, monocles
+        return "ruestung"
     if t.startswith(("Char_Armor_", "Char_Clothing_")):
         return "ruestung"
     if t == "Misc" and sub == "Fuse":  # spare fuses, stored by the dozen
@@ -106,6 +125,13 @@ def group_of(t: str, sub: str) -> str | None:
     if t == "Misc" and sub in MISC:
         return "sonstiges"
     return None
+
+
+def sub_of(t: str, sub: str, cls: str) -> str:
+    """Sub-type to show: the game's own, or a telling one where the game has none or only a technical one."""
+    if t in KARTEN_TYPES:
+        return arten.karten_typ(t, cls)
+    return {"Container": "MedGel", "Char_Accessory_Eyes": "Eyewear"}.get(t, sub)
 
 
 def _attach(db, r) -> dict | None:
@@ -172,11 +198,13 @@ def build(db, en: dict, de: dict) -> dict:
         if not g or SKIP_CLASS.search(cls):
             continue
         e, gde = names((a.get("Localization") or {}).get("Name", ""))
+        e = e or OHNE_NAMEN.get(cls.lower(), "")
         if not e or "PLACEHOLDER" in e.upper() or e.startswith("@") or cls.lower() in seen:
             continue
         seen.add(cls.lower())
         if t in KARTEN_TYPES:
-            sub, e = arten.karten_typ(t, cls), e.strip()
+            e = e.strip()
+        sub = sub_of(t, sub, cls)
         items.append([cls, e, gde, g, "" if sub == "UNDEFINED" else sub, a.get("Size") or 0, a.get("Grade") or 0])
     bands = _bands(db, recs)
     default = max(bands.values(), key=lambda b: sum(1 for x in bands.values() if x == b)) if bands else []
