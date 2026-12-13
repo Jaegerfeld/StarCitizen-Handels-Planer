@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.65.2] – 2026-12-13
+
+### Geändert
+- **Shard-Namen: 17 weitere Shards erkannt**, z. B. `euw1b_450` capable_ions, `ape1a_100` delightful_force_field, `use1b_320` magical_wavelength. Sie stammen aus Anmelde-Screenshots vom 03. bis 13.12.2026. Die Tabelle kennt jetzt 48 Shards für Build 13165946. Kein Paar widerspricht einem anderen; `euw1b_500` (admiring_rendezvous) und `euw1b_520` (elated_comet) trugen nach sechs bzw. sieben Tagen noch denselben Namen.
+
 ## [1.65.1] – 2026-12-10
 
 ### Behoben
