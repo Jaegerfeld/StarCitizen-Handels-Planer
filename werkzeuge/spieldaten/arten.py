@@ -10,7 +10,7 @@
 #   (19 Arten, mit Robert abgestimmt am 07.12.2026) und markiert die Zutaten
 #   der Wikelo-Rezepte (Zusatzmerkmal, keine Art). Grundsatz: Ein Gegenstand
 #   kommt in die Art, für die er gebraucht wird (z. B. Ace Interceptor Helmet
-#   als Ressource, weil er bei Wikelo Währung ist).
+#   als Trophäe bei den Fundstücken, weil ihn nur Wikelo braucht; siehe ZWECK).
 #   Genutzt von katalog_bauen.py; die Inventar-Auswahl „Was wird überwacht?“
 #   im Fracht-Logbuch und die Excel-Übersicht in „Hilfe + Tipps“
 #   (update_inventar.py) lesen die Zuordnung aus dem Katalog.
@@ -55,6 +55,7 @@ UNTERARTEN = {
     "Traktorstrahl": "Tractor beam", "Bergungs-/Reparaturwerkzeug": "Salvage/repair tool",
     "Fernglas": "Binoculars", "Gerät": "Gadget", "Bergbau-Modul": "Mining module",
     "Bergbau-Gadget": "Mining gadget", "Hacking-/Zugangschip": "Hacking/access chip",
+    "Sicherung": "Fuse",
     "Unteranzug": "Undersuit", "Anzug": "Suit", "Helm": "Helmet", "Rucksack": "Backpack",
     "Torso": "Core", "Arme": "Arms", "Beine": "Legs", "Rüstungsteil": "Armour piece",
     "Overall": "Jumpsuit", "Schürze": "Apron", "Anzug / Kleid": "Suit / dress", "Schuhe": "Shoes",
@@ -170,6 +171,12 @@ def _ressource(en: str, markt: dict) -> tuple[str, str]:
     return "10f", ""  # incl. UNSICHER (Dopple, Mala, Lycara, Sarilus: maybe drugs, not checked)
 
 
+#: Things that are used for something else than their game type says (English name, lower case) -> (group, sub-type
+#: shown, kind, sub-kind). The Ace Interceptor Helmet is a helmet only by type: nobody wears it, it is handed in to
+#: Wikelo, so it stands with the artifact fragments (Robert, 13.12.2026). Applies to every class of that name.
+ZWECK = {"ace interceptor helmet": ("sonstiges", "Trophy", "11", "Trophäe")}
+
+
 def _waffe(k: str, u: str) -> tuple[str, str]:
     acc = {"Magazine": "Magazin", "IronSight": "Visier", "Barrel": "Laufaufsatz",
            "BottomAttachment": "Unterlauf", "Missile": "Munition"}
@@ -211,6 +218,8 @@ def _werkzeug(k: str, u: str) -> tuple[str, str]:
         return "7", "Bergbau-Modul"
     if u == "Gadget":
         return "7", "Bergbau-Gadget"
+    if u == "Fuse":
+        return "7", "Sicherung"
     if "chess" in k:
         return "12", "Spiel / Spielzeug"
     return "7", "Gerät"
@@ -301,6 +310,11 @@ def wikelo_keys(items: list, zutaten) -> set[str]:
 def annotate(items: list, markt: dict, wikelo: set[str]) -> None:
     """Set kind, sub-kind and Wikelo mark (positions 7, 8, 9) on every catalogue entry, in place."""
     for x in items:
-        art, sub = art_of(x, markt)
+        zweck = ZWECK.get(str(x[1]).lower())
+        if zweck:
+            x[3:5] = zweck[:2]
+        art, sub = zweck[2:] if zweck else art_of(x, markt)
         del x[7:]
         x.extend([art, sub, 1 if str(x[0]).lower() in wikelo else 0])
+    # The group may have changed; with equal names the class the game log names comes before the resource.
+    items.sort(key=lambda x: (x[3], x[1].lower(), x[3] != "ressource" and str(x[0]).startswith("res:")))

@@ -2,6 +2,15 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.65.3] – 2026-12-13
+
+### Behoben
+- **Inventar: Die Auswahl „Was wird überwacht?“ greift jetzt auch bei der automatischen Übernahme zuverlässig.** Kam ein Ereignis aus dem Log an, bevor der Gegenstands-Katalog geladen war (z. B. solange das Inventar noch nicht geöffnet war), übernahm die Seite alles, auch Ausgeschlossenes wie Magazine. Sie lädt den Katalog jetzt zuerst. Lässt er sich nicht laden, wird nichts automatisch übernommen (außer bei „Alles“), und das Inventar sagt es.
+- **Sicherungen („Fuse“) stehen jetzt im Katalog** (Werkzeuge & Geräte, Unterart „Sicherung“) und lassen sich ausschließen; „Nur Wichtiges“ lässt sie weg. Bisher kannte der Katalog sie nicht, und Unbekanntes gilt als überwacht.
+
+### Geändert
+- **Ace Interceptor Helmet steht bei den Ernte- & Fundstücken** (Unterart „Trophäe“) wie die Artefakt-Fragmente, nicht mehr bei der Rüstung: Er ist ein Tauschgegenstand für Wikelo. Bestehende Einträge zeigen die neue Einordnung von selbst.
+
 ## [1.65.2] – 2026-12-13
 
 ### Geändert
