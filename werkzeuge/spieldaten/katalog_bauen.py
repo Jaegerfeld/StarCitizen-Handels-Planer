@@ -74,6 +74,8 @@ TYPES = {"WeaponPersonal": "waffe", "WeaponAttachment": "waffe",
          "TractorBeam": "komponente", "WeaponMining": "komponente", "SalvageModifier": "komponente",
          "SalvageHead": "komponente", "EMP": "komponente", "QuantumInterdictionGenerator": "komponente",
          "Paints": "paint"}
+#: Types whose sub-type to show comes from the class name (arten.karten_typ): access cards, comp-boards, drives, scrips.
+KARTEN_TYPES = {"RemovableChip", "Currency"}
 #: Misc sub-types that are things a player carries (medals, coins, plushies, harvestables, trophies, junk …).
 MISC = {"Harvestable", "Utility", "Personal", "Trophy", "Junk", "Consumable", "Mission", "Flair_Wall_Picture",
         "Flair_Static", "Magazine", "UNDEFINED"}
@@ -95,6 +97,8 @@ def ini(text: str) -> dict[str, str]:
 def group_of(t: str, sub: str) -> str | None:
     if t in TYPES:
         return TYPES[t]
+    if t in KARTEN_TYPES:
+        return "sonstiges"
     if t.startswith(("Char_Armor_", "Char_Clothing_")):
         return "ruestung"
     if t == "Misc" and sub == "Fuse":  # spare fuses, stored by the dozen
@@ -171,6 +175,8 @@ def build(db, en: dict, de: dict) -> dict:
         if not e or "PLACEHOLDER" in e.upper() or e.startswith("@") or cls.lower() in seen:
             continue
         seen.add(cls.lower())
+        if t in KARTEN_TYPES:
+            sub, e = arten.karten_typ(t, cls), e.strip()
         items.append([cls, e, gde, g, "" if sub == "UNDEFINED" else sub, a.get("Size") or 0, a.get("Grade") or 0])
     bands = _bands(db, recs)
     default = max(bands.values(), key=lambda b: sum(1 for x in bands.values() if x == b)) if bands else []

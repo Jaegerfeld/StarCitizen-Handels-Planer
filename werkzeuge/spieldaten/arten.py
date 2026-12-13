@@ -55,7 +55,8 @@ UNTERARTEN = {
     "Traktorstrahl": "Tractor beam", "Bergungs-/Reparaturwerkzeug": "Salvage/repair tool",
     "Fernglas": "Binoculars", "Gerät": "Gadget", "Bergbau-Modul": "Mining module",
     "Bergbau-Gadget": "Mining gadget", "Hacking-/Zugangschip": "Hacking/access chip",
-    "Sicherung": "Fuse",
+    "Sicherung": "Fuse", "Zugangskarte": "Access card", "Comp-Board": "Comp-board", "Datenträger": "Data drive",
+    "Scrip": "Scrip",
     "Unteranzug": "Undersuit", "Anzug": "Suit", "Helm": "Helmet", "Rucksack": "Backpack",
     "Torso": "Core", "Arme": "Arms", "Beine": "Legs", "Rüstungsteil": "Armour piece",
     "Overall": "Jumpsuit", "Schürze": "Apron", "Anzug / Kleid": "Suit / dress", "Schuhe": "Shoes",
@@ -241,6 +242,8 @@ def _komponente(k: str, u: str) -> tuple[str, str]:
 
 
 def _sonstiges(k: str, u: str) -> tuple[str, str]:
+    if u in KARTEN:
+        return "S", KARTEN[u]
     for pat, art, sub in SONST_NAME:
         if re.search(pat, k):
             return art, sub
@@ -257,6 +260,22 @@ def _sonstiges(k: str, u: str) -> tuple[str, str]:
             return art, sub
     sub = _tok(k, SAMMEL)
     return ("12", sub) if sub else ("S", "")
+
+
+#: Access cards, comp-boards, data drives and scrips: sub-type shown (set by katalog_bauen.py) -> sub-kind of "S".
+#: Own sub-kinds, not "Hacking-/Zugangschip": players collect them, so the preset "Nur Wichtiges" keeps them.
+KARTEN = {"Keycard": "Zugangskarte", "Comp-Board": "Comp-Board", "Data Drive": "Datenträger", "Scrip": "Scrip"}
+
+
+def karten_typ(t: str, cls: str) -> str:
+    """Sub-type to show for the game types RemovableChip and Currency, from the class name."""
+    if t == "Currency":
+        return "Scrip"
+    if re.search(r"(?i)harddrive|_chip_", cls):
+        return "Data Drive"
+    if re.search(r"(?i)serverblade|compboard_(?!criptokey)", cls):
+        return "Comp-Board"
+    return "Keycard"
 
 
 GRUPPE = {"waffe": _waffe, "ruestung": _ruestung, "essen": _essen, "werkzeug": _werkzeug,
