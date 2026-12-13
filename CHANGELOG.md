@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.68.0] – 2026-12-13
+
+### Hinzugefügt
+- **Katalog: GEO Resource Pod und Stor*All 1/8 SCU Storage Box.** Beide stehen unter „Sonstiges“, Unterart „Behälter“, und lassen sich damit in der Auswahl „Was wird überwacht?“ ausschließen. „Nur Wichtiges“ behält sie.
+
 ## [1.67.0] – 2026-12-13
 
 ### Hinzugefügt

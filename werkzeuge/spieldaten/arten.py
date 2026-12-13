@@ -246,6 +246,8 @@ def _komponente(k: str, u: str) -> tuple[str, str]:
 def _sonstiges(k: str, u: str) -> tuple[str, str]:
     if u in KARTEN:
         return "S", KARTEN[u]
+    if u == "Container":
+        return "S", "Behälter"
     for pat, art, sub in SONST_NAME:
         if re.search(pat, k):
             return art, sub
