@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.66.0] – 2026-12-13
+
+### Hinzugefügt
+- **Katalog: Zugangskarten, Comp-Boards, Datenträger und Scrips** (43 Einträge aus den Spieldaten, z. B. PYAM Security Keycard, DCHS-07 Engineering Maintenance Comp-Board, ASD Secure Drive, Council Scrip, MG Scrip). Sie stehen mit ihrem Spielnamen im Inventar statt mit dem Rohnamen aus dem Log und lassen sich unter „Sonstiges“ einzeln aus- und einschalten. „Nur Wichtiges“ behält sie. Wer in der eigenen Auswahl „Sonstiges“ ausgeschaltet hat, bekommt sie nicht mehr angeboten (außer Wikelo-Gegenstände, wenn diese immer überwacht werden).
+
 ## [1.65.3] – 2026-12-13
 
 ### Behoben
