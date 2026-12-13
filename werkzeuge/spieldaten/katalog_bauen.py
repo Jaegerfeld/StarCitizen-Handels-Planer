@@ -97,6 +97,8 @@ def group_of(t: str, sub: str) -> str | None:
         return TYPES[t]
     if t.startswith(("Char_Armor_", "Char_Clothing_")):
         return "ruestung"
+    if t == "Misc" and sub == "Fuse":  # spare fuses, stored by the dozen
+        return "werkzeug"
     if t == "Misc" and sub in MISC:
         return "sonstiges"
     return None

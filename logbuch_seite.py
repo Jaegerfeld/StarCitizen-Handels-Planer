@@ -351,7 +351,7 @@ const cleanBox=o=>{const out={}; if(!o||typeof o!=='object') return out; for(con
    Presets: 'alles' = no rule (all on), 'wichtig' = the old "important only" switch. Konzept:
    Hilfe + Tipps/Fracht-Logbuch/Konzept_Inventar_Ueberwachung.md (07.12.2026). */
 const WPRE={alles:[],wichtig:[{wo:'global',art:'5',an:false},{wo:'global',art:'6',an:false},{wo:'global',art:'1',ua:'Granate',an:false},
-  {wo:'global',art:'2',ua:'Magazin',an:false},{wo:'global',art:'7',ua:'Hacking-/Zugangschip',an:false}]};
+  {wo:'global',art:'2',ua:'Magazin',an:false},{wo:'global',art:'7',ua:'Hacking-/Zugangschip',an:false},{wo:'global',art:'7',ua:'Sicherung',an:false}]};
 const cleanRule=q=>{if(!q||typeof q!=='object') return null; const r={wo:typeof q.wo==='string'?q.wo:'global',an:q.an!==false};
   if(typeof q.k==='string') r.k=q.k.toLowerCase(); else if(q.m==='wikelo') r.m='wikelo'; else if(typeof q.art==='string'){r.art=q.art; if(typeof q.ua==='string') r.ua=q.ua;} else return null; return r;};
 // Without a stored choice: the old switch "important only" (fok, on by default) becomes the preset 'wichtig', off becomes 'alles'.
@@ -629,12 +629,13 @@ function select(loc){S.sel=loc; save(); render(); if(matchMedia('(max-width:900p
 // build puts it next to the page as a script (window.SC_KATALOG), loaded on the first visit of the inventory.
 // items: [key, name EN, name DE ('' = as EN), group, sub-type, size, grade]; key = class name as in the game log,
 // 'res:<ResourceType>' for resources. baender: quality bands (0–1000) of the resources in mit_band.
-let KAT=null, KATP=null, KBY=null, KNAME=null, KBAND=null;
+// KATDONE: loading has ended, with the catalogue (KAT set) or without it (KAT null).
+let KATDONE=false, KAT=null, KATP=null, KBY=null, KNAME=null, KBAND=null;
 const KAT_URL=typeof LB_KATALOG_URL==='string'?LB_KATALOG_URL:'gegenstaende_katalog.js';
 function katLoad(){if(KATP) return KATP;
   KATP=new Promise(ok=>{if(window.SC_KATALOG){ok(window.SC_KATALOG); return;}
     const s=document.createElement('script'); s.src=KAT_URL; s.onload=()=>ok(window.SC_KATALOG||null); s.onerror=()=>ok(null); document.head.appendChild(s);})
-  .then(k=>{if(!k||!Array.isArray(k.items)) return null; KAT=k; KBY=new Map(k.items.map(x=>[x[0].toLowerCase(),x])); KNAME=new Map(); KBAND=new Set(k.mit_band||[]);
+  .then(k=>{KATDONE=true; if(!k||!Array.isArray(k.items)){if(MODE==='items') render(); return null;} KAT=k; KBY=new Map(k.items.map(x=>[x[0].toLowerCase(),x])); KNAME=new Map(); KBAND=new Set(k.mit_band||[]);
     for(const x of k.items) for(const nm of [x[1],x[2]]) if(nm){const l=nm.toLowerCase(); if(!KNAME.has(l)) KNAME.set(l,[]); if(!KNAME.get(l).includes(x)) KNAME.get(l).push(x);}
     katMigrate(); if(MODE==='items') render(); return k;});
   return KATP;}
@@ -821,7 +822,13 @@ function iTake(list,auto){if(!list.some(e=>!iState(e).need.length)) return false
   snap(); const go=[]; for(const e of [...list].sort((a,b)=>a.t.localeCompare(b.t))){const st=iState(e); if(st.need.length) continue; iApply(e,st); delete IED[e.k]; go.push(e);}
   save(); render();
   toastUndo((auto?T('Automatisch aus dem Log übernommen: ','Taken over from the log automatically: '):T('Aus dem Log übernommen: ','Taken over from the log: '))+`${go.length} ${T(go.length===1?'Bewegung':'Bewegungen',go.length===1?'movement':'movements')}`); return true;}
-function iAuto(){if(!S.lg.on) return false; const ch=boxSync(); if(!S.lg.auto) return false; return iTake(iShown(),true)||(ch&&false);}
+// Taking over without asking needs the catalogue: without it nothing can be told apart, so the selection would not
+// count (until 1.65.2 events that came in before the catalogue was loaded were all taken over). So: load it first;
+// if that fails, the events stay open for the player to decide, unless everything is watched anyway.
+function iAuto(){if(!S.lg.on) return false; boxSync(); if(!S.lg.auto) return false;
+  if(!KATDONE){katLoad().then(()=>{if(!iAuto()&&MODE==='items') render();}); return false;}
+  if(!KAT&&S.lg.watch.p!=='alles') return false;
+  return iTake(iShown(),true);}
 function iRow(e,st){const k=esc(e.k), icon={buy:'🛒',in:'⬇',out:'⬆',boxat:'📦'}[e.kind];
   if(e.kind==='boxat'){const b=S.lg.box[e.box]||{it:{}}, items=boxList(b).map(([c,n])=>KAT&&!watched(c)?`<span class="lb-iun">${nf(n)}× ${esc(clsName(c))} (${T('nicht überwacht','not watched')})</span>`:`${nf(n)}× ${esc(clsName(c))}`).join(', ');
     const inv=st.need.includes('inv')?`<label>${T(`Lager Nr. ${esc(e.inv)} – welche Station?`,`Storage no. ${esc(e.inv)} – which station?`)}<select data-iinvsel="${k}"><option value="">${T('bitte wählen','please choose')}</option>${placeOptions((IED[e.k]||{}).s||st.sug)}</select></label><button type="button" class="btn" data-iinv="${k}">✓ ${T('Merken','Remember')}</button>`:'';
@@ -842,8 +849,9 @@ function iRow(e,st){const k=esc(e.k), icon={buy:'🛒',in:'⬇',out:'⬆',boxat:
     ${st.need.includes('dest')?'':`<button type="button" class="btn" data-itake="${k}"${st.need.length?' disabled':''}>${T('Übernehmen','Take over')}</button>`}<button type="button" class="lb-quiet" data-idrop="${k}">${T('Verwerfen','Drop')}</button></li>`;}
 function iInboxHtml(){const o=logItems();
   if(!S.lg.on) return o&&o.ev.length?`<div class="lb-inbox quiet"><div class="lb-ibh"><span>📒 ${T('Der Reiter „Sitzungen“ erkennt Käufe im Laden sowie Ein- und Auslagern ins Stationslager im Game.log. Das Inventar kann sie dir zum Übernehmen anbieten, wie beim Fracht-Abgleich und mit demselben Schalter.','The “Sessions” tab recognises shop buys and storing into or taking out of a station storage in the game log. The inventory can offer them for you to take over, as with the cargo matching and with the same switch.')}</span><button type="button" class="btn pri" data-ilg="on">${T('Abgleich einschalten','Turn on')}</button><button type="button" class="btn" data-ilg="on0">${T('Ab jetzt einschalten (Älteres überspringen)','Turn on from now (skip older)')}</button></div></div>`:'';
+  if(!KATDONE) return `<div class="lb-inbox quiet"><div class="lb-ibh"><span>📒 ${T('Katalog wird geladen …','Loading the catalogue …')}</span></div></div>`;
   boxSync(); const all=iPending(), list=iShown(), hid=all.length-list.length;
-  const fok=nulHtml()+wHtml(hid);
+  const fok=nulHtml()+(KAT?wHtml(hid):`<div class="lb-wsum"><span>⚠ ${T('Der Katalog ist nicht geladen: Deine Auswahl, was überwacht wird, kann gerade nicht greifen. Automatisch wird nichts übernommen. Lade die Seite neu.','The catalogue is not loaded: your selection of what is watched cannot work right now. Nothing is taken over automatically. Reload the page.')}</span></div>`);
   if(!list.length) return `<div class="lb-inbox quiet"><div class="lb-ibh"><span>📒 ${T(`Abgleich mit dem Game.log an. Nichts Neues im Inventar${o?` (zuletzt gelesen ${hm(o.at)})`:''}.`,`Log matching on. Nothing new for the inventory${o?` (last read ${hm(o.at)})`:''}.`)}</span>${fok}</div></div>`;
   const st=list.map(iState), ready=st.filter(s=>!s.need.length).length;
   return `<div class="lb-inbox"><div class="lb-ibh"><h3>📒 ${T('Aus dem Log erkannt','Recognised in the log')} (${list.length})</h3><label class="lb-auto"><input type="checkbox" data-ilga${S.lg.auto?' checked':''}> ${T('automatisch übernehmen','take over automatically')}</label><button type="button" class="btn pri" data-ilg="all"${ready?'':' disabled'}>${T(`Alle übernehmen (${ready})`,`Take over all (${ready})`)}</button>${fok}</div>
@@ -891,7 +899,7 @@ function wPanel(){const ix=wIdx(), p=S.lg.watch.p, wik=[...ix.values()].reduce((
     return `<div class="lb-wrow"><label class="lb-wart">${box(`data-wart="${esc(a)}"`,st,esc(artName(a)),m.n)}</label>${many?`<button type="button" class="lb-quiet lb-wexp" data-wexp="${esc(a)}" aria-expanded="${open}">${open?'▾':'▸'} ${T(`${subs.length} Unterarten`,`${subs.length} sub-kinds`)}</button>`:''}
       ${many&&open?`<div class="lb-wsub">${subs.map(([u,n])=>`<label class="lb-wua">${box(`data-wua="${esc(u)}" data-wart2="${esc(a)}"`,uaOn(a,u)?1:0,esc(uaName(u)),n)}</label>`).join('')}</div>`:''}</div>`;};
   return `<div class="lb-watch" role="group" aria-label="${esc(T('Was soll überwacht werden?','What should be watched?'))}"><h4>${T('Was soll aus dem Log ins Inventar kommen?','What should go from the log into the inventory?')}</h4>
-    <div class="lb-wpre">${radio('alles','Alles','Everything',T('Jeder erkannte Gegenstand wird angeboten.','Every recognised item is offered.'))}${radio('wichtig','Nur Wichtiges','Important only',T('Ohne Essen & Trinken, Medizin, Magazine, Granaten und Hacking-Chips.','Without food & drink, medicine, magazines, grenades and hacking chips.'))}${radio('eigen','Eigene Auswahl','Own choice',T('Was du unten anhakst.','What you tick below.'))}</div>
+    <div class="lb-wpre">${radio('alles','Alles','Everything',T('Jeder erkannte Gegenstand wird angeboten.','Every recognised item is offered.'))}${radio('wichtig','Nur Wichtiges','Important only',T('Ohne Essen & Trinken, Medizin, Magazine, Granaten, Hacking-Chips und Sicherungen (Fuse).','Without food & drink, medicine, magazines, grenades, hacking chips and fuses.'))}${radio('eigen','Eigene Auswahl','Own choice',T('Was du unten anhakst.','What you tick below.'))}</div>
     <label class="lb-wart"><input type="checkbox" data-wwik${wWik()?' checked':''}> ${T('Wikelo-Gegenstände immer überwachen','Always watch Wikelo items')} <small>${nf(wik)} ${T('im Katalog','in the catalogue')}${KAT.wikelo_stand?T(`, Rezepte Stand ${KAT.wikelo_stand}`,`, recipes as of ${KAT.wikelo_stand}`):''}</small></label>
     <div class="lb-wgrid">${WBLK.map(([de,en,as])=>`<div class="lb-wblk"><h5>${T(de,en)}</h5>${as.map(art).join('')}</div>`).join('')}</div>
     <p class="lb-whint">${T('Gilt für neue Ereignisse aus dem Log. Was schon im Inventar steht, bleibt. Auslagern wird angeboten, solange der Gegenstand dort im Inventar steht. Von Hand eintragen kannst du alles. Bauplan- und Wikelo-Planer sehen nur, was im Inventar steht.','Applies to new events from the log. What is in the inventory already stays. Taking out is offered as long as the item is in the inventory there. You can add anything by hand. The blueprint and Wikelo planners only see what is in the inventory.')}</p></div>`;}
