@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.67.0] – 2026-12-13
+
+### Hinzugefügt
+- **Katalog: MedGel-Kanister, Brillen und Energiewaffen ohne Spielnamen** (34 Einträge). Damit lassen auch sie sich in der Auswahl „Was wird überwacht?“ ausschließen; bisher galten sie als unbekannt und wurden immer übernommen. Der MedGel-Kanister zählt zu „Medizin & Überleben“, die Brillen, Goggles und das Monokel zu „Kleidung“, die Waffen und ihre Magazine zu Handwaffen bzw. Magazinen. „Nur Wichtiges“ lässt den MedGel-Kanister und die Magazine weg.
+- Für einige Waffen nennt das Spiel (4.10.3) keinen Namen. „Verdict LMG“ ist aus der benannten Variante „Verdict "Derivation" LMG“ abgeleitet; die Energiepistole von Kastak und das Energiegewehr von ASAD tragen eine Beschreibung mit dem Zusatz „unnamed“, bis das Spiel sie benennt.
+
 ## [1.66.0] – 2026-12-13
 
 ### Hinzugefügt
