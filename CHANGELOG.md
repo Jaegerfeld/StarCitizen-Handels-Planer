@@ -2,6 +2,13 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.69.0] – 2026-12-13
+
+### Hinzugefügt
+- **Katalog: Läufe von Schiffswaffen** (73 Einträge, „Schiffswaffen & Raketen“, Unterart „Lauf“). Das Spiel gibt ihnen keinen Namen; sie heißen hier nach der Waffe, zu der sie laut Klassenname gehören, z. B. „SW16BR3 “Shredder” Repeater Barrel“.
+- **Katalog: Dekostücke für Schiff und Hangar** (90 Einträge, „Sammel- & Dekostücke“), z. B. Schiffsmodelle, Wackelköpfe, Pflanzen und die Münze „One Empire 200th Anniversary Coin“.
+- „Nur Wichtiges“ behält beide; in der eigenen Auswahl lassen sie sich abwählen.
+
 ## [1.68.0] – 2026-12-13
 
 ### Hinzugefügt

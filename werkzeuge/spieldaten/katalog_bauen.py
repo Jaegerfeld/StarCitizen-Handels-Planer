@@ -116,6 +116,8 @@ def group_of(t: str, sub: str, cls: str = "") -> str | None:
         return TYPES[t]
     if t in KARTEN_TYPES or cls.lower() in BEHAELTER:
         return "sonstiges"
+    if t.startswith("Flair_") and re.match(r"(?i)flair_(?!.*uncarryable)", cls):  # decoration, without fixed ship parts
+        return "sonstiges"
     if t == "Container" and sub == "Medical":  # MedGel canisters
         return "essen"
     if t == "Char_Accessory_Eyes":  # glasses, goggles, monocles
@@ -135,6 +137,8 @@ def sub_of(t: str, sub: str, cls: str) -> str:
         return arten.karten_typ(t, cls)
     if cls.lower() in BEHAELTER:
         return "Container"
+    if t.startswith("Flair_"):
+        return "Flair"
     return {"Container": "MedGel", "Char_Accessory_Eyes": "Eyewear"}.get(t, sub)
 
 
@@ -152,6 +156,20 @@ def _attach(db, r) -> dict | None:
         if si != 0xFFFFFFFF and db.bstr(db.structs[si][0]) == "SAttachableComponentParams":
             return db.read(si, ii, 3).get("AttachDef")
     return None
+
+
+def _laeufe(recs, items: list) -> list:
+    """Barrels of ship weapons. The game gives them no name, but the class name tells the weapon they belong to
+    (BEHR_BallisticRepeater_Barrel_S3 -> BEHR_BallisticRepeater_S3): they are called "<weapon> Barrel". Barrels whose
+    weapon is not in the catalogue stay out."""
+    weapon = {x[0].lower(): x for x in items if x[3] == "komponente" and x[4] == "Gun"}
+    have, out = {x[0].lower() for x in items}, []
+    for r in recs:
+        m = re.fullmatch(r"EntityClassDefinition\.((\w+)_Barrel(_S(\d+)\w*))", r["name"])
+        w = weapon.get((m[2] + m[3]).lower()) if m else None
+        if w and m[1].lower() not in have and not SKIP_CLASS.search(m[1]):
+            out.append([m[1], w[1].strip() + " Barrel", "", "komponente", "Barrel", int(m[4]), 0])
+    return out
 
 
 def _bands(db, recs) -> dict[str, list]:
@@ -210,6 +228,7 @@ def build(db, en: dict, de: dict) -> dict:
             e = e.strip()
         sub = sub_of(t, sub, cls)
         items.append([cls, e, gde, g, "" if sub == "UNDEFINED" else sub, a.get("Size") or 0, a.get("Grade") or 0])
+    items += _laeufe(recs, items)
     bands = _bands(db, recs)
     default = max(bands.values(), key=lambda b: sum(1 for x in bands.values() if x == b)) if bands else []
     other, with_band = {}, []
