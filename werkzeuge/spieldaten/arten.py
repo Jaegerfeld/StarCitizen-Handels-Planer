@@ -67,7 +67,7 @@ UNTERARTEN = {
     "Schild": "Shield", "Kühler": "Cooler", "Kraftwerk": "Power plant", "Quantenantrieb": "Quantum drive",
     "Quanten-Störer": "Quantum interdiction", "Radar": "Radar", "EMP": "EMP",
     "Bergungskopf / -modul": "Salvage head / module", "Bergbau-Laser": "Mining laser", "Komponente": "Component",
-    "Schiffswaffe": "Ship weapon", "Rakete": "Missile", "Torpedo": "Torpedo", "Ungelenkte Rakete": "Rocket",
+    "Schiffswaffe": "Ship weapon", "Lauf": "Barrel", "Rakete": "Missile", "Torpedo": "Torpedo", "Ungelenkte Rakete": "Rocket",
     "Rakete (Bodenfahrzeug)": "Missile (ground vehicle)", "Raketenhalterung": "Missile rack",
     "Gas / Treibstoff": "Gas / fuel", "Droge": "Drug", "Droge (Handstück)": "Drug (carried)",
     "Täuschkörper": "Countermeasure",
@@ -124,6 +124,9 @@ SAMMEL = [(r"plush", "Plüschtier"), (r"poster|picture|flair_wall|painting", "Po
           (r"medal|marker|badge", "Medaille / Abzeichen"), (r"literature|book|tholo", "Buch / Schrift"),
           (r"chess|game|dice|toy|ball", "Spiel / Spielzeug"), (r"trophy", "Trophäe"), (r"envelope", "Umschlag"),
           (r"charm|incense|figure|statue|flair", "Deko")]
+#: Decoration for ship and hangar (game types Flair_…, sub-type shown "Flair"), by class name; else "Deko".
+FLAIR = [(r"plush", "Plüschtier"), (r"_model_", "Modell / Deko"), (r"medal|coin", "Medaille / Abzeichen"),
+         (r"bond-|plaque", "Poster / Bild")]
 #: Things from "sonstiges" told apart by their class name, checked before the sub-type (first match wins).
 SONST_NAME = [
     (r"plush", "12", "Plüschtier"), (r"banu_favour", "S", "Währung (Wikelo)"), (r"_drug_", "10e", "Droge (Handstück)"),
@@ -233,6 +236,8 @@ def _komponente(k: str, u: str) -> tuple[str, str]:
            "GroundVehicleMissile": "Rakete (Bodenfahrzeug)", "MissileRack": "Raketenhalterung"}
     if u in rak:
         return "9", rak[u]
+    if u == "Barrel":
+        return "9", "Lauf"
     if u == "Gun":
         sub = _tok(k, KOMP)
         if sub in ("Traktorstrahl", "Bergungskopf / -modul", "Bergbau-Laser"):
@@ -248,6 +253,8 @@ def _sonstiges(k: str, u: str) -> tuple[str, str]:
         return "S", KARTEN[u]
     if u == "Container":
         return "S", "Behälter"
+    if u == "Flair":
+        return "12", _tok(k, FLAIR, "Deko")
     for pat, art, sub in SONST_NAME:
         if re.search(pat, k):
             return art, sub
