@@ -76,6 +76,8 @@ TYPES = {"WeaponPersonal": "waffe", "WeaponAttachment": "waffe",
          "Paints": "paint"}
 #: Types whose sub-type to show comes from the class name (arten.karten_typ): access cards, comp-boards, drives, scrips.
 KARTEN_TYPES = {"RemovableChip", "Currency"}
+#: Containers a player carries (type Container also covers ore pods of ships, cargo racks and turrets: those stay out).
+BEHAELTER = {"carryable_2h_fl_05x05x05_inventory_argogeo", "carryable_2h_fl_05x05x05_destroyedinventory_boxextinventory"}
 #: Hand weapons the game data give no name (their text key is missing in global.ini, 4.10.3): class name -> name.
 #: "Verdict LMG" follows from the game's own "Verdict \"Derivation\" LMG" (same class) and the RSI roadmap. The others
 #: have no known name, so they get a description marked "unnamed"; replace them once the game names them. A name
@@ -109,10 +111,10 @@ def ini(text: str) -> dict[str, str]:
     return out
 
 
-def group_of(t: str, sub: str) -> str | None:
+def group_of(t: str, sub: str, cls: str = "") -> str | None:
     if t in TYPES:
         return TYPES[t]
-    if t in KARTEN_TYPES:
+    if t in KARTEN_TYPES or cls.lower() in BEHAELTER:
         return "sonstiges"
     if t == "Container" and sub == "Medical":  # MedGel canisters
         return "essen"
@@ -131,6 +133,8 @@ def sub_of(t: str, sub: str, cls: str) -> str:
     """Sub-type to show: the game's own, or a telling one where the game has none or only a technical one."""
     if t in KARTEN_TYPES:
         return arten.karten_typ(t, cls)
+    if cls.lower() in BEHAELTER:
+        return "Container"
     return {"Container": "MedGel", "Char_Accessory_Eyes": "Eyewear"}.get(t, sub)
 
 
@@ -193,8 +197,8 @@ def build(db, en: dict, de: dict) -> dict:
         if not a:
             continue
         t, sub = a.get("Type") or "", a.get("SubType") or ""
-        g = group_of(t, sub)
         cls = r["name"].split(".", 1)[1]
+        g = group_of(t, sub, cls)
         if not g or SKIP_CLASS.search(cls):
             continue
         e, gde = names((a.get("Localization") or {}).get("Name", ""))
