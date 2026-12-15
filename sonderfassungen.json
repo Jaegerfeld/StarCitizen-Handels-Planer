@@ -2,6 +2,18 @@
   "_hinweis": "Sonderfassungen von Schiffen, die UEX nicht als eigenes Schiff führt. id: eigene Kennnummer für die gemeinsame Flotte (ab 900000, nie ändern: sie steht in gespeicherten Flotten); basis: UEX-Nummer des baugleichen Schiffs, von dem Laderaum und Containergrößen kommen. Von Hand gepflegt. Die Datei liegt byte-gleich in StarCitizen-Handels-Planer und StarCitizen-Schiffskauf-Planer.",
   "schiffe": [
     {"id": 900001, "basis": 122, "name": "MOLE Teach's Special", "name_full": "Argo MOLE Teach's Special", "klasse": "ARGO_MOLE_Teach",
-     "beleg": "Spieldaten 4.10.3 (vehicle_NameARGO_Mole_Teach); api.star-citizen.wiki mole-teachs-special: Rumpf, Steckplätze und 32 SCU wie MOLE, andere Mining-Laser ab Werk"}
+     "beleg": "Spieldaten 4.10.3 (vehicle_NameARGO_Mole_Teach); api.star-citizen.wiki mole-teachs-special: Rumpf, Steckplätze und 32 SCU wie MOLE, andere Mining-Laser ab Werk"},
+    {"id": 900002, "basis": 159, "name": "Reclaimer Teach's Special", "name_full": "Aegis Reclaimer Teach's Special", "klasse": "AEGS_Reclaimer_Teach",
+     "beleg": "Spieldaten 4.10.3 (vehicle_NameAEGS_Reclaimer_Teach); api.star-citizen.wiki reclaimer-teachs-special: Rumpf, Steckplätze und Laderaum wie das Grundschiff, ab Werk anders: 2 × Cinch Scraper Module statt ReadyGrip Tractor Module"},
+    {"id": 900003, "basis": 136, "name": "Nomad Teach's Special", "name_full": "C.O. Nomad Teach's Special", "klasse": "CNOU_Nomad_Teach",
+     "beleg": "Spieldaten 4.10.3 (vehicle_NameCNOU_Nomad_Teach); api.star-citizen.wiki nomad-teachs-special: Rumpf, Steckplätze und Laderaum wie das Grundschiff, ab Werk anders: Kraftwerk Fortitude, Schilde Bulwark"},
+    {"id": 900004, "basis": 251, "name": "Golem Teach's Special", "name_full": "Drake Golem Teach's Special", "klasse": "DRAK_Golem_Teach",
+     "beleg": "Spieldaten 4.10.3 (vehicle_NameDRAK_Golem_Teach); api.star-citizen.wiki golem-teachs-special: Rumpf, Steckplätze und Laderaum wie das Grundschiff, ab Werk anders: Kraftwerk Endurance, Quantum-Antrieb Atlas, Schild Guardian"},
+    {"id": 900005, "basis": 201, "name": "Vulture Teach's Special", "name_full": "Drake Vulture Teach's Special", "klasse": "DRAK_Vulture_Teach",
+     "beleg": "Spieldaten 4.10.3 (vehicle_NameDRAK_Vulture_Teach); api.star-citizen.wiki vulture-teachs-special: Rumpf, Steckplätze und Laderaum wie das Grundschiff, ab Werk anders: zweites Modul je Bergungskopf Trawler Scraper Module"},
+    {"id": 900006, "basis": 234, "name": "Fortune Teach's Special", "name_full": "MISC Fortune Teach's Special", "klasse": "MISC_Fortune_Teach",
+     "beleg": "Spieldaten 4.10.3 (vehicle_NameMISC_Fortune_Teach); api.star-citizen.wiki misc-fortune-teachs-special: Rumpf, Steckplätze und Laderaum wie das Grundschiff, ab Werk anders: zweites Modul am Bergungskopf Abrade Scraper Module"},
+    {"id": 900007, "basis": 182, "name": "Starfarer Teach's Special", "name_full": "MISC Starfarer Teach's Special", "klasse": "MISC_Starfarer_Teach",
+     "beleg": "Spieldaten 4.10.3 (vehicle_NameMISC_Starfarer_Teach); api.star-citizen.wiki misc-starfarer-teachs-special: Rumpf, Steckplätze und Laderaum wie das Grundschiff, ab Werk anders: sechs Treibstofftanks GSX-HP statt CR-60"}
   ]
 }
