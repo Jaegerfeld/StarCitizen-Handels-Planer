@@ -683,11 +683,11 @@ async function pickedIni(f){const st=$r('stat'); if(!f) return;
 const pickBtn=(again)=>`<button type="button" class="btn" data-inipick>📄 ${again?T('Neu wählen …','Pick again …'):T('Sprachdatei wählen …','Pick language file …')}</button>`;
 savedGet().then(v=>{if(v&&v.map){SAVED=v; if(started) render();}});
 // Titles the table keeps only to recognise them in logs (translated or renamed): the game data have the same mission
-// (same description) under its current English title, so lists show that one alone.
+// (same organisation and description) under its current English title, so lists show that one alone.
 let OLDT=null;
 function superseded(){if(OLDT||!TAB) return OLDT||new Set(); const now=new Set(TAB.ctitles), keys=new Set();
-  for(const t of now) for(const e of TAB.missions[t]||[]) if(e[4]) keys.add(e[4]);
-  return OLDT=new Set(Object.keys(TAB.missions).filter(t=>!now.has(t)&&TAB.missions[t].every(e=>keys.has(e[4]))));}
+  for(const t of now) for(const e of TAB.missions[t]||[]) if(e[4]) keys.add(e[0]+'|'+e[4]);
+  return OLDT=new Set(Object.keys(TAB.missions).filter(t=>!now.has(t)&&TAB.missions[t].every(e=>keys.has(e[0]+'|'+e[4]))));}
 // Missions of one organisation from the table, grouped by minimum rank (XP threshold); null = no rank given.
 // nm: name of that rank from the game data [EN, DE], for thresholds the organisation's ladder does not have.
 // msc: ladder of the minimum rank when it is not the organisation's own one (Ling: transport); ps: ladder the
