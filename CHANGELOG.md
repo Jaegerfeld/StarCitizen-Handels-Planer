@@ -2,6 +2,16 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.72.0] – 2026-12-15
+
+### Hinzugefügt
+- **Katalog: Flight Blades, Bomben und Schiffsmodule** (163 Einträge). Sie lassen sich von Hand auswählen, und der Log-Abgleich kennt ihre Namen.
+  - **Flight Blades** (113): PHB, TSB und Standard je Schiff, unter „Schiffskomponenten“.
+  - **Bomben** (3: Thunderball, Stormburst, Colossus) und **Bombenhalterungen** (11), unter „Schiffswaffen & Raketen“.
+  - **Schiffsmodule** (36), z. B. für Retaliator, Apollo, Aurora Mk II und Hornet (Stor*All), dazu die Bodykits des Shiv.
+- Flight Blades ohne eigenen Namen (im Spiel nur „Flight Blade“) bleiben draußen: Daran ist nicht zu erkennen, zu welchem Schiff sie gehören.
+- Die Module der Galaxy stehen schon in den Spieldaten und sind deshalb dabei.
+
 ## [1.71.0] – 2026-12-15
 
 ### Hinzugefügt
