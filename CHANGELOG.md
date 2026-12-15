@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.73.0] – 2026-12-15
+
+### Hinzugefügt
+- **Katalog: Sprungantriebe und Lebenserhaltung** (12 Einträge, „Schiffskomponenten“). Sprungantriebe: Explorer, Excelsior, Exodus, Exfiltrate und das 890 Jump Module. Lebenserhaltung: ComfortAir (Lite, normal, Plus, Max) und Safehab.
+
 ## [1.72.0] – 2026-12-15
 
 ### Hinzugefügt

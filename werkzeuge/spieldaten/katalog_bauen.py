@@ -72,7 +72,8 @@ TYPES = {"WeaponPersonal": "waffe", "WeaponAttachment": "waffe",
          "Shield": "komponente", "Cooler": "komponente", "PowerPlant": "komponente", "QuantumDrive": "komponente",
          "WeaponGun": "komponente", "MissileLauncher": "komponente", "Missile": "komponente", "Radar": "komponente",
          "TractorBeam": "komponente", "WeaponMining": "komponente", "SalvageModifier": "komponente",
-         "SalvageHead": "komponente", "EMP": "komponente", "QuantumInterdictionGenerator": "komponente",
+         "SalvageHead": "komponente", "JumpDrive": "komponente", "LifeSupportGenerator": "komponente",
+         "EMP": "komponente", "QuantumInterdictionGenerator": "komponente",
          "Paints": "paint"}
 #: Types whose sub-type to show comes from the class name (arten.karten_typ): access cards, comp-boards, drives, scrips.
 KARTEN_TYPES = {"RemovableChip", "Currency"}

@@ -65,6 +65,7 @@ UNTERARTEN = {
     "MedPen": "MedPen", "MedPack": "MedPack", "MedGel": "MedGel", "Sauerstoff": "Oxygen",
     "Essen": "Food", "Getränk / Gefäß": "Drink / vessel", "Essen / Getränk": "Food / drink",
     "Schild": "Shield", "Kühler": "Cooler", "Kraftwerk": "Power plant", "Quantenantrieb": "Quantum drive",
+    "Sprungantrieb": "Jump drive", "Lebenserhaltung": "Life support",
     "Quanten-Störer": "Quantum interdiction", "Radar": "Radar", "EMP": "EMP",
     "Bergungskopf / -modul": "Salvage head / module", "Bergbau-Laser": "Mining laser", "Komponente": "Component",
     "Schiffswaffe": "Ship weapon", "Lauf": "Barrel",
@@ -119,6 +120,7 @@ KLEID = [(r"jumpsuit|overall", "Overall"), (r"apron", "Schürze"), (r"suit|dress
          (r"boots|shoes|sneaker|sandal", "Schuhe"), (r"gloves", "Handschuhe"),
          (r"hat|beanie|cap|helmet|bandana|hood|mask", "Kopfbedeckung"), (r"glasses|goggles|monocle", "Brille")]
 KOMP = [(r"^shld", "Schild"), (r"^cool", "Kühler"), (r"^powr|^pwr", "Kraftwerk"), (r"^qdrv", "Quantenantrieb"),
+        (r"^jdrv", "Sprungantrieb"), (r"^lfsp", "Lebenserhaltung"),
         (r"^qdmp|^qig|^qed_|interdiction", "Quanten-Störer"), (r"^radr|radar", "Radar"), (r"^emp|_emp_", "EMP"),
         (r"tractor", "Traktorstrahl"), (r"salvage", "Bergungskopf / -modul"),
         (r"mining|_mng_|laser_mining", "Bergbau-Laser")]
