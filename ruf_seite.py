@@ -735,7 +735,7 @@ async function loadTexts(){const f=iniFile(); if(!f) return SAVED?SAVED.map:null
   if(Object.keys(map).length) savedSet({map,lang:langOf(f),t:f.lastModified,saved:new Date().toISOString()});
   return map;}
 // Ini value as plain text: "\n" to line breaks, markup removed, placeholders shortened.
-const iniText=v=>String(v||'').replace(/\\n/g,'\n').replace(/<\/?EM\d>/g,'').replace(/~mission\(([^)|]*)(?:\|[^)]*)?\)/g,'[$1]');
+const iniText=v=>String(v||'').replace(/\\n/g,'\n').replace(/<\/?EM\d>/g,'').replace(/~mission\(([^)|]*)(?:\|[^)]*)?\)/g,'[$1]').replace(/\n{3,}/g,'\n\n');
 // Why the German texts of a translation are not there yet (the English ones are built in).
 function noIniText(){const s=typeof SZ!=='undefined'&&SZ.sources?SZ.sources():null;
   return 'Missionstexte im englischen Original. '+(s&&s.iniBlocked?'Deine Übersetzung ist installiert, aber Chrome gibt .ini-Dateien aus einem verbundenen Ordner nicht heraus. Für deutsche Texte wähl die Datei einmal selbst:':'Für deutsche Texte wähl die Sprachdatei deiner Übersetzung:')+` LIVE\\data\\Localization\\${s&&s.iniBlocked||'german_(germany)'}\\global.ini.`;}
