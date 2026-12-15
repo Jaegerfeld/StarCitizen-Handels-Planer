@@ -111,7 +111,7 @@ Kurz und mit Schema: [Guide „Telemetrie & Fracht-Logbuch“](https://jaegerfel
 
 Ziel: Du siehst je Organisation, wie weit du vom nächsten Rang entfernt bist.
 
-1. Öffne den Reiter **Ruf** und klick **Log-Ordner laden …**. Wähle den Ordner `…\Roberts Space Industries\StarCitizen\LIVE` (oder `PTU`). Lädst du den ganzen Ordner LIVE, kann der Reiter später auch Missionstexte zeigen.
+1. Öffne den Reiter **Ruf** und klick **Log-Ordner laden …**. Wähle den Ordner `…\Roberts Space Industries\StarCitizen\LIVE` (oder `PTU`).
 2. Mach im Spiel einen Screenshot (Taste **Druck**) der mobiGlas-Seite „Ruf“, je Organisation einen. Am besten vor dunklem Hintergrund, denn das mobiGlas ist durchscheinend.
 3. Klick **Screenshots abgleichen …**. Wähle die Bilder mit **Screenshots wählen …** oder den ganzen Ordner mit **Ordner wählen …** (`StarCitizen\LIVE\screenshots`). Du kannst die Bilder auch ins Fenster ziehen.
 4. Beim ersten Mal lädt die Seite die Texterkennung (einige MB). Danach erkennt sie je Bild Organisation, Rang und Balken.
@@ -176,9 +176,9 @@ Gezählt wird alles, was das Konto bewegt hat, also auch Auftragsprämien, Tanke
 
 Die Preise sind von der Community gemeldet und teils Tage alt. Die Spalte **Stand** zeigt, wann. Prüf den Preis vor dem Kauf an der Konsole.
 
-### Warum zeigt der Ruf-Reiter keine Missionstexte?
+### Wo finde ich die Missionstexte im Ruf-Reiter?
 
-Die Texte kommen aus der Sprachdatei des Spiels im geladenen Ordner. Lade über **Log-Ordner laden …** den ganzen Ordner LIVE, nicht nur `logbackups`, und schalte **Missionstexte anzeigen** ein. Ist der Schalter grau, zeigt ein Klick darauf den Grund.
+Schalte **Missionstexte anzeigen** ein und klick in der Übersicht „Missionen nach Rufstufe“ auf einen Titel. Ab 1.77.0 ist das englische Original eingebaut, du brauchst dafür keine Datei. Für deutsche Texte wähl einmal über **Sprachdatei wählen …** die `global.ini` deiner Übersetzung (`LIVE\data\Localization\german_(germany)\global.ini`). Fehlt dort ein Text, erscheint das Original. Angaben, die das Spiel erst beim Auftrag einsetzt, stehen in eckigen Klammern, zum Beispiel `[Location]`.
 
 ### Wie bringe ich mein Logbuch auf einen anderen Rechner?
 

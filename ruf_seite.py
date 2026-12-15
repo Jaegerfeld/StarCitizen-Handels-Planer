@@ -61,9 +61,10 @@
 #   beschriftete Leiter, Abgleich-Infos, Knöpfe, Missionen.
 #   Übersicht „Missionen nach Rufstufe“ je Organisation: Missionen der Ruf-Tabelle
 #   nach ihrer Mindeststufe, freigeschaltet / als Nächstes / später nach dem
-#   geschätzten Stand. Missionstexte optional (Schalter, aus = Standard): Sie
-#   kommen zur Laufzeit aus der global.ini im geladenen Spielordner und werden
-#   in einem Fenster gezeigt; die Seite selbst enthält keine Missionstexte.
+#   geschätzten Stand. Missionstexte optional (Schalter, aus = Standard), in
+#   einem Fenster: das englische Original steckt gepackt in der Seite
+#   (missionstexte_en.json aus den Spieldaten, © CIG); deutsche Texte kommen zur
+#   Laufzeit aus der global.ini des Spielers, fehlende im englischen Original.
 #   Gilden (ab Alpha 5.0, Aufteilung laut Roberts Liste vom 20.11.2026, PTU):
 #   Die Organisationen werden nach Gilden gruppiert; wer nicht in der Liste steht,
 #   kommt unter „Keiner Gilde zugeordnet“. Alle bekannten Organisationen sind von
@@ -82,6 +83,15 @@
 #   Eigenständiges Modul für das spätere Spieler-Cockpit.
 # =============================================================================
 """HTML, CSS and JS fragments of the "Ruf" (reputation) tab, inserted by the page builder."""
+from __future__ import annotations
+
+import base64
+import json
+import zlib
+from pathlib import Path
+
+#: English mission texts from the game data (written by werkzeuge/spieldaten/ruf_bauen.py).
+TEXTS_PATH = Path(__file__).resolve().parent / "missionstexte_en.json"
 
 #: Tab button, placed after the sessions tab.
 RF_TAB = ('    <button class="tab" role="tab" data-view="rep" aria-selected="false">'
@@ -294,6 +304,7 @@ RF_JS = r"""
 /* ---------- Reputation per organisation ---------- */
 const RF=(function(){
 const TAB=/*__RUF__*/null;
+const TEXTS_EN='__RUFTEXTE__', TEXTS_PATCH='__RUFPATCH__';
 const L=()=>(document.documentElement.getAttribute('lang')||'de').slice(0,2);
 const T=(de,en)=>L()==='en'?en:de;
 // The panel lives in the page or in the cockpit's pilot view (SZ_NODE), which stays alive while another area is shown.
@@ -655,7 +666,6 @@ function tdb(){return new Promise((res,rej)=>{const r=indexedDB.open('scha_rep_t
 async function savedGet(){try{const db=await tdb(); return await new Promise(res=>{const r=db.transaction('t').objectStore('t').get('map'); r.onsuccess=()=>res(r.result||null); r.onerror=()=>res(null);});}catch(e){return null;}}
 async function savedSet(v){SAVED=v; try{localStorage.setItem(MKEY,JSON.stringify({lang:v.lang,n:Object.keys(v.map).length,t:v.t,saved:v.saved}));}catch(e){}
   try{const db=await tdb(); await new Promise(res=>{const tx=db.transaction('t','readwrite'); tx.objectStore('t').put(v,'map'); tx.oncomplete=res; tx.onerror=res;});}catch(e){}}
-const hasTexts=()=>!!iniFile()||!!SAVED;
 // The needed descriptions out of a global.ini text (only keys of the table).
 function parseIni(txt){const need=new Set(Object.values(TAB.missions).flat().map(e=>e[4])), map={};
   for(const line of txt.split(/\r?\n/)){const i=line.indexOf('='); if(i<0) continue; const k=line.slice(0,i).split(',')[0].toLowerCase(); if(need.has(k)) map[k]=line.slice(i+1);}
@@ -670,7 +680,7 @@ async function pickedIni(f){const st=$r('stat'); if(!f) return;
   try{localStorage.setItem(TKEY,'1');}catch(e){}
   const d=$r('dlg'); if(d.open) d.close();
   render(); st.textContent=T(`${n} Missionstexte gespeichert. Ein Klick auf einen Titel zeigt den Text.`,`${n} mission texts saved. A click on a title shows the text.`);}
-const pickBtn=(again)=>`<button type="button" class="btn${again?'':' pri'}" data-inipick>📄 ${again?T('Neu wählen …','Pick again …'):T('Sprachdatei wählen …','Pick language file …')}</button>`;
+const pickBtn=(again)=>`<button type="button" class="btn" data-inipick>📄 ${again?T('Neu wählen …','Pick again …'):T('Sprachdatei wählen …','Pick language file …')}</button>`;
 savedGet().then(v=>{if(v&&v.map){SAVED=v; if(started) render();}});
 // Missions of one organisation from the table, grouped by minimum rank (XP threshold); null = no rank given.
 // nm: name of that rank from the game data [EN, DE], for thresholds the organisation's ladder does not have.
@@ -685,7 +695,7 @@ function byRank(o){const m=new Map();
       pen:(TAB.penalties&&TAB.penalties[title])||[]});}
   return [...m.values()].sort((a,b)=>(a.min==null)-(b.min==null)||(a.msc>b.msc)-(a.msc<b.msc)||(a.min||0)-(b.min||0));}
 function overview(o,est){const groups=byRank(o); if(!groups.length) return '';
-  const n=groups.reduce((s,g)=>s+g.list.length,0), mid=est.cal?(est.lo+est.hi)/2:null, l=ladder(o), canText=textsOn()&&hasTexts();
+  const n=groups.reduce((s,g)=>s+g.list.length,0), mid=est.cal?(est.lo+est.hi)/2:null, l=ladder(o), canText=textsOn();
   // Unlocked / next only for thresholds on the organisation's own ladder; a threshold of another ladder (Ling: transport
   // ranks) cannot be compared with the estimate and shows its rank name without a status.
   const onL=g=>g.min!=null&&!g.msc&&l.some(r=>r[0]===g.min);
@@ -697,7 +707,7 @@ function overview(o,est){const groups=byRank(o); if(!groups.length) return '';
       +(g.msc?` · ${T('Leiter','ladder')} ${sName(g.msc)}`:'');
     const cls=!onL(g)||mid==null?'':g.min<=mid?' done':g.min===nextMin?' next':' later';
     const tag=g.msc&&g.min!=null?(oth(g.msc)>=g.min?`<span class="rf-tag">✓ ${othCal(g.msc)?T('freigeschaltet','unlocked'):T('laut Logs erreicht','reached according to the logs')}</span>`:''):!onL(g)||mid==null?'':g.min<=mid?`<span class="rf-tag">✓ ${T('freigeschaltet','unlocked')}</span>`:g.min===nextMin?`<span class="rf-tag">→ ${T(`als Nächstes, noch ≈ ${fmt(g.min-mid)} XP`,`next, ≈ ${fmt(g.min-mid)} XP to go`)}</span>`:`<span class="rf-tag">🔒 ${T('später','later')}</span>`;
-    const items=g.list.sort((a,b)=>a.title.localeCompare(b.title)).map(x=>`<li>${canText?`<button type="button" class="rf-mt" data-mt="${esc(x.key)}" data-mtt="${esc(prettyT(x.title))}">${esc(prettyT(x.title))}</button>`:`<span data-mtwhy="${esc(prettyT(x.title))}" data-mtk="${esc(x.key)}">${esc(prettyT(x.title))}</span>`}<small>${x.lo===x.hi?fmt(x.lo):fmt(x.lo)+'–'+fmt(x.hi)} XP${x.ps?` · ${esc(sName(x.ps))}`:''}</small>${x.pen.map(p=>`<span class="rf-tag fail">⚠ ${T(`kostet Ruf bei ${esc(p[0])} (${fmt(p[1])})`,`costs reputation with ${esc(p[0])} (${fmt(p[1])})`)}</span>`).join('')}</li>`).join('');
+    const items=g.list.sort((a,b)=>a.title.localeCompare(b.title)).map(x=>`<li>${canText?`<button type="button" class="rf-mt" data-mt="${esc(x.key)}" data-mtt="${esc(prettyT(x.title))}">${esc(prettyT(x.title))}</button>`:`<span data-mtwhy="${esc(prettyT(x.title))}">${esc(prettyT(x.title))}</span>`}<small>${x.lo===x.hi?fmt(x.lo):fmt(x.lo)+'–'+fmt(x.hi)} XP${x.ps?` · ${esc(sName(x.ps))}`:''}</small>${x.pen.map(p=>`<span class="rf-tag fail">⚠ ${T(`kostet Ruf bei ${esc(p[0])} (${fmt(p[1])})`,`costs reputation with ${esc(p[0])} (${fmt(p[1])})`)}</span>`).join('')}</li>`).join('');
     return `<div class="rf-lvl${cls}"><h4>${esc(rank)} <small>· ${g.list.length}</small>${tag}</h4><ul>${items}</ul></div>`;}).join('');
   const hint=mid==null?`<p class="rf-meta">${T('Nach dem ersten Abgleich siehst du hier, was freigeschaltet ist und was als Nächstes kommt.','After the first alignment you see here what is unlocked and what comes next.')}</p>`:'';
   return `<details data-ov="${esc(o)}"${OVOPEN.has(o)?' open':''}><summary>${T('Missionen nach Rufstufe','Missions by rank')} (${n})</summary>${hint}${html}</details>`;}
@@ -726,42 +736,37 @@ async function loadTexts(){const f=iniFile(); if(!f) return SAVED?SAVED.map:null
   return map;}
 // Ini value as plain text: "\n" to line breaks, markup removed, placeholders shortened.
 const iniText=v=>String(v||'').replace(/\\n/g,'\n').replace(/<\/?EM\d>/g,'').replace(/~mission\(([^)|]*)(?:\|[^)]*)?\)/g,'[$1]');
-// Click on a title while texts are off: say what is missing instead of doing nothing.
-// Why there is no language file: a connected folder without it means no translation is installed; else the
-// folder was not loaded (or only "logbackups").
+// Why the German texts of a translation are not there yet (the English ones are built in).
 function noIniText(){const s=typeof SZ!=='undefined'&&SZ.sources?SZ.sources():null;
-  if(s&&s.iniBlocked) return T(`Die Sprachdatei liegt im Ordner (LIVE\\data\\Localization\\${s.iniBlocked}\\global.ini), aber Chrome gibt Dateien mit der Endung .ini aus einem verbundenen Ordner nicht heraus. Wähl sie deshalb einmal selbst. Die Missionstexte bleiben dann im Browser gespeichert; nach einem Update der Übersetzung neu wählen.`,`The language file is in the folder (LIVE\\data\\Localization\\${s.iniBlocked}\\global.ini), but Chrome does not hand out .ini files from a connected folder. So pick it once yourself. The mission texts then stay saved in the browser; pick it again after the translation is updated.`);
-  return s&&s.dir&&s.dir.perm
-    ?T(`Im verbundenen Ordner „${s.dir.name}“ liegt keine Sprachdatei (LIVE\\data\\Localization\\…\\global.ini). Die gibt es nur, wenn eine Übersetzung installiert ist, zum Beispiel die deutsche Community-Übersetzung. Ohne sie bleiben die Missionstexte aus; alles andere geht.`,`There is no language file in the connected folder “${s.dir.name}” (LIVE\\data\\Localization\\…\\global.ini). It exists only with a translation installed, for example the German community translation. Without it mission texts stay off; everything else works.`)
-    :T('Die Sprachdatei des Spiels fehlt (StarCitizen\\LIVE\\data\\Localization\\…\\global.ini). Sie gibt es nur mit installierter Übersetzung. Lade über „Log-Ordner laden …“ den ganzen Ordner LIVE, nicht nur „logbackups“. Hinweis: Eine lokal geöffnete Datei des Planers hat einen eigenen Speicher – dort den Ordner einmal neu wählen.','The game’s language file is missing (StarCitizen\\LIVE\\data\\Localization\\…\\global.ini). It exists only with a translation installed. Load the whole LIVE folder via “Load log folder …”, not just “logbackups”. Note: a locally opened file of the planner has its own storage – choose the folder there once again.');}
-// Click on a title while texts are off: say what is missing instead of doing nothing. Before saying the file is
-// missing, look for it again: it may have come since the folder was read.
-async function showWhy(title,key){const dlg=$r('dlg'); $r('dlg-h').textContent=title;
-  if(!textsOn()){$r('dlg-t').textContent=T('Missionstexte sind ausgeschaltet. Schalte oben „Missionstexte anzeigen“ ein, dann öffnet ein Klick auf den Titel den Text.','Mission texts are switched off. Switch on “Show mission texts” at the top, then a click on the title opens the text.');
-    if(!dlg.open) dlg.showModal(); return;}
-  $r('dlg-t').textContent=T('Suche Sprachdatei …','Looking for the language file …'); if(!dlg.open) dlg.showModal();
-  const f=typeof SZ!=='undefined'&&SZ.iniNow?await SZ.iniNow():iniFile();
-  if((f||SAVED)&&key){render(); return showText(key,title);}
-  $r('dlg-t').innerHTML=`${esc(noIniText())}<p>${pickBtn(false)}</p>`;}
-async function showText(key,title){const dlg=$r('dlg'); $r('dlg-h').textContent=title; $r('dlg-t').textContent=T('Lese Sprachdatei …','Reading language file …');
+  return 'Missionstexte im englischen Original. '+(s&&s.iniBlocked?'Deine Übersetzung ist installiert, aber Chrome gibt .ini-Dateien aus einem verbundenen Ordner nicht heraus. Für deutsche Texte wähl die Datei einmal selbst:':'Für deutsche Texte wähl die Sprachdatei deiner Übersetzung:')+` LIVE\\data\\Localization\\${s&&s.iniBlocked||'german_(germany)'}\\global.ini.`;}
+// Click on a title while texts are off: say how to switch them on instead of doing nothing.
+function showWhy(title){const dlg=$r('dlg'); $r('dlg-h').textContent=title;
+  $r('dlg-t').textContent=T('Missionstexte sind ausgeschaltet. Schalte oben „Missionstexte anzeigen“ ein, dann öffnet ein Klick auf den Titel den Text.','Mission texts are switched off. Switch on “Show mission texts” at the top, then a click on the title opens the text.');
+  if(!dlg.open) dlg.showModal();}
+// The English originals of the game data, packed into the page (deflate, base64); unpacked on first use.
+let ENMAP=null;
+async function enTexts(){if(ENMAP) return ENMAP; if(!TEXTS_EN) return ENMAP={};
+  const b=Uint8Array.from(atob(TEXTS_EN),c=>c.charCodeAt(0));
+  return ENMAP=JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).text());}
+const isEn=l=>/^english/i.test(l||'');
+// Text of one mission: {t, en: built-in original}. German page: the player's language file, else the original.
+// English page: the original, unless the player has an English language file of their own (community additions).
+async function missionText(key){let own=null;
+  try{const f=iniFile(), lang=f?langOf(f):SAVED?SAVED.lang:''; if((f||SAVED)&&(L()!=='en'||isEn(lang))) own=await loadTexts();}
+  catch(e){ // The file was replaced since it was found (Chrome then refuses the old one): take the current one.
+    try{if(typeof SZ!=='undefined'&&SZ.iniNow&&await SZ.iniNow()) own=await loadTexts();}catch(e2){}}
+  if(own&&own[key]) return {t:own[key],en:false};
+  return {t:(await enTexts())[key]||'',en:true};}
+async function showText(key,title){const dlg=$r('dlg'), box=$r('dlg-t'); $r('dlg-h').textContent=title; box.textContent=T('Lese Missionstext …','Reading mission text …');
   if(!dlg.open) dlg.showModal();
-  // Texts saved from a picked file hold only the missions the table knew then: after a new table, pick again.
-  const say=map=>{$r('dlg-t').textContent=map&&map[key]?iniText(map[key]):!iniFile()&&SAVED&&map===SAVED.map?T('Dieser Text ist nicht unter den gespeicherten Missionstexten – sie stammen von einer älteren Ruf-Tabelle. Bitte die Sprachdatei einmal neu wählen („Neu wählen …“ über der Liste).','This text is not among the saved mission texts – they come from an older reputation table. Please pick the language file once more (“Pick again …” above the list).'):T('Für diese Mission steht kein Text in der Sprachdatei.','No text for this mission in the language file.');};
-  try{say(await loadTexts());}
-  catch(e){
-    // The file was replaced since it was found (Chrome then refuses the old one): take the current one.
-    if(typeof SZ!=='undefined'&&SZ.iniNow){try{if(await SZ.iniNow()){say(await loadTexts()); return;}}catch(e2){}}$r('dlg-t').textContent=T('Die Sprachdatei konnte nicht gelesen werden – bitte den Log-Ordner neu laden.','The language file could not be read – please load the log folder again.');}}
-function textsBar(){const box=$r('texts'), lab=box.closest('label'), has=hasTexts(), note=$r('texts-note');
-  box.checked=textsOn(); box.disabled=!has; lab.classList.toggle('off',!has);
-  lab.title=has?'':T('Braucht die Sprachdatei des Spiels – „Sprachdatei wählen …“.','Needs the game’s language file – “Pick language file …”.');
+  let r; try{r=await missionText(key);}catch(e){box.textContent=T('Der Missionstext ließ sich in diesem Browser nicht entpacken.','The mission text could not be unpacked in this browser.'); return;}
+  if(!r.t){box.textContent=T('Zu dieser Mission gibt es keinen Text.','There is no text for this mission.'); return;}
+  box.innerHTML=`<div${r.en?' lang="en"':''}>${esc(iniText(r.t))}</div>${r.en?`<p class="rf-meta">${T('Englischer Originaltext aus den Spieldaten','Original text from the game data')} (${esc(TEXTS_PATCH)}) · © Cloud Imperium Games</p>`:''}`;}
+function textsBar(){const note=$r('texts-note'); $r('texts').checked=textsOn();
+  note.hidden=!textsOn()||L()==='en'||!!iniFile(); if(note.hidden) return;
   // Texts from a picked file: say from when, and offer to pick again (after a translation update).
-  if(has&&!iniFile()&&SAVED){note.hidden=!textsOn();
-    note.innerHTML=esc(T(`Missionstexte aus der gewählten Sprachdatei${SAVED.lang?` (${SAVED.lang})`:''}, Stand ${fmtT(new Date(SAVED.t).toISOString())}, ${Object.keys(SAVED.map).length} Texte. Nach einem Update der Übersetzung neu wählen.`,`Mission texts from the picked language file${SAVED.lang?` (${SAVED.lang})`:''}, as of ${fmtT(new Date(SAVED.t).toISOString())}, ${Object.keys(SAVED.map).length} texts. Pick it again after the translation is updated.`))+' '+pickBtn(true);
-    return;}
-  // The reason shows when the switch was on before or when someone clicks the greyed switch (no silent grey box)
-  note.hidden=has||!(textsOn()||WHYTEXTS);
-  note.innerHTML=has?'':`${esc(noIniText())} ${pickBtn(false)}`;}
-let WHYTEXTS=false;
+  note.innerHTML=SAVED?esc(`Missionstexte aus der gewählten Sprachdatei${SAVED.lang?` (${SAVED.lang})`:''}, Stand ${fmtT(new Date(SAVED.t).toISOString())}, ${Object.keys(SAVED.map).length} Texte; fehlende im englischen Original. Nach einem Update der Übersetzung neu wählen.`)+' '+pickBtn(true)
+    :`${esc(noIniText())} ${pickBtn(false)}`;}
 
 /* ---------- to the phone ---------- */
 const PKEY='scha_rep_snap';
@@ -932,7 +937,7 @@ view.addEventListener('click',e=>{const st=load(); let b;
   if((b=e.target.closest('[data-shot]'))){b.parentElement.querySelector('[data-shotin]').click(); return;}
   if((b=e.target.closest('[data-mt]'))){showText(b.dataset.mt,b.dataset.mtt); return;}
   if(e.target.closest('[data-inipick]')){$r('ini').click(); return;}
-  if((b=e.target.closest('[data-mtwhy]'))){showWhy(b.dataset.mtwhy,b.dataset.mtk); return;}
+  if((b=e.target.closest('[data-mtwhy]'))){showWhy(b.dataset.mtwhy); return;}
   // A click anywhere on the upper half of a card (not on a control) folds it in or out
   if((b=e.target.closest('[data-top]'))&&!e.target.closest('button,a,input,select,label')){const o=b.dataset.top; if(EXP.has(o)||OPEN===o){EXP.delete(o); if(OPEN===o) OPEN=null;} else EXP.add(o); render(); return;}
   if(e.target.closest('[data-snapend]')){try{localStorage.removeItem(PKEY);}catch(x){} render();}});
@@ -950,9 +955,6 @@ function hideOn(){try{return localStorage.getItem(HKEY)==='1';}catch(e){return f
 for(const r of RROOT().querySelectorAll('#view-rep input[name="rf-view"]')) r.addEventListener('change',e=>{try{localStorage.setItem(VKEY,e.target.value);}catch(x){} render();});
 $r('sort').addEventListener('change',e=>{try{localStorage.setItem(OKEY,e.target.value);}catch(x){} render();});
 $r('hide').addEventListener('change',e=>{try{localStorage.setItem(HKEY,e.target.checked?'1':'0');}catch(x){} render();});
-$r('texts').closest('label').addEventListener('click',()=>{if(!$r('texts').disabled) return; WHYTEXTS=true; textsBar();
-  // Look again: the file may have come since the folder was read.
-  if(typeof SZ!=='undefined'&&SZ.iniNow) SZ.iniNow().then(f=>{if(f) render();}).catch(()=>{});});
 $r('ini').addEventListener('change',e=>{pickedIni(e.target.files[0]); e.target.value='';});
 $r('texts').addEventListener('change',e=>{try{localStorage.setItem(TKEY,e.target.checked?'1':'0');}catch(x){} render();});
 view.addEventListener('change',e=>{const i=e.target.closest('[data-shotin]'); if(i&&i.files[0]) readShot(i.files[0],i.closest('form'));});
@@ -990,3 +992,23 @@ let started=false;
 return {render(){if(!started){started=true; if(typeof SZ!=='undefined') SZ.start();} render();}, _missions:missions, _estimate:(o,sc)=>estimate(o,missions(),load(),sc), _band:band, handyData, fromHandy, _measure:measureShot, _interpret:interpret, _matchOrg:matchOrg, _matchScope:matchScope, _headCanvas:headCanvas, _secScopes:o=>secScopes(o,missions(),load()), _titleCanvas:titleCanvas, _ocr:ocrWorker, _batchRead:files=>batchRead(files), _batch:()=>BATCH, _guildOf:o=>(guildOf(o)||{}).n||'', _orgName:orgName, _byRank:byRank, _iniText:iniText, _loadTexts:loadTexts};
 })();
 """
+
+
+def with_texts(js: str, path: Path = TEXTS_PATH) -> str:
+    """Pack the English mission texts into the tab's script.
+
+    Args:
+        js: The script with the placeholders ``__RUFTEXTE__`` and ``__RUFPATCH__``.
+        path: JSON file ``{"patch", "texts"}``; if it is missing, the tab has no built-in texts.
+
+    Returns:
+        The script with the texts as base64 of a zlib stream (about a third of their size).
+    """
+    data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"patch": "", "texts": {}}
+    raw = json.dumps(data["texts"], ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    packed = base64.b64encode(zlib.compress(raw, 9)).decode("ascii") if data["texts"] else ""
+    return js.replace("__RUFTEXTE__", packed).replace("__RUFPATCH__", data["patch"])
+
+
+# Filled in here, so the planner and the cockpit get the texts without a step of their own.
+RF_JS = with_texts(RF_JS)

@@ -111,7 +111,7 @@ Short and with a diagram: [guide “Telemetry & cargo ledger”](https://jaegerf
 
 Goal: you see per organisation how far you are from the next rank.
 
-1. Open the **Reputation** tab and click **Load log folder …**. Choose the folder `…\Roberts Space Industries\StarCitizen\LIVE` (or `PTU`). If you load the whole LIVE folder, the tab can also show mission texts later.
+1. Open the **Reputation** tab and click **Load log folder …**. Choose the folder `…\Roberts Space Industries\StarCitizen\LIVE` (or `PTU`).
 2. In game, take a screenshot (**Print** key) of the mobiGlas "Reputation" page, one per organisation. A dark background works best, because the mobiGlas is translucent.
 3. Click **Align from screenshots …**. Pick the images with **Choose screenshots …** or the whole folder with **Choose folder …** (`StarCitizen\LIVE\screenshots`). You can also drop the images into the dialog.
 4. The first time, the page loads the text recognition (a few MB). It then finds the organisation, rank and bar in each image.
@@ -176,9 +176,9 @@ The figures include everything that moved your balance: mission rewards, fuel, r
 
 The prices are reported by the community and may be days old. The **As of** column shows when. Check the price at the terminal before you buy.
 
-### Why does the Reputation tab show no mission texts?
+### Where do I find the mission texts in the Reputation tab?
 
-The texts come from the game's language file in the loaded folder. Load the whole LIVE folder with **Load log folder …**, not just `logbackups`, and switch on **Show mission texts**. If the switch is greyed out, clicking it shows the reason.
+Switch on **Show mission texts** and click a title in the overview of missions by rank. Since 1.77.0 the English original is built in; you need no file. Details the game only fills in with the contract are shown in square brackets, for example `[Location]`.
 
 ### How do I move my ledger to another computer?
 
