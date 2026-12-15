@@ -9,6 +9,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 
 ### Behoben
 - **Sitzungen:** Geht eine MOLE Teach's Special verloren, findet die Meldung jetzt ihre Fracht im Logbuch.
+- **Anleitung:** VariPuck S3 sind auch für einen 8-SCU-Container zu groß und werden von Hand eingetragen. Bisher standen VariPucks dort als Beispiel für den Umweg über den Container.
 
 ## [1.74.0] – 2026-12-15
 
