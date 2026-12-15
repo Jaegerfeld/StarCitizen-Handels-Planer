@@ -88,7 +88,7 @@ SZ_HTML = r"""
       <button type="button" class="btn" id="sz-reload" hidden>⟳ <span class="de">Neu einlesen</span><span class="en">Read again</span></button>
       <button type="button" class="btn" id="sz-remember" hidden>📌 <span class="de">Ordner merken …</span><span class="en">Remember folder …</span></button>
       <button type="button" class="btn" id="sz-kpick">💰 <span class="de">Kontostand-Datei laden …</span><span class="en">Load balance file …</span></button>
-      <a class="btn" id="sz-kdl" href="https://jaegerfeld.github.io/StarCitizen-Handels-Planer/SC_Kontostand_Rekorder.zip" download title="Windows: Einrichtung, Aufzeichnung, Speicherort-Wahl, Anleitung">⬇ <span class="de">Kontostand-Rekorder (Windows)</span><span class="en">Balance recorder (Windows)</span></a>
+      <a class="btn" id="sz-kdl" href="https://jaegerfeld.github.io/StarCitizen-Handels-Planer/SC_Kontostand_Rekorder.zip" download title="Windows: Einrichtung, Aufzeichnung, Speicherort-Wahl, Anleitung / Windows: setup, recording, choice of folder, guide">⬇ <span class="de">Kontostand-Rekorder (Windows)</span><span class="en">Balance recorder (Windows)</span></a>
       <input type="file" id="sz-input" webkitdirectory multiple hidden>
       <input type="file" id="sz-kinput" accept=".jsonl,.json" hidden>
       <span class="sz-stat" id="sz-stat" role="status"></span>

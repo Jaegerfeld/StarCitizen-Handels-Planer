@@ -2,6 +2,15 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.77.1] – 2026-12-15
+
+### Geändert
+- **Ruf auf Englisch:** Gilde „Local / personal boards“, Quellenzeile und einige Hinweise an Knöpfen waren in der englischen Ansicht noch deutsch.
+
+### Behoben
+- **Ruf: Gilden zählen richtig.** Eine Organisation galt schon als abgeglichen, wenn du sie nur aufgeklappt hast.
+- **Ruf: „Aufträge nach Rang“ ohne Doppelte.** 20 alte oder übersetzte Titel, etwa „Mining und MOLE“, standen neben dem aktuellen englischen. In deinen Logs erkennt der Planer sie weiter.
+
 ## [1.77.0] – 2026-12-15
 
 ### Hinzugefügt

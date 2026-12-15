@@ -382,7 +382,7 @@ const GUILDS=[
   {n:'Mercenary Guild', d:['Sicherheit, Kampf, Söldner','Security, combat, mercenary'], k:['northrock'], c:'var(--g-me)'},
   {n:'Bounty Hunter Guild', d:['Kopfgeldjagd','Bounty hunting'], k:['bounty'], c:'var(--g-bo)'},
   {n:'Academy of Science', d:['Forschung, Sammeln, Erkundung','Research, collecting, exploration'], k:['rayari'], c:'var(--g-ac)'},
-  {n:'Lokale / persönliche Boards', d:['Terminals außerhalb der Gildenhallen','Terminals outside the guild halls'], k:['wikelo','hockrow'], c:'var(--g-lo)'}];
+  {n:'Lokale / persönliche Boards', en:'Local / personal boards', d:['Terminals außerhalb der Gildenhallen','Terminals outside the guild halls'], k:['wikelo','hockrow'], c:'var(--g-lo)'}];
 const gCol=o=>(guildOf(o)||{c:'var(--g-no)'}).c;   // colour of an organisation's guild; grey without guild
 // Mission givers named in the guild list that the reputation table does not know (shown from the start).
 // Names as in the table (Covalex, Rayari Incorporated, Wikelo Emporium …) so that nobody appears twice.
@@ -682,12 +682,18 @@ async function pickedIni(f){const st=$r('stat'); if(!f) return;
   render(); st.textContent=T(`${n} Missionstexte gespeichert. Ein Klick auf einen Titel zeigt den Text.`,`${n} mission texts saved. A click on a title shows the text.`);}
 const pickBtn=(again)=>`<button type="button" class="btn" data-inipick>📄 ${again?T('Neu wählen …','Pick again …'):T('Sprachdatei wählen …','Pick language file …')}</button>`;
 savedGet().then(v=>{if(v&&v.map){SAVED=v; if(started) render();}});
+// Titles the table keeps only to recognise them in logs (translated or renamed): the game data have the same mission
+// (same description) under its current English title, so lists show that one alone.
+let OLDT=null;
+function superseded(){if(OLDT||!TAB) return OLDT||new Set(); const now=new Set(TAB.ctitles), keys=new Set();
+  for(const t of now) for(const e of TAB.missions[t]||[]) if(e[4]) keys.add(e[4]);
+  return OLDT=new Set(Object.keys(TAB.missions).filter(t=>!now.has(t)&&TAB.missions[t].every(e=>keys.has(e[4]))));}
 // Missions of one organisation from the table, grouped by minimum rank (XP threshold); null = no rank given.
 // nm: name of that rank from the game data [EN, DE], for thresholds the organisation's ladder does not have.
 // msc: ladder of the minimum rank when it is not the organisation's own one (Ling: transport); ps: ladder the
 // reputation goes to when no entry pays on the own ladder; pen: losses at other organisations (E5).
-function byRank(o){const m=new Map();
-  for(const [title,es] of Object.entries(TAB?TAB.missions:{})){const e=es.filter(x=>x[0]===o); if(!e.length) continue;
+function byRank(o){const m=new Map(), old=superseded();
+  for(const [title,es] of Object.entries(TAB?TAB.missions:{})){const e=es.filter(x=>x[0]===o); if(!e.length||old.has(title)) continue;
     const f=e.find(x=>x[3]!=null), min=f?f[3]:null, msc=f&&f[6]||'', k=min==null?'x':msc+'|'+min, nm=e.find(x=>x[3]===min&&x[5])?.[5]||null;
     if(!m.has(k)) m.set(k,{min,nm,msc,list:[]}); else if(nm&&!m.get(k).nm) m.get(k).nm=nm;
     const own=e.filter(x=>!x[7]), pe=own.length?own:e;
@@ -790,7 +796,7 @@ function renderSnap(d){const list=$r('list');
   const rows=d.o.slice().sort((a,b)=>b[7]-a[7]||a[0].localeCompare(b[0]));
   const groups=[...GUILDS.map(g=>({g,list:rows.filter(r=>guildOf(r[0])===g)})),{g:null,list:rows.filter(r=>!guildOf(r[0]))}].filter(x=>x.list.length);
   list.innerHTML=`<div class="rf-snap"><span>📱 ${T(`Stand vom PC · ${fmtT(d.t)} · nur ansehen`,`State from the PC · ${fmtT(d.t)} · view only`)}</span><button type="button" class="btn" data-snapend>${T('Ansicht beenden','End view')}</button></div>`
-    +(groups.length?groups.map(x=>`<details class="rf-guild" open style="--gc:${x.g?x.g.c:'var(--g-no)'}"><summary><h2>${esc(x.g?x.g.n:T('Keiner Gilde zugeordnet','No guild assigned'))}</h2><small>${x.list.length}</small></summary><div class="rf-cards">${x.list.map(card).join('')}</div></details>`).join('')
+    +(groups.length?groups.map(x=>`<details class="rf-guild" open style="--gc:${x.g?x.g.c:'var(--g-no)'}"><summary><h2>${esc(x.g?T(x.g.n,x.g.en||x.g.n):T('Keiner Gilde zugeordnet','No guild assigned'))}</h2><small>${x.list.length}</small></summary><div class="rf-cards">${x.list.map(card).join('')}</div></details>`).join('')
     :`<p class="rf-empty">${T('Im übertragenen Stand ist keine Organisation abgeglichen.','No organisation is aligned in the transferred state.')}</p>`);}
 
 /* ---------- rank badges ---------- */
@@ -881,7 +887,7 @@ function form(o,est,sc){sc=sc||''; const l=lad(o,sc), cur=est.cal?band(o,(est.lo
     <p class="rf-err" role="alert"></p></form>`;}
 function render(){const list=$r('list'), S=(typeof SZ!=='undefined'&&SZ.sessions)?SZ.sessions():[];
   const snapD=loadSnap(); RROOT().querySelector('#view-rep').classList.toggle('rf-snapmode',!!snapD); if(snapD){renderSnap(snapD); return;}
-  $r('src').textContent=TAB?T(`Ruf-Tabelle: ${Object.keys(TAB.missions).length} Missionstitel, Stand ${TAB.stand}. Quelle: ${TAB.quelle}.`,`Reputation table: ${Object.keys(TAB.missions).length} mission titles, as of ${TAB.stand}. Source: ${TAB.quelle}.`):T('Ruf-Tabelle fehlt in diesem Bau.','Reputation table missing in this build.');
+  $r('src').textContent=TAB?T(`Ruf-Tabelle: ${Object.keys(TAB.missions).length} Missionstitel, Stand ${TAB.stand}. Quelle: ${TAB.quelle}.`,`Reputation table: ${Object.keys(TAB.missions).length} mission titles, as of ${TAB.stand}. Source: ${TAB.quelle_en||TAB.quelle}.`):T('Ruf-Tabelle fehlt in diesem Bau.','Reputation table missing in this build.');
   $r('load').classList.toggle('pri',!S.length); textsBar(); if(textsOn()&&iniFile()) loadTexts().catch(()=>{});
   load();   // first, so that merges and conversions of the stored state can be reported below
   $r('stat').textContent=S.length?(SZ.status?SZ.status():''):'';
@@ -916,9 +922,9 @@ function render(){const list=$r('list'), S=(typeof SZ!=='undefined'&&SZ.sessions
   if(order==='next'){const [a,q]=split(rest); a.sort(byNext); html+=`<section class="rf-flat">${wrap(a)}${quiet(q)}</section>`;}
   else{const closed=gClosed();
     const groups=[...GUILDS.map(g=>({g,list:rest.filter(o=>guildOf(o)===g)})),{g:null,list:rest.filter(o=>!guildOf(o))}].filter(x=>x.list.length);
-    html+=`<div class="rf-guilds${mode==='list'?' list':''}">`+groups.map(x=>{const gn=x.g?x.g.n:'-', [a,q]=split(x.list); a.sort(byGuild);
+    html+=`<div class="rf-guilds${mode==='list'?' list':''}">`+groups.map(x=>{const gn=x.g?x.g.n:'-', [a,q]=split(x.list), nc=a.filter(has).length; a.sort(byGuild);
       const desc=x.g?T(x.g.d[0],x.g.d[1]):T('Im Testserver 5.0 noch keiner Gilde zugeordnet (geprüft 20.11.2026).','Not yet assigned to a guild on the 5.0 test server (checked 20 Nov 2026).');
-      return `<details class="rf-guild" style="--gc:${x.g?x.g.c:'var(--g-no)'};--n:${Math.min(Math.max(a.length,1),4)}" data-guild="${esc(gn)}"${closed.has(gn)?'':' open'}><summary title="${esc(desc)}"><h2>${esc(x.g?x.g.n:T('Keiner Gilde zugeordnet','No guild assigned'))}</h2><small>${x.list.length}${a.length<x.list.length?` · ${a.length} ${T('abgeglichen','aligned')}`:''}</small></summary>${wrap(a)}${quiet(q)}</details>`;}).join('')+'</div>';}
+      return `<details class="rf-guild" style="--gc:${x.g?x.g.c:'var(--g-no)'};--n:${Math.min(Math.max(a.length,1),4)}" data-guild="${esc(gn)}"${closed.has(gn)?'':' open'}><summary title="${esc(desc)}"><h2>${esc(x.g?T(x.g.n,x.g.en||x.g.n):T('Keiner Gilde zugeordnet','No guild assigned'))}</h2><small>${x.list.length}${nc<x.list.length?` · ${nc} ${T('abgeglichen','aligned')}`:''}</small></summary>${wrap(a)}${quiet(q)}</details>`;}).join('')+'</div>';}
   list.innerHTML=hint+(shown.length?html:`<p class="rf-empty">${T('Noch keine Organisation abgeglichen. Schalte „Ohne Abgleich ausblenden“ aus, um alle zu sehen.','No organisation aligned yet. Switch off “Hide not aligned” to see all.')}</p>`)
     +(hide&&nHidden?`<p class="rf-note">${T(`${nHidden} Organisationen ohne Abgleich ausgeblendet.`,`${nHidden} organisations without alignment hidden.`)}</p>`:'');
   if(OPEN){const f=RROOT().querySelector(`#view-rep [data-form="${CSS.escape(OPEN)}"] select`); if(f) f.focus();}}

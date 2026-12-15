@@ -183,7 +183,7 @@ def fill_header(html):
         The template with all kopfzeile.py / sc_design.py placeholders replaced.
     """
     b = kz.bi
-    refresh = ('<button class="btn fh-btn" id="refreshBtn" type="button" title="Neuesten täglich gebauten Datenstand von GitHub laden">'
+    refresh = ('<button class="btn fh-btn" id="refreshBtn" type="button" title="Neuesten täglich gebauten Datenstand von GitHub laden / Load the latest daily data build from GitHub">'
                f'🔄 {b("Neuesten Stand laden (GitHub)", "Load latest build (GitHub)")}</button>')
     head = kz.header_html(
         "handel",
@@ -433,7 +433,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
 <!--LB_HTML-->
   <footer>
-    <p><span class="de">Downloads: </span><span class="en">Downloads: </span><a href="SC_Waren_Handelsuebersicht.xlsx">Excel</a> · <a href="SC_Waren_Top_Handelsrouten.md">Routen (Markdown)</a> · <a href="data.json">data.json</a> <span class="de">(nur in der Online-Version)</span><span class="en">(online version only)</span></p>
+    <p><span class="de">Downloads: </span><span class="en">Downloads: </span><a href="SC_Waren_Handelsuebersicht.xlsx">Excel</a> · <a href="SC_Waren_Top_Handelsrouten.md"><span class="de">Routen</span><span class="en">Routes</span> (Markdown)</a> · <a href="data.json">data.json</a> <span class="de">(nur in der Online-Version)</span><span class="en">(online version only)</span></p>
     <p><span class="de">Marge/SCU = bester Verkaufs- − bester Kaufpreis, ohne Sprit, Zeit und Risiko. Preise sind community-gepflegt und teils Tage alt („Stand"). Illegale Waren nur an versteckten Konsolen; Scan = Verlust + CrimeStat.</span><span class="en">Margin/SCU = best sell − best buy price, excluding fuel, time and risk. Prices are community-maintained and may be days old ("as of"). Illegal goods only at hidden terminals; a scan means loss + CrimeStat.</span></p>
     <p><span class="de">Quellen: </span><span class="en">Sources: </span><a href="https://star-head.de" target="_blank" rel="noopener">star-head.de</a> · <a href="https://uexcorp.space" target="_blank" rel="noopener">UEX</a> · <a href="https://api.star-citizen.wiki" target="_blank" rel="noopener">Star Citizen Wiki API</a> · <span class="de">Spieldaten von Star Citizen</span><span class="en">Star Citizen game data</span> · <a href="https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/QUELLEN.md" target="_blank" rel="noopener"><span class="de">alle Quellen</span><span class="en">all sources</span></a> · <a href="https://github.com/Jaegerfeld/StarCitizen-Handels-Planer" target="_blank" rel="noopener">GitHub</a></p>
     <p><span class="de">This site is not endorsed by or affiliated with the Cloud Imperium or Roberts Space Industries group of companies. All game content and materials are copyright Cloud Imperium Rights LLC and Cloud Imperium Rights Ltd. Star Citizen®, Squadron 42®, Roberts Space Industries®, and Cloud Imperium® are registered trademarks of Cloud Imperium Rights LLC. All rights reserved. Alle Angaben ohne Gewähr.</span><span class="en">This site is not endorsed by or affiliated with the Cloud Imperium or Roberts Space Industries group of companies. All game content and materials are copyright Cloud Imperium Rights LLC and Cloud Imperium Rights Ltd. Star Citizen®, Squadron 42®, Roberts Space Industries®, and Cloud Imperium® are registered trademarks of Cloud Imperium Rights LLC. All rights reserved. No guarantee.</span></p>
