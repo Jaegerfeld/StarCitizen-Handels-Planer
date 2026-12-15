@@ -621,10 +621,10 @@ function renderBuy(){renderLoc('buy',D.bybuy,BUY_COLS,'bQ','bOrt','bSys');}
 /* ---------- Views / events ---------- */
 const VIEWS={routes:renderRoutes,wares:renderWares,sell:renderSell,buy:renderBuy,ledger:()=>LB.render(),sessions:()=>SZ.render(),gamelog:()=>GL.render(),rep:()=>RF.render()};
 // Switch to tab v and render it.
-function showView(v){document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.view===v));for(const k in VIEWS)$('#view-'+k).classList.toggle('hide',k!==v);VIEWS[v]();}
+function showView(v){document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.view===v));for(const k in VIEWS)$('#view-'+k)?.classList.toggle('hide',k!==v);VIEWS[v]();}
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
 // Re-render the visible view (after language or data changes).
-function rerenderAll(){for(const k in VIEWS)if(!$('#view-'+k).classList.contains('hide'))VIEWS[k]();}
+function rerenderAll(){for(const k in VIEWS){const el=$('#view-'+k);if(el&&!el.classList.contains('hide'))VIEWS[k]();}}
 // Filter inputs re-render their view, debounced by 130 ms.
 let deb=null;
 for(const [id,fn] of [['rQ',renderRoutes],['rKs',renderRoutes],['rVs',renderRoutes],['wQ',renderWares],['wTyp',renderWares],['wLeg',renderWares],['wKs',renderWares],['wVs',renderWares],['sQ',renderSell],['sOrt',renderSell],['sSys',renderSell],['bQ',renderBuy],['bOrt',renderBuy],['bSys',renderBuy]]){
