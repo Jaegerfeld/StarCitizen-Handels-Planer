@@ -2,6 +2,14 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.71.0] – 2026-12-15
+
+### Hinzugefügt
+- **Katalog: Waffenhalterungen und tauschbare Türme** (93 Einträge, „Schiffswaffen & Raketen“, Unterart „Waffenhalterung / Turm“), z. B. VariPuck S1 bis S7, feste Halterungen, PC2-Doppelhalterungen sowie Bug- und Kugeltürme der Hornet. Das Spiel führt sie als Türme, deshalb fehlten sie bisher. Sie lassen sich jetzt von Hand auswählen und kommen aus dem Log ins Inventar.
+- Türme ohne eigenen Namen („Remote Turret“, „Manned Turret“) bleiben draußen: Sie gehören fest zum Schiff.
+- Die Vorschläge beim Eintippen zählen jeden Namen nur einmal; bisher konnten viele gleichnamige Einträge andere verdrängen.
+- Die Halterungen der Größen 8 und 9 heißen im Spiel selbst „VariPuck S6“; der Katalog übernimmt das.
+
 ## [1.70.0] – 2026-12-15
 
 ### Hinzugefügt

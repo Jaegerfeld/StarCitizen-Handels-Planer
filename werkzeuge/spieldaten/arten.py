@@ -67,7 +67,8 @@ UNTERARTEN = {
     "Schild": "Shield", "Kühler": "Cooler", "Kraftwerk": "Power plant", "Quantenantrieb": "Quantum drive",
     "Quanten-Störer": "Quantum interdiction", "Radar": "Radar", "EMP": "EMP",
     "Bergungskopf / -modul": "Salvage head / module", "Bergbau-Laser": "Mining laser", "Komponente": "Component",
-    "Schiffswaffe": "Ship weapon", "Lauf": "Barrel", "Rakete": "Missile", "Torpedo": "Torpedo", "Ungelenkte Rakete": "Rocket",
+    "Schiffswaffe": "Ship weapon", "Lauf": "Barrel",
+    "Waffenhalterung / Turm": "Weapon mount / turret", "Rakete": "Missile", "Torpedo": "Torpedo", "Ungelenkte Rakete": "Rocket",
     "Rakete (Bodenfahrzeug)": "Missile (ground vehicle)", "Raketenhalterung": "Missile rack",
     "Gas / Treibstoff": "Gas / fuel", "Droge": "Drug", "Droge (Handstück)": "Drug (carried)",
     "Täuschkörper": "Countermeasure",
@@ -236,8 +237,8 @@ def _komponente(k: str, u: str) -> tuple[str, str]:
            "GroundVehicleMissile": "Rakete (Bodenfahrzeug)", "MissileRack": "Raketenhalterung"}
     if u in rak:
         return "9", rak[u]
-    if u == "Barrel":
-        return "9", "Lauf"
+    if u in ("Barrel", "Mount"):
+        return "9", {"Barrel": "Lauf", "Mount": "Waffenhalterung / Turm"}[u]
     if u == "Gun":
         sub = _tok(k, KOMP)
         if sub in ("Traktorstrahl", "Bergungskopf / -modul", "Bergbau-Laser"):
