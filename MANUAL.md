@@ -19,7 +19,7 @@ The Trade Planner shows you which commodity to buy where and where to sell it at
 
 - Click a column header to sort the table; a second click reverses the order.
 - If nothing matches the filters, **Reset filters** clears them.
-- **DE | EN** switches the language, **Light / Dark** the colour scheme.
+- **DE | EN** switches the language, **Light / Dark** the colour scheme. Until you choose one, the page follows your browser's language.
 - **What’s new?** shows the changes of the latest versions.
 - In the cargo ledger, **Undo** (or Ctrl+Z) reverts the last change.
 
