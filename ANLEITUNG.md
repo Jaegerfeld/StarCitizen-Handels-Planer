@@ -12,6 +12,7 @@ Der Handels-Planer zeigt dir, welche Ware du wo kaufst und wo du sie mit Gewinn 
 - **Nach Verkaufsort** und **Nach Kaufort:** je Ort, was du dort mit Gewinn verkaufen oder einladen kannst.
 - **Fracht-Logbuch:** welche Ware in welchen Containern an welcher Station oder auf welchem deiner Schiffe liegt, mit Lagerwert.
 - **Sitzungen:** liest die Spiel-Logs und zeigt je Sitzung Server (Shard), letzten Ort, letztes Schiff und ob das Spiel abgestürzt ist.
+- **Game.log:** zeigt den Inhalt der Spiel-Logs zum Durchsehen: suchen, nach Fehlern und Kategorie filtern, live mitlesen.
 - **Ruf:** schätzt deinen Ruf je Organisation als Balken zum nächsten Rang, nach einem Abgleich mit deinem mobiGlas.
 
 ### Häufige Handgriffe
@@ -139,6 +140,16 @@ Ziel: Du siehst je Organisation, wie weit du vom nächsten Rang entfernt bist.
 2. Wähle den Ordner `…\StarCitizen\LIVE` (oder `PTU`). Chrome fragt „Dateien hochladen?“; die Dateien bleiben trotzdem auf deinem Rechner.
 3. Oben steht die Karte **Zuletzt**, nach einem Absturz zusätzlich **Letzter Absturz**. Dort siehst du den Shard – mit dem Namen, den das Spiel beim Beitritt zeigt, falls er bekannt ist, darunter die ID –, Region, Server, **Letzter Ort** und **Letztes Schiff**.
 4. Ist der letzte Ort ein unterstrichener Name, öffnet ein Klick diesen Ort im Fracht-Logbuch. **kopieren** kopiert die Shard-ID.
+
+### Wie sehe ich selbst in das Game.log?
+
+1. Öffne den Reiter **Game.log**. Hast du den Log-Ordner schon im Reiter **Sitzungen** geladen, steht das neueste Log gleich da; sonst klick auf **Log-Ordner laden …**.
+2. Unter **Datei** wählst du das aktuelle Log oder eine Sicherung aus `logbackups`.
+3. Grenz ein: **Suchen** (ein Wort oder eine Wortfolge, Groß und klein egal), **Stufe** (nur Fehler) und **Kategorie** (der Name in spitzen Klammern, mit Anzahl der Zeilen). Daneben steht, wie viele Zeilen passen.
+4. Klick auf eine Zeile: Darunter steht sie in voller Länge. **Im Zusammenhang zeigen** hebt die Filter auf und zeigt die Zeilen davor und danach. **Zeile kopieren** legt sie in die Zwischenablage.
+5. **Live mitlesen** holt neue Zeilen alle 3 Sekunden, während du spielst. Das geht nur beim aktuellen Log und nur mit gemerktem Ordner (**Ordner merken …** im Reiter Sitzungen, Chrome und Edge).
+
+Die Uhrzeiten sind deine Ortszeit, im Log selbst steht Weltzeit (UTC). Das Log enthält deinen Spielernamen und Server-Adressen; denk daran, wenn du Zeilen weitergibst.
 
 ### Warum muss ich den Log-Ordner jedes Mal neu laden?
 

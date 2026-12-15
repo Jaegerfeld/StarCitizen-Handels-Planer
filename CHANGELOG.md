@@ -2,6 +2,14 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.70.0] – 2026-12-15
+
+### Hinzugefügt
+- **Reiter „Game.log“**: zeigt den Inhalt der Spiel-Logs, das aktuelle Game.log und alle Sicherungen aus `logbackups`. Er nutzt den Ordner, den du unter „Sitzungen“ gewählt hast.
+- Suche, Filter „Nur Fehler“ und nach Kategorie mit Zeilenzahl. Ein Klick zeigt die Zeile in voller Länge, **Im Zusammenhang zeigen** die Zeilen davor und danach.
+- **Live mitlesen** holt neue Zeilen alle 3 Sekunden (mit gemerktem Ordner, Chrome und Edge).
+- Die Logs bleiben auf deinem Rechner; die Seite sendet nichts.
+
 ## [1.69.0] – 2026-12-13
 
 ### Hinzugefügt

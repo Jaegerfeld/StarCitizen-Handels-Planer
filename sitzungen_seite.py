@@ -176,7 +176,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 // TKEY: the recognised trades for the cargo ledger (also in the cockpit, where the ledger runs in another area).
 const MAXF=25, CKEY='scha_sessions_cache_v11', MKEY='scha_messung_v1', TKEY='scha_logtrades_v1';
 const DIR_OK=typeof window.showDirectoryPicker==='function';
-let DIR=null, PERM=false, SESS=[], BUSY=false, SRC='', INI=null;
+let FILES=[], DIR=null, PERM=false, SESS=[], BUSY=false, SRC='', INI=null;
 // Balance file (kontostand.jsonl): rows, the remembered handle (Chrome/Edge) and whether it may be read.
 const KOK=typeof window.showOpenFilePicker==='function';
 let KROWS=null, KFILE=null, KPERM=false;
@@ -415,6 +415,7 @@ async function readFiles(files,label,once){if(BUSY) return; BUSY=true; SRC=label
   finally{BUSY=false;}}
 async function readFilesNow(files,label,once){
   const pick=files.sort((a,b)=>b.lastModified-a.lastModified).slice(0,MAXF), all=files.length;
+  FILES=files.slice();  // every log of the folder, for the Game.log tab
   if(!pick.length){stat(T(`⚠ Im Ordner „${label}“ liegen keine Game.log und kein logbackups-Ordner. Bitte den Ordner LIVE (oder PTU) wählen.`,`⚠ No Game.log or logbackups folder in “${label}”. Please choose the LIVE (or PTU) folder.`)); render(); loaded(); return;}
   // The new list replaces the shown one only at the end; a file that cannot be read is left out, not the whole list.
   const cache=cacheGet(), next=[]; let i=0, bad=0;
@@ -711,7 +712,7 @@ ROOT().querySelector('#view-sessions').addEventListener('click',async e=>{const 
   const l=e.target.closest('[data-loc]'); if(l&&typeof LB!=='undefined'&&LB.openLoc) LB.openLoc(l.dataset.loc);});
 let started=false;
 return {render(){if(!started){started=true; init();} else render();}, start(){if(!started){started=true; init();}},
-  sources, useDir, allow, kOwn, kFolder, folderFile:recFile, autoRead, _items:itemEvents,
+  files:()=>FILES, reload, sources, useDir, allow, kOwn, kFolder, folderFile:recFile, autoRead, _items:itemEvents,
   pick, sessions:()=>SESS, ini:()=>INI, iniNow, _setIni:f=>{INI=f;}, status:()=>$z('stat').textContent, _parse:parse, _placeOf:placeOf, _fromInput:filesFromInput, _read:readFiles, _shipName:shipName, _parseK:parseK, _acct:acct, _loadK:t=>{KROWS=parseK(t); render();}, _labels:()=>labels(), _publish:publishTrades, _bord:()=>{const s=SESS.find(x=>x.joins.length)||SESS[0]; publishBord(s); try{return JSON.parse(localStorage.getItem(BKEY)||'null');}catch(e){return null;}}, _boxDiff:boxDiff, _mess:()=>messData(), _load:(list)=>{SESS=list; render(); loaded();}};
 })();
 """
