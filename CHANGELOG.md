@@ -2,6 +2,15 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.75.0] – 2026-12-15
+
+### Hinzugefügt
+- **Flotte: Argo MOLE Teach's Special** lässt sich als Schiff wählen, mit 32 SCU wie die MOLE. UEX führt sie nicht als eigenes Schiff, deshalb fehlte sie bisher.
+
+### Behoben
+- **Sitzungen:** Geht eine MOLE Teach's Special verloren, findet die Meldung jetzt ihre Fracht im Logbuch.
+- **Anleitung:** VariPuck S3 sind auch für einen 8-SCU-Container zu groß und werden von Hand eingetragen. Bisher standen VariPucks dort als Beispiel für den Umweg über den Container.
+
 ## [1.74.0] – 2026-12-15
 
 ### Hinzugefügt

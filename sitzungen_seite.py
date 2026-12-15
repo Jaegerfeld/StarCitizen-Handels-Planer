@@ -640,7 +640,7 @@ function endTag(s){return s.ended==='crash'?`<span class="sz-end crash">⚠ ${T(
 const WHY={Collision:['Kollision','collision'],SelfDestruct:['Selbstzerstörung','self-destruct'],Combat:['Kampf','combat'],GameRules:['Spielregel','game rules']};
 // Ledger ships of the same model (all words of the log name in the model name, fewest extra words), with cargo on board.
 function ledgerShips(cls){const S=(typeof LB!=='undefined'&&LB.ships)?LB.ships():[], w=shipName(cls).toLowerCase().split(/\s+/);
-  const hit=S.map(s=>({s,m:String(s.m||'').toLowerCase().split(/\s+/)})).filter(x=>w.every(v=>x.m.includes(v)));
+  const hit=S.map(s=>({s,m:String(s.m||'').toLowerCase().split(/[\s']+/)})).filter(x=>w.every(v=>x.m.includes(v)));
   const best=Math.min(...hit.map(x=>x.m.length)); return hit.filter(x=>x.m.length===best).map(x=>x.s);}
 function lossHtml(s){if(!s.lost||!s.lost.length) return '';
   const rows=s.lost.map(l=>{const why=WHY[l.why]?T(WHY[l.why][0],WHY[l.why][1]):l.why, on=ledgerShips(l.cls).filter(x=>x.scu>0);

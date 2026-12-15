@@ -41,6 +41,7 @@ API = "https://api.uexcorp.space/2.0"
 UA = {"User-Agent": "sc-tools-handels-planer (github.com/Jaegerfeld)"}
 #: Hand-kept cargo corrections confirmed by game data and FleetYards.net (same file as in the ship purchase planner).
 GAME_CARGO = HERE / "laderaum_spiel.json"
+SPECIAL = HERE / "sonderfassungen.json"
 #: Local cache for ``--cache`` builds (gitignored).
 CACHE = HERE / "logbuch_cache.json"
 #: Published data of the Wikelo-Planer (built daily); its recipes name the ingredients.
@@ -237,6 +238,23 @@ def game_cargo() -> dict[int, int]:
     return {e["uex_id"]: e["scu"] for e in table.get("schiffe", [])}
 
 
+def special_editions(vehicles: list[dict]) -> list[dict]:
+    """UEX vehicles plus the special editions UEX does not list (``sonderfassungen.json``).
+
+    An edition is a copy of the ship it is built on, with its own id and name. If UEX lists it
+    one day, its record is left out, so that the id in stored fleets stays valid.
+
+    Args:
+        vehicles: UEX ``vehicles`` records.
+    """
+    eds = json.loads(SPECIAL.read_text(encoding="utf-8"))["schiffe"]
+    by = {v["id"]: v for v in vehicles}
+    own = {e["name_full"].lower() for e in eds}
+    return [v for v in vehicles if (v.get("name_full") or "").lower() not in own] + [
+        {**by[e["basis"]], "id": e["id"], "name": e["name"], "name_full": e["name_full"]}
+        for e in eds if e["basis"] in by]
+
+
 def ships(vehicles: list[dict], fixes: dict[int, int] | None = None) -> list[dict]:
     """Ships and vehicles with cargo space and their allowed container sizes.
 
@@ -304,5 +322,5 @@ def build(use_cache: bool = False) -> dict:
     """
     raw = load_raw(use_cache)
     return {"places": places(raw["terminals"]), "wares": wares(raw["commodities"]),
-            "ships": ships(raw["vehicles"], game_cargo()), "sizes": SIZES, "wikelo": wikelo_items(raw.get("wikelo")),
+            "ships": ships(special_editions(raw["vehicles"]), game_cargo()), "sizes": SIZES, "wikelo": wikelo_items(raw.get("wikelo")),
             "built": time.strftime("%d.%m.%Y")}
