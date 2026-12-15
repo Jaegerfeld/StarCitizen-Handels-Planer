@@ -2,6 +2,14 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.78.0] – 2026-12-15
+
+### Hinzugefügt
+- **Kontostand-Rekorder auf Englisch.** In der englischen Ansicht lädt der Knopf jetzt ein eigenes Paket, `SC_Balance_Recorder.zip`: englische Startdateien (`Set_up_telemetry.bat`, `Record_balance.bat` …), englische Meldungen im Fenster und eine englische Anleitung. Es schreibt in dieselben Dateien wie das deutsche Paket. Wer schon aufzeichnet, muss nichts umstellen.
+
+### Geändert
+- Die englische Anleitung `TELEMETRY.md` nennt die englischen Dateinamen und Meldungen.
+
 ## [1.77.1] – 2026-12-15
 
 ### Geändert

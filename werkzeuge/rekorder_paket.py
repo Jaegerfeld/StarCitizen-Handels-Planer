@@ -3,18 +3,20 @@
 # Repository:     https://github.com/Jaegerfeld/StarCitizen-Handels-Planer
 # KI-Unterstützung: Erstellt mit Unterstützung von Claude (Anthropic)
 # Erstellt:       30.11.2026
-# Geändert:       30.11.2026 (1.39.0: TELEMETRIE.md/TELEMETRY.md)
+# Geändert:       15.12.2026 (1.78.0: eigenes englisches Paket)
 # Lizenz:         BSD-3-Clause (siehe LICENSE)
 #
 # Fachliche Funktion:
 #   Baut das Download-Paket der Kontostand-Aufzeichnung (SC_Kontostand_Rekorder.zip):
 #   alles, was ein Spieler ohne Repo braucht, um den Telemetrie-Strom von Star
 #   Citizen mitzuschreiben – Einrichtung, Aufzeichnung, Speicherort-Wahl,
-#   Programm, Anleitung, ausführliche Beschreibung (DE/EN) und Lizenz in einem Ordner. Die Build-&-Deploy-Pipeline
-#   legt das Paket auf GitHub Pages; die Reiter „Sitzungen“ im Handels-Planer
-#   und im SC Cockpit verlinken es.
+#   Programm, Anleitung, ausführliche Beschreibung und Lizenz in einem Ordner.
+#   Dasselbe Programm gibt es als englisches Paket SC_Balance_Recorder.zip mit
+#   englischen Startdateien und Anleitungen. Die Build-&-Deploy-Pipeline legt
+#   beide Pakete auf GitHub Pages; die Reiter „Sitzungen“ im Handels-Planer
+#   und im SC Cockpit verlinken das Paket ihrer Sprache.
 # =============================================================================
-"""Build SC_Kontostand_Rekorder.zip, the download package of the balance recorder."""
+"""Build the download packages of the balance recorder: SC_Kontostand_Rekorder.zip (German), SC_Balance_Recorder.zip (English)."""
 from __future__ import annotations
 
 import sys
@@ -23,10 +25,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-NAME = "SC_Kontostand_Rekorder.zip"
-FOLDER = "SC-Kontostand-Rekorder"
 #: Package path -> source file. Batch files keep CRLF line ends for cmd.exe.
-FILES = {
+FILES_DE = {
     "Telemetrie_einrichten.bat": HERE / "Telemetrie_einrichten.bat",
     "Kontostand_aufzeichnen.bat": HERE / "Kontostand_aufzeichnen.bat",
     "Kontostand_Speicherort_waehlen.bat": HERE / "Kontostand_Speicherort_waehlen.bat",
@@ -34,9 +34,23 @@ FILES = {
     "kontostand_aufzeichnen.py": HERE / "kontostand_aufzeichnen.py",
     "README.md": HERE / "README.md",
     "TELEMETRIE.md": ROOT / "TELEMETRIE.md",
+    "LICENSE.txt": ROOT / "LICENSE",
+}
+FILES_EN = {
+    "Set_up_telemetry.bat": HERE / "Set_up_telemetry.bat",
+    "Record_balance.bat": HERE / "Record_balance.bat",
+    "Choose_folder.bat": HERE / "Choose_folder.bat",
+    "Autostart.bat": HERE / "Autostart.bat",
+    "kontostand_aufzeichnen.py": HERE / "kontostand_aufzeichnen.py",
+    "README.md": HERE / "README_recorder.en.md",
     "TELEMETRY.md": ROOT / "TELEMETRY.md",
     "LICENSE.txt": ROOT / "LICENSE",
 }
+#: Zip name, folder in the zip, files, name of the project in VERSION.txt.
+PACKAGES = (
+    ("SC_Kontostand_Rekorder.zip", "SC-Kontostand-Rekorder", FILES_DE, "Handels-Planer"),
+    ("SC_Balance_Recorder.zip", "SC-Balance-Recorder", FILES_EN, "Trade Planner"),
+)
 
 
 def _version() -> str:
@@ -45,24 +59,25 @@ def _version() -> str:
     return VERSION
 
 
-def build(out: Path) -> Path:
-    """Write the package to out (a folder or a .zip path) and return the zip path."""
-    target = out / NAME if out.suffix != ".zip" else out
+def build(out: Path, name: str, folder: str, files: dict[str, Path], project: str) -> Path:
+    """Write one package into the folder out and return the zip path."""
+    target = out / name
     target.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
-        for name, src in FILES.items():
+        for file, src in files.items():
             data = src.read_bytes()
-            if name.endswith(".bat"):
+            if file.endswith(".bat"):
                 data = data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
-            z.writestr(f"{FOLDER}/{name}", data)
-        z.writestr(f"{FOLDER}/VERSION.txt", f"Handels-Planer {_version()}\r\n")
+            z.writestr(f"{folder}/{file}", data)
+        z.writestr(f"{folder}/VERSION.txt", f"{project} {_version()}\r\n")
     return target
 
 
 def main(argv: list[str]) -> int:
     out = Path(argv[0]) if argv else ROOT
-    path = build(out)
-    print(f"Geschrieben: {path} ({path.stat().st_size // 1024} KB, {len(FILES) + 1} Dateien)")
+    for pack in PACKAGES:
+        path = build(out, *pack)
+        print(f"Geschrieben: {path} ({path.stat().st_size // 1024} KB, {len(pack[2]) + 1} Dateien)")
     return 0
 
 

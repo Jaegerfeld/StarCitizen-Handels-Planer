@@ -1,0 +1,51 @@
+@echo off
+rem Run once: sets up everything for the balance recorder (see README.md). English version of Telemetrie_einrichten.bat.
+rem 1. separate Python environment %USERPROFILE%\.venvs\sc-telemetrie, 2. grpcio in it,
+rem 3. turn on the telemetry of the game (user environment variable GRPC_CLIENT_SERVER_ENABLED=true).
+rem Installing Python and restarting the RSI Launcher stay manual; the window says how.
+chcp 65001 >nul
+title SC telemetry setup
+set "VENV=%USERPROFILE%\.venvs\sc-telemetrie"
+set "PY="
+py -3 --version >nul 2>&1 && set "PY=py -3"
+if not defined PY python --version >nul 2>&1 && set "PY=python"
+if not defined PY goto nopython
+
+echo [1/3] Python environment for the recorder: %VENV%
+if exist "%VENV%\Scripts\python.exe" (
+  echo       already there.
+) else (
+  %PY% -m venv "%VENV%" || goto failed
+  echo       created.
+)
+echo [2/3] Installing or updating grpcio ...
+"%VENV%\Scripts\python.exe" -m pip install --upgrade --quiet --disable-pip-version-check grpcio || goto failed
+echo       done.
+echo [3/3] Turning on the telemetry of the game (GRPC_CLIENT_SERVER_ENABLED=true) ...
+setx GRPC_CLIENT_SERVER_ENABLED true >nul || goto failed
+echo       turned on.
+echo.
+echo Done. Two things are left:
+echo   1. Quit the RSI Launcher from its icon in the notification area of the taskbar
+echo      (right-click, Quit) and start it again. Just closing its window is not enough.
+echo   2. Before you play, start Record_balance.bat and keep its window open.
+echo.
+pause
+exit /b 0
+
+:nopython
+echo Python is missing (looked for: py, python). Please install Python 3.10 or newer:
+echo   https://www.python.org/downloads/   - tick "Add python.exe to PATH" there
+echo   or in PowerShell:   winget install Python.Python.3.12
+echo Then start this file again.
+echo.
+pause
+exit /b 1
+
+:failed
+echo.
+echo Setup stopped. The message above says why.
+echo Without internet, grpcio cannot be downloaded.
+echo.
+pause
+exit /b 1

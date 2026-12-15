@@ -3,7 +3,7 @@
 # Repository:     https://github.com/Jaegerfeld/StarCitizen-Handels-Planer
 # KI-Unterstützung: Erstellt mit Unterstützung von Claude (Anthropic)
 # Erstellt:       29.11.2026
-# Geändert:       01.12.2026 (1.46.0: zustand.json, Autostart)
+# Geändert:       15.12.2026 (1.78.0: Fenster auf Englisch mit --sprache en)
 # Lizenz:         BSD-3-Clause (siehe LICENSE)
 #
 # Fachliche Funktion:
@@ -48,6 +48,11 @@
 #   jedem Start zeigt sie wieder auf den aktuellen Ordner (Umzug). Ändern mit
 #   Rekorder_Autostart.bat (--autostart fragen|an|aus).
 #
+#   Sprache (ab 1.78.0): --sprache de (Vorgabe) oder en für alle Meldungen im
+#   Fenster. Die Startdateien des englischen Pakets (Record_balance.bat usw.)
+#   setzen en. Dateinamen und Inhalt der beiden Datendateien sind in beiden
+#   Sprachen gleich, damit Handels-Planer und Cockpit sie lesen.
+#
 #   Datenschutz: geschrieben werden nur Uhrzeit, Kontostand, Schiffsklasse und
 #   die Felder des Live-Zustands. Kein Spielername, keine Objekt-Kennungen,
 #   kein Sitzname; das Programm sendet nichts nach außen.
@@ -91,8 +96,12 @@ STATE_KEEP = ((3, 2, 2), (3, 2, 4), (3, 2, 7), (3, 2, 8), (3, 2, 9), (4, 4), (4,
 #: Windows autostart folder of the user and the name of the entry this program writes there.
 STARTUP_DIR = Path(os.environ.get("APPDATA") or HOME) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup"
 STARTUP_NAME = "SC-Kontostand-Rekorder.bat"
-#: The batch file the autostart entry starts (it picks the right Python).
-RECORDER_BAT = Path(__file__).resolve().with_name("Kontostand_aufzeichnen.bat")
+#: Start files per language: [German package, English package].
+BAT_RECORD = ("Kontostand_aufzeichnen.bat", "Record_balance.bat")
+BAT_FOLDER = ("Kontostand_Speicherort_waehlen.bat", "Choose_folder.bat")
+BAT_AUTOSTART = ("Rekorder_Autostart.bat", "Autostart.bat")
+#: Language of the window, set by --sprache.
+LANG = "de"
 #: Usual install folders below a drive root; the one that contains LIVE wins.
 SC_SUBDIRS = (
     r"Program Files\Roberts Space Industries\StarCitizen",
@@ -102,6 +111,22 @@ SC_SUBDIRS = (
     r"StarCitizen",
     r"Games\StarCitizen",
 )
+
+
+def say(de: str, en: str) -> str:
+    """The text in the language of the window."""
+    return en if LANG == "en" else de
+
+
+def recorder_bat() -> Path:
+    """The batch file the autostart entry starts (it picks the right Python)."""
+    return Path(__file__).resolve().with_name(say(*BAT_RECORD))
+
+
+def money(n: int, sign: bool = False) -> str:
+    """1250000 as 1.250.000 (German) or 1,250,000 (English)."""
+    s = f"{n:+,}" if sign else f"{n:,}"
+    return say(s.replace(",", "."), s)
 
 
 def find_sc_dir(drives: list[str] | None = None) -> Path | None:
@@ -212,23 +237,28 @@ def default_target(sc_dir: Path | None, fallback: Path = FALLBACK_DIR) -> tuple[
     """Automatic target: next to LIVE if writable, else the fallback folder. Returns (file, why)."""
     if sc_dir is not None:
         if writable(sc_dir / "SC-Cockpit"):
-            return sc_dir / "SC-Cockpit" / FILE_NAME, "neben dem LIVE-Ordner von Star Citizen"
-        return fallback / FILE_NAME, f"{sc_dir} ist nicht beschreibbar, deshalb der Ausweichordner"
-    return fallback / FILE_NAME, "Star Citizen nicht gefunden, deshalb der Ausweichordner"
+            return sc_dir / "SC-Cockpit" / FILE_NAME, say("neben dem LIVE-Ordner von Star Citizen", "next to the LIVE folder of Star Citizen")
+        return fallback / FILE_NAME, say(
+            f"{sc_dir} ist nicht beschreibbar, deshalb der Ausweichordner",
+            f"{sc_dir} is not writable, so this is the fallback folder")
+    return fallback / FILE_NAME, say("Star Citizen nicht gefunden, deshalb der Ausweichordner",
+                                     "Star Citizen not found, so this is the fallback folder")
 
 
 def resolve(explicit: Path | None, config: Path | None = None, sc_dir: Path | None = None,
             search: bool = True, fallback: Path = FALLBACK_DIR) -> tuple[Path, str]:
     """Pick the target file by the rules in the header. Returns (file, why)."""
     if explicit is not None:
-        return explicit, "für diesen Lauf mit --datei angegeben"
+        return explicit, say("für diesen Lauf mit --datei angegeben", "given for this run with --file")
     chosen = load_choice(config)
     if chosen is not None and chosen.is_dir() and writable(chosen):
-        return chosen / FILE_NAME, "von dir gewählt"
+        return chosen / FILE_NAME, say("von dir gewählt", "chosen by you")
     target, why = default_target(sc_dir if sc_dir is not None or not search else find_sc_dir(), fallback)
     if chosen is not None:
-        why = (f"dein gewählter Ordner {chosen} fehlt oder ist nicht beschreibbar (Spiel umgezogen?), "
-               f"deshalb automatisch: {why}; neu wählen mit Kontostand_Speicherort_waehlen.bat")
+        why = say(f"dein gewählter Ordner {chosen} fehlt oder ist nicht beschreibbar (Spiel umgezogen?), "
+                  f"deshalb automatisch: {why}; neu wählen mit {BAT_FOLDER[0]}",
+                  f"your chosen folder {chosen} is missing or not writable (game moved?), "
+                  f"so picked automatically: {why}; choose again with {BAT_FOLDER[1]}")
     return target, why
 
 
@@ -251,30 +281,35 @@ def choose_folder(current: Path) -> int:
         import tkinter as tk
         from tkinter import filedialog
     except ImportError:
-        print("Ordnerauswahl nicht verfügbar (tkinter fehlt). Nimm stattdessen --datei.")
+        print(say("Ordnerauswahl nicht verfügbar (tkinter fehlt). Nimm stattdessen --datei.",
+                  "Folder picker not available (tkinter is missing). Use --file instead."))
         return 2
     root = tk.Tk()
     root.withdraw()
     root.attributes("-topmost", True)
     start = current.parent if current.parent.exists() else HOME
-    picked = filedialog.askdirectory(title="Speicherort für kontostand.jsonl wählen", initialdir=str(start))
+    picked = filedialog.askdirectory(
+        title=say("Speicherort für kontostand.jsonl wählen", "Choose the folder for kontostand.jsonl"),
+        initialdir=str(start))
     root.destroy()
     if not picked:
-        print(f"Abgebrochen. Der Speicherort bleibt: {current}")
+        print(say("Abgebrochen. Der Speicherort bleibt:", "Cancelled. The location stays:"), current)
         return 0
     folder = Path(picked)
     if not writable(folder):
-        print(f"In {folder} kann ich nicht schreiben. Der Speicherort bleibt: {current}")
+        print(say(f"In {folder} kann ich nicht schreiben. Der Speicherort bleibt: {current}",
+                  f"Cannot write to {folder}. The location stays: {current}"))
         return 1
     save_choice(folder)
     target = folder / FILE_NAME
     source = current if current.is_file() else OLD_FILE
     n = carry_over(source, target)
     if n:
-        print(f"Bisherige Einträge übernommen: {n} aus {source} → {target} (die alte Datei bleibt liegen).")
+        print(say(f"Bisherige Einträge übernommen: {n} aus {source} → {target} (die alte Datei bleibt liegen).",
+                  f"Entries carried over: {n} from {source} → {target} (the old file stays)."))
     save_last(target)
-    print(f"Gemerkt. Die Aufzeichnung schreibt ab jetzt nach: {target}")
-    print("Im Reiter „Sitzungen“ einmal diese Datei laden.")
+    print(say("Gemerkt. Die Aufzeichnung schreibt ab jetzt nach:", "Saved. From now on the recorder writes to:"), target)
+    print(say("Im Reiter „Sitzungen“ einmal diese Datei laden.", "Load this file once in the “Sessions” tab."))
     return 0
 
 
@@ -413,13 +448,15 @@ def startup_entry(folder: Path | None = None) -> Path:
 
 
 def autostart_on(folder: Path | None = None, bat: Path | None = None) -> Path:
-    """Write the autostart entry: start Kontostand_aufzeichnen.bat minimised from where it lies now."""
+    """Write the autostart entry: start the recorder minimised from where it lies now."""
     entry = startup_entry(folder)
     entry.parent.mkdir(parents=True, exist_ok=True)
-    bat = bat or RECORDER_BAT
-    entry.write_text("@echo off\r\nrem Angelegt von kontostand_aufzeichnen.py (SC Kontostand-Rekorder), "
-                     "abschalten mit Rekorder_Autostart.bat\r\nchcp 65001 >nul\r\n"
-                     f'start "SC Kontostand-Aufzeichnung" /min "{bat}"\r\n', encoding="utf-8")
+    bat = bat or recorder_bat()
+    note = say(f"Angelegt von kontostand_aufzeichnen.py (SC Kontostand-Rekorder), abschalten mit {BAT_AUTOSTART[0]}",
+               f"Created by kontostand_aufzeichnen.py (SC Balance Recorder), turn off with {BAT_AUTOSTART[1]}")
+    title = say("SC Kontostand-Aufzeichnung", "SC Balance Recorder")
+    entry.write_text(f'@echo off\r\nrem {note}\r\nchcp 65001 >nul\r\nstart "{title}" /min "{bat}"\r\n',
+                     encoding="utf-8", newline="")
     return entry
 
 
@@ -445,19 +482,21 @@ def autostart(mode: str, config: Path | None = None, folder: Path | None = None,
     if mode in ("an", "aus"):
         want = mode == "an"
     else:
-        state = "an" if cur else "aus" if cur is False else "noch nicht festgelegt"
+        state = say("an", "on") if cur else say("aus", "off") if cur is False else say("noch nicht festgelegt", "not set")
         try:
-            reply = ask(f"Soll die Aufzeichnung künftig automatisch mit Windows starten (minimiert)? "
-                        f"Derzeit: {state}. [j/N] ").strip().lower()
+            reply = ask(say(f"Soll die Aufzeichnung künftig automatisch mit Windows starten (minimiert)? "
+                            f"Derzeit: {state}. [j/N] ",
+                            f"Start the recorder with Windows from now on (minimised)? Currently: {state}. [y/N] ")).strip().lower()
         except EOFError:
             return cur
         want = reply in ("j", "ja", "y", "yes")
     if want:
         entry = autostart_on(folder)
-        print(f"Autostart an: {entry}")
+        print(say("Autostart an:", "Autostart on:"), entry)
     else:
         autostart_off(folder)
-        print("Autostart aus." + (" Ändern jederzeit mit Rekorder_Autostart.bat." if mode != "aus" else ""))
+        print(say("Autostart aus.", "Autostart off.") + (say(f" Ändern jederzeit mit {BAT_AUTOSTART[0]}.",
+              f" Change it any time with {BAT_AUTOSTART[1]}.") if mode != "aus" else ""))
     _save_config({"autostart": want}, config)
     return want
 
@@ -489,14 +528,16 @@ def record(path: Path, grpc) -> None:
             state_at = time.time()
         if not connected:  # mark the start only once data really arrives
             write_line(path, {"t": now(), "verbunden": True})
-            print("Verbunden – warte auf den Kontostand …")
+            print(say("Verbunden – warte auf den Kontostand …", "Connected – waiting for the balance …"))
             connected = True
         f = read_fields(raw, (F_AUEC, F_SHIP))
         auec = f.get(F_AUEC)
         if not isinstance(auec, int):
             if not warned and time.time() - since > WARN_AFTER:
-                print(f"Kontostand nicht gefunden (seit {WARN_AFTER} s). Im Menü oder Ladebildschirm "
-                      "ist das normal; im Universum heißt es: Ein Patch hat das Feld verschoben.")
+                print(say(f"Kontostand nicht gefunden (seit {WARN_AFTER} s). Im Menü oder Ladebildschirm "
+                          "ist das normal; im Universum heißt es: Ein Patch hat das Feld verschoben.",
+                          f"Balance not found (for {WARN_AFTER} s). That is normal in the menu or a loading "
+                          "screen; in the universe it means that a patch moved the field."))
                 warned = True
             continue
         since, warned = time.time(), False
@@ -506,21 +547,47 @@ def record(path: Path, grpc) -> None:
             if cur[1]:
                 row["schiff"] = cur[1]
             write_line(path, row)
-            diff = "" if last is None else f"  ({auec - last[0]:+,} aUEC)".replace(",", ".")
-            print(f"{time.strftime('%H:%M:%S')}  {auec:,} aUEC{diff}".replace(",", "."))
+            diff = "" if last is None else f"  ({money(auec - last[0], sign=True)} aUEC)"
+            print(f"{time.strftime('%H:%M:%S')}  {money(auec)} aUEC{diff}")
             last = cur
 
 
+def parse(argv: list[str]) -> argparse.Namespace:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--sprache", "--lang", choices=("de", "en"), default="de", help="Language of the window (de, en)")
+    ap.add_argument("--datei", "--file", type=Path, default=None, help="Target for this run only")
+    ap.add_argument("--waehlen", "--choose", action="store_true", help="Pick and remember the target folder")
+    ap.add_argument("--autostart", choices=("fragen", "an", "aus", "ask", "on", "off"), default=None,
+                    help="Start with Windows: ask again (fragen/ask) or set it (an/on, aus/off)")
+    a = ap.parse_args(argv)
+    a.autostart = {"ask": "fragen", "on": "an", "off": "aus"}.get(a.autostart, a.autostart)
+    return a
+
+
+def carry_history(target: Path) -> None:
+    """Bring the history to the target: the file from before 1.36 and the one written last, if it lies elsewhere."""
+    if adopt_old(target):
+        print(say(f"Bisherige Datei übernommen: {OLD_FILE} → {target} (die alte bleibt liegen).",
+                  f"Existing file carried over: {OLD_FILE} → {target} (the old one stays)."))
+        print(say("Im Reiter „Sitzungen“ einmal die neue Datei laden.", "Load the new file once in the “Sessions” tab."))
+    last = load_last()
+    n = carry_over(last, target) if last is not None else 0
+    if n:
+        print(say(f"Speicherort hat sich geändert: {n} Einträge aus {last} übernommen → {target} "
+                  "(die alte Datei bleibt liegen).",
+                  f"The location changed: {n} entries carried over from {last} → {target} (the old file stays)."))
+        print(say("Im Reiter „Sitzungen“ einmal „Andere Kontostand-Datei …“ und die neue Datei wählen.",
+                  "In the “Sessions” tab click “Other balance file …” once and pick the new file."))
+    save_last(target)
+
+
 def main(argv: list[str]) -> int:
+    global LANG
     for s in (sys.stdout, sys.stderr):  # cp1252 consoles: replace instead of crashing
         if hasattr(s, "reconfigure"):
             s.reconfigure(errors="replace")
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--datei", type=Path, default=None, help="Ziel nur für diesen Lauf")
-    ap.add_argument("--waehlen", action="store_true", help="Speicherort per Ordnerauswahl festlegen und merken")
-    ap.add_argument("--autostart", choices=("fragen", "an", "aus"), default=None,
-                    help="Autostart mit Windows neu festlegen (fragen) oder direkt an/aus schalten")
-    a = ap.parse_args(argv)
+    a = parse(argv)
+    LANG = a.sprache
     if a.autostart:
         autostart(a.autostart)
         return 0
@@ -529,41 +596,42 @@ def main(argv: list[str]) -> int:
         return choose_folder(target)
     if sys.stdin is not None and sys.stdin.isatty():
         autostart("erst")
-    if a.datei is None and adopt_old(target):
-        print(f"Bisherige Datei übernommen: {OLD_FILE} → {target} (die alte bleibt liegen).")
-        print("Im Reiter „Sitzungen“ einmal die neue Datei laden.")
     if a.datei is None:
-        last = load_last()
-        n = carry_over(last, target) if last is not None else 0
-        if n:
-            print(f"Speicherort hat sich geändert: {n} Einträge aus {last} übernommen → {target} (die alte Datei bleibt liegen).")
-            print("Im Reiter „Sitzungen“ einmal „Andere Kontostand-Datei …“ und die neue Datei wählen.")
-        save_last(target)
+        carry_history(target)
     try:
         import grpc
     except ImportError:
-        print("grpcio fehlt. Einmal installieren:  py -m pip install grpcio")
+        print(say("grpcio fehlt. Einmal installieren:", "grpcio is missing. Install it once:"), " py -m pip install grpcio")
         return 2
-    print(f"Kontostand-Aufzeichnung → {target}")
-    print(f"  ({why}; ändern mit Kontostand_Speicherort_waehlen.bat)")
-    print("Beenden mit Strg+C. Das Fenster darf offen bleiben, während du spielst.")
-    print("Warte auf das Spiel … (Telemetrie eingeschaltet? Siehe README.md neben diesem Programm)")
+    print(say("Kontostand-Aufzeichnung", "Balance recorder"), "→", target)
+    print(say(f"  ({why}; ändern mit {BAT_FOLDER[0]})", f"  ({why}; change it with {BAT_FOLDER[1]})"))
+    print(say("Beenden mit Strg+C. Das Fenster darf offen bleiben, während du spielst.",
+              "Stop with Ctrl+C. Keep this window open while you play."))
+    print(say("Warte auf das Spiel … (Telemetrie eingeschaltet? Siehe README.md neben diesem Programm)",
+              "Waiting for the game … (Telemetry turned on? See README.md next to this program)"))
+    return listen(target, grpc)
+
+
+def listen(target: Path, grpc) -> int:
+    """Record whenever the game runs, until Ctrl+C."""
     while True:
         try:
             record(target, grpc)
-            print("Spiel beendet oder Strom abgerissen – warte auf das Spiel …")
+            print(say("Spiel beendet oder Strom abgerissen – warte auf das Spiel …",
+                      "Game closed or stream lost – waiting for the game …"))
         except KeyboardInterrupt:
             write_state(target.with_name(STATE_NAME), {"verbunden": False})
-            print("\nBeendet.")
+            print(say("\nBeendet.", "\nStopped."))
             return 0
         except grpc.RpcError as e:
             if e.code() != grpc.StatusCode.UNAVAILABLE:
-                print(f"Telemetrie-Fehler: {e.code().name} – neuer Versuch in 10 s")
+                print(say(f"Telemetrie-Fehler: {e.code().name} – neuer Versuch in 10 s",
+                          f"Telemetry error: {e.code().name} – trying again in 10 s"))
         write_state(target.with_name(STATE_NAME), {"verbunden": False})
         try:
             time.sleep(10)
         except KeyboardInterrupt:
-            print("\nBeendet.")
+            print(say("\nBeendet.", "\nStopped."))
             return 0
 
 
