@@ -78,6 +78,11 @@ TYPES = {"WeaponPersonal": "waffe", "WeaponAttachment": "waffe",
 KARTEN_TYPES = {"RemovableChip", "Currency"}
 #: Containers a player carries (type Container also covers ore pods of ships, cargo racks and turrets: those stay out).
 BEHAELTER = {"carryable_2h_fl_05x05x05_inventory_argogeo", "carryable_2h_fl_05x05x05_destroyedinventory_boxextinventory"}
+#: Weapon mounts and exchangeable turrets (gimbals such as VariPuck, fixed mounts, nose and ball turrets): the game
+#: files them under its turret types, next to turrets that are part of a ship. Those only carry a general name.
+HALTER = {("Turret", "GunTurret"), ("Turret", "NoseMounted"), ("Turret", "BallTurret"), ("Turret", "CanardTurret"),
+          ("UtilityTurret", "GunTurret")}
+HALTER_NICHT = {"turret", "remote turret", "manned turret"}
 #: Hand weapons the game data give no name (their text key is missing in global.ini, 4.10.3): class name -> name.
 #: "Verdict LMG" follows from the game's own "Verdict \"Derivation\" LMG" (same class) and the RSI roadmap. The others
 #: have no known name, so they get a description marked "unnamed"; replace them once the game names them. A name
@@ -109,6 +114,19 @@ def ini(text: str) -> dict[str, str]:
             k, v = line.split("=", 1)
             out[k.lower().split(",")[0].lstrip("\ufeff")] = v
     return out
+
+
+def ist_halter(t: str, sub: str, name: str) -> bool:
+    """Is this a weapon mount or turret a player can take off and store? (type, sub-type, English name)"""
+    n = name.strip().lower()
+    return ((t, sub) in HALTER and n not in HALTER_NICHT) or (t == "TurretBase" and bool(re.search(r"mount|scanner", n)))
+
+
+def _halter_sort(items: list) -> list:
+    """Many mounts share one name (VariPuck S3: 14 classes, mostly for one ship). The choice by hand takes the first
+    one, so the general class (Mount_Gimbal_S3, the shortest name) comes first."""
+    halter = sorted((x for x in items if x[4] == "Mount"), key=lambda x: (x[5], len(x[0]), x[0].lower()))
+    return [x for x in items if x[4] != "Mount"] + halter
 
 
 def group_of(t: str, sub: str, cls: str = "") -> str | None:
@@ -216,19 +234,20 @@ def build(db, en: dict, de: dict) -> dict:
             continue
         t, sub = a.get("Type") or "", a.get("SubType") or ""
         cls = r["name"].split(".", 1)[1]
-        g = group_of(t, sub, cls)
+        e, gde = names((a.get("Localization") or {}).get("Name", ""))
+        halter = ist_halter(t, sub, e)
+        g = "komponente" if halter else group_of(t, sub, cls)
         if not g or SKIP_CLASS.search(cls):
             continue
-        e, gde = names((a.get("Localization") or {}).get("Name", ""))
         e = e or OHNE_NAMEN.get(cls.lower(), "")
         if not e or "PLACEHOLDER" in e.upper() or e.startswith("@") or cls.lower() in seen:
             continue
         seen.add(cls.lower())
         if t in KARTEN_TYPES:
             e = e.strip()
-        sub = sub_of(t, sub, cls)
+        sub = "Mount" if halter else sub_of(t, sub, cls)
         items.append([cls, e, gde, g, "" if sub == "UNDEFINED" else sub, a.get("Size") or 0, a.get("Grade") or 0])
-    items += _laeufe(recs, items)
+    items = _halter_sort(items + _laeufe(recs, items))
     bands = _bands(db, recs)
     default = max(bands.values(), key=lambda b: sum(1 for x in bands.values() if x == b)) if bands else []
     other, with_band = {}, []

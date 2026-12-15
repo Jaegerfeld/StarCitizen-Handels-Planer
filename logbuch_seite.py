@@ -661,14 +661,14 @@ const groupOf=x=>{const c=kItem(x.k); return c?c[3]:'frei';};
 // Suggestions while typing: the catalogue (40 best: name starts with the text first), else the old lists.
 function itemSuggest(q){if(!KAT||String(q||'').trim().length<2){itemLists(); return;}
   // Spaces, hyphens and other signs do not count ("adrenapen" finds "Adrena-Pen").
-  const nz=v=>String(v||'').toLowerCase().replace(/[^a-z0-9äöüß]/g,''), s=nz(q), hit=[], more=[]; if(!s){itemLists(); return;}
-  for(const x of KAT.items){const a=nz(x[1]), b=nz(x[2]);
-    if(a.startsWith(s)||b.startsWith(s)) hit.push(x); else if(a.includes(s)||b.includes(s)) more.push(x); if(hit.length>=40) break;}
+  const nz=v=>String(v||'').toLowerCase().replace(/[^a-z0-9äöüß]/g,''), s=nz(q), hit=[], more=[], seen=new Set(); if(!s){itemLists(); return;}
+  // Each name once (the game has 14 classes "VariPuck S3 Gimbal Mount"), so that they do not use up the 40 places.
+  for(const x of KAT.items){const a=nz(x[1]), b=nz(x[2]), st=a.startsWith(s)||b.startsWith(s), k=kName(x).toLowerCase();
+    if(!st&&!a.includes(s)&&!b.includes(s)||seen.has(k)) continue; seen.add(k); (st?hit:more).push(x); if(hit.length>=40) break;}
   // The exact name first, then shorter names (the plain item before its variants).
   const rank=x=>(nz(x[1])===s||nz(x[2])===s?0:1)*1000+Math.min(x[1].length,(x[2]||x[1]).length);
-  const list=hit.sort((u,v)=>rank(u)-rank(v)).concat(more).slice(0,40), seen=new Set();
-  $l('ilist').innerHTML=list.filter(x=>{const k=kName(x).toLowerCase(); if(seen.has(k)) return false; seen.add(k); return true;})
-    .map(x=>`<option value="${esc(kName(x))}">${esc(kMeta(x))}</option>`).join('');}
+  const list=hit.sort((u,v)=>rank(u)-rank(v)).concat(more).slice(0,40);
+  $l('ilist').innerHTML=list.map(x=>`<option value="${esc(kName(x))}">${esc(kMeta(x))}</option>`).join('');}
 // Quality: a resource with bands gets the bands to choose from, anything else free text (optional).
 function qualField(n,q){const x=kByName(n), bs=bandsOf(x);
   if(bs) return `<label class="lb-f lb-i-q">${T('Qualitätsband','Quality band')}<select id="lb-iq"><option value="">${T('– nicht angegeben –','– not given –')}</option>${bs.map(b=>`<option${bandTxt(b)===q?' selected':''}>${bandTxt(b)}</option>`).join('')}</select></label>`;
