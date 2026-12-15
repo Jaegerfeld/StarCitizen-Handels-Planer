@@ -12,7 +12,7 @@ The Trade Planner shows you which commodity to buy where and where to sell it at
 - **By sell location** and **By buy location:** per place, what you can sell or load there at a profit.
 - **Cargo ledger:** which commodity sits in which containers at which station or on which of your ships, with its value.
 - **Sessions:** reads the game logs and shows per session the server (shard), last place, last ship and whether the game crashed.
-- **Game.log:** shows the content of the game logs: search, filter by errors and category, follow live.
+- **Game.log:** shows the content of the game logs: search, filter by errors and category, follow live. **🎥 Streamer mode** hides server and names here and in the sessions.
 - **Reputation:** estimates your reputation per organisation as a bar to the next rank, after aligning it with your mobiGlas.
 
 ### Frequent actions
@@ -151,6 +151,15 @@ Goal: you see per organisation how far you are from the next rank.
 5. **Follow live** fetches new lines every 3 seconds while you play. This works for the current log only, and only with a remembered folder (**Remember folder …** in the Sessions tab, Chrome and Edge).
 
 Times are your local time; the log itself uses UTC. The log holds your player name and server addresses; keep that in mind when you pass lines on.
+
+### What does streamer mode hide?
+
+Click **🎥 Streamer mode** in **Sessions** or **Game.log**; the switch applies to both tabs. It replaces server address, shard, player names, PC and Windows name and ids with “hidden” or placeholders such as ‹name›. This also applies when you copy a line from the Game.log.
+
+- **Still visible:** region, last place, ship and balance.
+- **Names of other players** are recognised only where the log marks them as player names. Take a quick look before you show the Game.log on air.
+- **The files stay unchanged.** Anyone who gets your `Game.log` sees everything.
+- The choice applies per browser. Online, the trade planner and the cockpit share the switch.
 
 ### Why do I have to load the log folder every time?
 

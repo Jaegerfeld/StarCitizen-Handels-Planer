@@ -12,7 +12,7 @@ Der Handels-Planer zeigt dir, welche Ware du wo kaufst und wo du sie mit Gewinn 
 - **Nach Verkaufsort** und **Nach Kaufort:** je Ort, was du dort mit Gewinn verkaufen oder einladen kannst.
 - **Fracht-Logbuch:** welche Ware in welchen Containern an welcher Station oder auf welchem deiner Schiffe liegt, mit Lagerwert.
 - **Sitzungen:** liest die Spiel-Logs und zeigt je Sitzung Server (Shard), letzten Ort, letztes Schiff und ob das Spiel abgestürzt ist.
-- **Game.log:** zeigt den Inhalt der Spiel-Logs zum Durchsehen: suchen, nach Fehlern und Kategorie filtern, live mitlesen.
+- **Game.log:** zeigt den Inhalt der Spiel-Logs zum Durchsehen: suchen, nach Fehlern und Kategorie filtern, live mitlesen. **🎥 Streamer-Modus** verbirgt hier und in den Sitzungen Server und Namen.
 - **Ruf:** schätzt deinen Ruf je Organisation als Balken zum nächsten Rang, nach einem Abgleich mit deinem mobiGlas.
 
 ### Häufige Handgriffe
@@ -151,6 +151,15 @@ Ziel: Du siehst je Organisation, wie weit du vom nächsten Rang entfernt bist.
 5. **Live mitlesen** holt neue Zeilen alle 3 Sekunden, während du spielst. Das geht nur beim aktuellen Log und nur mit gemerktem Ordner (**Ordner merken …** im Reiter Sitzungen, Chrome und Edge).
 
 Die Uhrzeiten sind deine Ortszeit, im Log selbst steht Weltzeit (UTC). Das Log enthält deinen Spielernamen und Server-Adressen; denk daran, wenn du Zeilen weitergibst.
+
+### Was verbirgt der Streamer-Modus?
+
+Klick in **Sitzungen** oder **Game.log** auf **🎥 Streamer-Modus**; der Schalter gilt für beide Reiter. Er ersetzt Server-Adresse, Shard, Spielernamen, PC- und Windows-Namen sowie Kennungen durch „verborgen“ oder Platzhalter wie ‹Name›. Beim Kopieren einer Zeile aus dem Game.log gilt das auch.
+
+- **Sichtbar bleiben** Region, letzter Ort, Schiff und Kontostand.
+- **Namen anderer Spieler** erkennt der Modus nur dort, wo das Log sie als Spielernamen kennzeichnet. Sieh kurz nach, bevor du das Game.log auf Sendung zeigst.
+- **Die Dateien bleiben unverändert.** Wer dein `Game.log` bekommt, sieht alles.
+- Die Wahl gilt je Browser. Online teilen sich Handels-Planer und Cockpit den Schalter.
 
 ### Warum muss ich den Log-Ordner jedes Mal neu laden?
 
