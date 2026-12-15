@@ -543,6 +543,8 @@ def main(argv: list[str]) -> int:
         "stand": date.today().isoformat(),
         "quelle": f"Spieldaten {PATCH}{' ' + build_info if build_info else ''} (Aufträge, Ruf und Rangleitern aus "
                   f"Game2.dcb, Titel aus global.ini); Leiter je Organisation aus mobiGlas-Screenshots (21.11.2026)",
+        "quelle_en": f"game data {PATCH}{' ' + build_info if build_info else ''} (contracts, reputation and rank ladders "
+                     f"from Game2.dcb, titles from global.ini); ladder per organisation from mobiGlas screenshots (21 Nov 2026)",
         **table,
         "scopes": old.get("scopes", {}),
         "tiles0": old.get("tiles0", {}),
