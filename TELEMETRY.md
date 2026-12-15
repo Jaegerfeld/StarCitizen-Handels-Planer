@@ -1,6 +1,6 @@
 # Telemetry and Game.log – what we read, how to use it
 
-As of: Star Citizen LIVE 4.10.3, Trade Planner 1.55.3, SC Cockpit 0.31.0, 3 Dec 2026.
+As of: Star Citizen LIVE 4.10.3, Trade Planner 1.78.0, SC Cockpit 0.39.0, 15 Dec 2026.
 [Deutsche Fassung](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/TELEMETRIE.md)
 
 This guide explains which data the Trade Planner and the [SC Cockpit](https://jaegerfeld.github.io/sc-cockpit/) read from your game. It shows step by step how to set everything up and what each setting does. It keeps apart what we measured, what others document and what is only assumed.
@@ -78,30 +78,30 @@ The Game.log also contains your player name, your account and server addresses. 
 You need Windows and Python 3.10 or newer.
 
 1. **Check Python.** Open PowerShell and type `py --version`. If it shows 3.10 or higher, go on with step 2. Otherwise install Python from [python.org](https://www.python.org/downloads/) and tick "Add python.exe to PATH", or type `winget install Python.Python.3.12` in PowerShell.
-2. **Get the package.** Open the [Trade Planner](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/) or the [SC Cockpit](https://jaegerfeld.github.io/sc-cockpit/) (area **Pilot**), then the **Sessions** tab, and click **⬇ Balance recorder (Windows)**. Or download [SC_Kontostand_Rekorder.zip](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/SC_Kontostand_Rekorder.zip) directly.
-3. **Unzip.** Unzip the folder `SC-Kontostand-Rekorder` to a fixed place, for example under Documents. It holds four start files, the program, this guide and the licence.
-4. **Set up.** Double-click `Telemetrie_einrichten.bat`. The window works through three steps and reports each (in German):
+2. **Get the package.** Open the [Trade Planner](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/) or the [SC Cockpit](https://jaegerfeld.github.io/sc-cockpit/) (area **Pilot**), then the **Sessions** tab, and click **⬇ Balance recorder (Windows)**. Or download [SC_Balance_Recorder.zip](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/SC_Balance_Recorder.zip) directly.
+3. **Unzip.** Unzip the folder `SC-Balance-Recorder` to a fixed place, for example under Documents. It holds four start files, the program, this guide and the licence. The package `SC-Kontostand-Rekorder` is the same program with German start files and a German window; both write to the same files.
+4. **Set up.** Double-click `Set_up_telemetry.bat`. The window works through three steps and reports each:
    - `[1/3]` creates a separate Python environment in `%USERPROFILE%\.venvs\sc-telemetrie`. The rest of your Python stays untouched.
    - `[2/3]` installs the package `grpcio` there, which can read the data stream. This needs internet.
    - `[3/3]` turns the telemetry on: it sets the variable `GRPC_CLIENT_SERVER_ENABLED=true` for your Windows account.
 5. **Restart the launcher.** This is the step where it most often goes wrong. Only programs started afterwards see a new Windows variable. But the RSI Launcher keeps running in the background even when you close its window, and it is what starts the game. So: right-click the RSI icon in the notification area of the taskbar (bottom right, maybe behind the arrow), **Quit**, then start the launcher again. Restarting only the game is not enough.
 
-Running `Telemetrie_einrichten.bat` a second time does no harm. It reports the environment as "vorhanden" (present) and only updates `grpcio`.
+Running `Set_up_telemetry.bat` a second time does no harm. It reports the environment as "already there" and only updates `grpcio`.
 
 ### Part 2: Record every time you play
 
-1. Double-click `Kontostand_aufzeichnen.bat` **before or while** you play. The window first shows where it writes, for example:
+1. Double-click `Record_balance.bat` **before or while** you play. The window first shows where it writes, for example:
    ```
-   Kontostand-Aufzeichnung → C:\Program Files\Roberts Space Industries\StarCitizen\SC-Cockpit\kontostand.jsonl
-     (neben dem LIVE-Ordner von Star Citizen; ändern mit Kontostand_Speicherort_waehlen.bat)
-   Beenden mit Strg+C. Das Fenster darf offen bleiben, während du spielst.
-   Warte auf das Spiel … (Telemetrie eingeschaltet? Siehe README.md neben diesem Programm)
+   Balance recorder → C:\Program Files\Roberts Space Industries\StarCitizen\SC-Cockpit\kontostand.jsonl
+     (next to the LIVE folder of Star Citizen; change it with Choose_folder.bat)
+   Stop with Ctrl+C. Keep this window open while you play.
+   Waiting for the game … (Telemetry turned on? See README.md next to this program)
    ```
-   The program speaks German: "neben dem LIVE-Ordner" means next to the LIVE folder, "Warte auf das Spiel" means waiting for the game. If the brackets say "Ausweichordner" (fallback folder), the program did not find Star Citizen or was not allowed to write there.
-2. As soon as the game runs, "Verbunden – warte auf den Kontostand …" (connected, waiting for the balance) appears. In the universe a line follows for every change, for example:
+   If the brackets say "fallback folder", the program did not find Star Citizen or was not allowed to write there.
+2. As soon as the game runs, "Connected – waiting for the balance …" appears. In the universe a line follows for every change, for example:
    ```
-   19:42:10  1.250.000 aUEC
-   19:48:31  1.170.000 aUEC  (-80.000 aUEC)
+   19:42:10  1,250,000 aUEC
+   19:48:31  1,170,000 aUEC  (-80,000 aUEC)
    ```
 3. Keep the window open. If you quit the game or it crashes, the program simply waits for the next start and retries every 10 seconds. To stop it, press Ctrl+C or close the window.
 
@@ -143,7 +143,7 @@ This part only needs the Game.log, no recorder.
 
 | Setting | Effect | Undo |
 |---|---|---|
-| `GRPC_CLIENT_SERVER_ENABLED=true` (set by `Telemetrie_einrichten.bat`, valid up to 4.10) | The game opens the data stream on `127.0.0.1:2942`, for your own computer only. Programs on your computer can read it while the game runs. We have not measured whether the stream costs noticeable game performance; we noticed nothing in our test. | See [Turning it off and removing it](#turning-it-off-and-removing-it). |
+| `GRPC_CLIENT_SERVER_ENABLED=true` (set by `Set_up_telemetry.bat`, valid up to 4.10) | The game opens the data stream on `127.0.0.1:2942`, for your own computer only. Programs on your computer can read it while the game runs. We have not measured whether the stream costs noticeable game performance; we noticed nothing in our test. | See [Turning it off and removing it](#turning-it-off-and-removing-it). |
 | `server.game.telemetry.enabled = 1` in `user.cfg` (from 5.0, according to the GameGlass documentation) | Meant to replace the variable from 5.0. **Not checked by us**; 5.0 was not LIVE yet on 30 Nov 2026. | Delete the line. |
 
 ### Recorder
@@ -151,14 +151,14 @@ This part only needs the Game.log, no recorder.
 | Setting | Effect |
 |---|---|
 | Default location | A folder `SC-Cockpit` next to the LIVE folder, for example `C:\Program Files\Roberts Space Industries\StarCitizen\SC-Cockpit\`. The program looks for Star Citizen in the usual places on all drives. If it finds nothing or may not write there, it uses `%LOCALAPPDATA%\SC-Cockpit\`. |
-| `Kontostand_Speicherort_waehlen.bat` | Opens a folder picker. The choice is remembered (in `%APPDATA%\SC-Cockpit\rekorder.json`) and beats the default. If a file already exists at the old place, it is copied along. |
+| `Choose_folder.bat` | Opens a folder picker. The choice is remembered (in `%APPDATA%\SC-Cockpit\rekorder.json`) and beats the default. If a file already exists at the old place, it is copied along. |
 | Moving the game | The tool remembers the file it wrote last. If the target is elsewhere at the next start (new LIVE folder, other chosen folder), it carries the history into the new file once, sorted by time, and says so in its window. The old file stays. If the chosen folder is gone, it writes next to the LIVE folder it finds and tells you why. In the **Sessions** tab, then use “Other balance file …” and pick the new file; if the loaded file ends long before the newest session, the page points this out. |
-| `Kontostand_aufzeichnen.bat --datei D:\path\kontostand.jsonl` | Another location for this one run only, without changing the remembered choice. |
-| Autostart (from 1.46.0) | At the first start the window asks once whether the recording should start with Windows (minimised) [j/N]. On **j** it puts an entry into the Windows startup folder (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\SC-Kontostand-Rekorder.bat`). It starts `Kontostand_aufzeichnen.bat` minimised after you sign in; the window then waits for the game. On every start the entry points to the current folder again, also after you moved the recorder. The answer is kept in `rekorder.json`. |
-| `Rekorder_Autostart.bat` | Asks again and turns the autostart on or off. Without a question: `Kontostand_aufzeichnen.bat --autostart an` or `--autostart aus`. |
+| `Record_balance.bat --file D:\path\kontostand.jsonl` | Another location for this one run only, without changing the remembered choice. |
+| Autostart (from 1.46.0) | At the first start the window asks once whether the recording should start with Windows (minimised) [y/N]. On **y** it puts an entry into the Windows startup folder (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\SC-Kontostand-Rekorder.bat`). It starts `Record_balance.bat` minimised after you sign in; the window then waits for the game. On every start the entry points to the current folder again, also after you moved the recorder. The answer is kept in `rekorder.json`. |
+| `Autostart.bat` | Asks again and turns the autostart on or off. Without a question: `Record_balance.bat --autostart on` or `--autostart off`. |
 | Old file in `%USERPROFILE%\SC-Cockpit\` (up to version 1.35.0) | Copied once to the new place on first start. The old one stays. |
 
-The order is: `--datei`, then the chosen folder, then next to LIVE, then `%LOCALAPPDATA%`.
+The order is: `--file`, then the chosen folder, then next to LIVE, then `%LOCALAPPDATA%`.
 
 ### The file `kontostand.jsonl`
 
@@ -208,11 +208,11 @@ The ledger remembers what was taken over or dropped. Reading the same log again 
 
 | Message or sign | Meaning | Fix |
 |---|---|---|
-| The recorder keeps showing "Warte auf das Spiel …" although the game runs | The data stream is not on. | Quit the launcher from the notification area icon and start it again (tutorial part 1, step 5). Check that the variable is set: in PowerShell `[Environment]::GetEnvironmentVariable('GRPC_CLIENT_SERVER_ENABLED','User')` must show `true`. |
-| "Kontostand nicht gefunden (seit 60 s)" (balance not found) | Normal in the menu or a loading screen. In the universe it means: a patch moved the field. | Wait in the menu. If it stays in the universe, the program deliberately writes nothing. Then the field number in the program has to be updated. |
-| "grpcio fehlt" (grpcio missing) | The program runs without the environment set up. | Run `Telemetrie_einrichten.bat` again. |
-| "Python fehlt" (Python missing) during setup | Neither `py` nor `python` was found. | Install Python (part 1, step 1), then run `Telemetrie_einrichten.bat` again. We have not walked through this path ourselves. |
-| "Einrichtung abgebrochen" (setup aborted) | A step failed. The message above it gives the reason. | Usually there is no internet for `grpcio`. |
+| The recorder keeps showing "Waiting for the game …" although the game runs | The data stream is not on. | Quit the launcher from the notification area icon and start it again (tutorial part 1, step 5). Check that the variable is set: in PowerShell `[Environment]::GetEnvironmentVariable('GRPC_CLIENT_SERVER_ENABLED','User')` must show `true`. |
+| "Balance not found (for 60 s)" | Normal in the menu or a loading screen. In the universe it means: a patch moved the field. | Wait in the menu. If it stays in the universe, the program deliberately writes nothing. Then the field number in the program has to be updated. |
+| "grpcio is missing" | The program runs without the environment set up. | Run `Set_up_telemetry.bat` again. |
+| "Python is missing" during setup | Neither `py` nor `python` was found. | Install Python (part 1, step 1), then run `Set_up_telemetry.bat` again. We have not walked through this path ourselves. |
+| "Setup stopped" | A step failed. The message above it gives the reason. | Usually there is no internet for `grpcio`. |
 | Balance change without a label | No matching buy or sale in the loaded log. | Load the log folder again after the run. Insurance, fuel and rewards always stay unlabelled. |
 | "No balance recording for this session." | The recorder did not run in this session, or the loaded file is another one. | Let the recorder run next time and load the right file. |
 
@@ -233,7 +233,7 @@ We have not walked through these steps ourselves. They undo exactly what the set
    ```
    Then quit the launcher from the notification area icon again and restart it. We have not checked whether setting the variable to `false` is enough.
 2. **Remove the Python environment:** delete the folder `%USERPROFILE%\.venvs\sc-telemetrie`.
-3. **Autostart off:** run `Rekorder_Autostart.bat` and answer **n**, or delete `SC-Kontostand-Rekorder.bat` from the startup folder (Windows key + R, `shell:startup`).
+3. **Autostart off:** run `Autostart.bat` and answer **n**, or delete `SC-Kontostand-Rekorder.bat` from the startup folder (Windows key + R, `shell:startup`).
 4. **Remove the remembered location and autostart answer:** delete `%APPDATA%\SC-Cockpit\rekorder.json`.
 5. **Remove the recording:** delete `kontostand.jsonl` and `zustand.json` (location as above).
 6. **In the browser:** in the cargo ledger, **Turn off**. Discard a measurement with **Discard measurement**.
