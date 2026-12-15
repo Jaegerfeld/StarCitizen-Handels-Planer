@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.76.0] – 2026-12-15
+
+### Hinzugefügt
+- **Flotte: sechs weitere Teach's Specials** lassen sich als Schiff wählen: Aegis Reclaimer, C.O. Nomad, Drake Golem, Drake Vulture, MISC Fortune und MISC Starfarer. Der Laderaum ist der des jeweiligen Grundschiffs.
+
 ## [1.75.0] – 2026-12-15
 
 ### Hinzugefügt
