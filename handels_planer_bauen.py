@@ -41,6 +41,7 @@ import pathlib
 import sys
 from datetime import datetime, timezone
 
+import changelog_en as ce
 import gegenstand_preise as gp
 import handel_core as hc
 import kopfzeile as kz
@@ -197,8 +198,7 @@ def fill_header(html):
     html = html.replace("<!--FH_HEADER-->", head)
     html = html.replace("/*FH_CSS*/", kz.CSS + sd.CSS).replace("/*FH_JS*/", kz.JS + sd.JS)
     html = html.replace("<!--SD_FONTS-->", sd.FONTS)
-    return html.replace("<!--FH_DIALOG-->", kz.dialog_html("handel", VERSION) + "\n"
-                        + kz.changelog_script(HERE / "CHANGELOG.md"))
+    return html.replace("<!--FH_DIALOG-->", ce.whats_new("handel", VERSION, HERE))
 
 
 def write_katalog(src: pathlib.Path = KATALOG_JSON, out: pathlib.Path = OUT_KATALOG, use_cache: bool = False) -> bool:
