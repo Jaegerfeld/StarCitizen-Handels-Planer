@@ -97,6 +97,7 @@ STATE_KEEP = ((3, 2, 2), (3, 2, 4), (3, 2, 7), (3, 2, 8), (3, 2, 9), (4, 4), (4,
 STARTUP_DIR = Path(os.environ.get("APPDATA") or HOME) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup"
 STARTUP_NAME = "SC-Kontostand-Rekorder.bat"
 #: Start files per language: [German package, English package].
+BAT_SETUP = ("Telemetrie_einrichten.bat", "Set_up_telemetry.bat")
 BAT_RECORD = ("Kontostand_aufzeichnen.bat", "Record_balance.bat")
 BAT_FOLDER = ("Kontostand_Speicherort_waehlen.bat", "Choose_folder.bat")
 BAT_AUTOSTART = ("Rekorder_Autostart.bat", "Autostart.bat")
@@ -601,7 +602,8 @@ def main(argv: list[str]) -> int:
     try:
         import grpc
     except ImportError:
-        print(say("grpcio fehlt. Einmal installieren:", "grpcio is missing. Install it once:"), " py -m pip install grpcio")
+        print(say(f"Der Rekorder ist noch nicht eingerichtet (grpcio fehlt). Einmal {BAT_SETUP[0]} starten, danach diese Datei noch einmal.",
+                  f"The recorder is not set up yet (grpcio is missing). Run {BAT_SETUP[1]} once, then start this file again."))
         return 2
     print(say("Kontostand-Aufzeichnung", "Balance recorder"), "→", target)
     print(say(f"  ({why}; ändern mit {BAT_FOLDER[0]})", f"  ({why}; change it with {BAT_FOLDER[1]})"))

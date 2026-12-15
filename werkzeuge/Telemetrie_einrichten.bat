@@ -7,17 +7,26 @@ chcp 65001 >nul
 title SC Telemetrie einrichten
 set "VENV=%USERPROFILE%\.venvs\sc-telemetrie"
 set "PY="
-py -3 --version >nul 2>&1 && set "PY=py -3"
-if not defined PY python --version >nul 2>&1 && set "PY=python"
-if not defined PY goto nopython
+set "ALT="
+py -3 -c "import sys; sys.exit(sys.version_info<(3,10))" >nul 2>&1 && set "PY=py -3"
+if not defined PY python -c "import sys; sys.exit(sys.version_info<(3,10))" >nul 2>&1 && set "PY=python"
+if defined PY goto einrichten
+py -3 --version >nul 2>&1 && set "ALT=py -3"
+if not defined ALT python --version >nul 2>&1 && set "ALT=python"
+if defined ALT goto oldpython
+goto nopython
 
-echo [1/3] Python-Umgebung fuer die Aufzeichnung: %VENV%
-if exist "%VENV%\Scripts\python.exe" (
-  echo       vorhanden.
-) else (
-  %PY% -m venv "%VENV%" || goto fehler
-  echo       angelegt.
-)
+:einrichten
+
+echo [1/3] Python-Umgebung fuer die Aufzeichnung: "%VENV%"
+"%VENV%\Scripts\python.exe" -c "import sys; sys.exit(sys.version_info<(3,10))" >nul 2>&1 && goto vorhanden
+rem Fehlt, ist defekt (ihr Python wurde entfernt) oder zu alt: neu anlegen. Der Ordner gehoert nur dem Rekorder.
+%PY% -m venv --clear "%VENV%" || goto fehler
+echo       angelegt.
+goto paket
+:vorhanden
+echo       vorhanden.
+:paket
 echo [2/3] grpcio installieren oder aktualisieren ...
 "%VENV%\Scripts\python.exe" -m pip install --upgrade --quiet --disable-pip-version-check grpcio || goto fehler
 echo       fertig.
@@ -33,8 +42,15 @@ echo.
 pause
 exit /b 0
 
+:oldpython
+echo Dieses Python ist zu alt, der Rekorder braucht 3.10 oder neuer. Gefunden:
+%ALT% --version
+echo Bitte ein neueres installieren, das alte darf bleiben:
+goto woher
+
 :nopython
 echo Python fehlt (gesucht: py, python). Bitte Python 3.10 oder neuer installieren:
+:woher
 echo   https://www.python.org/downloads/   - dabei "Add python.exe to PATH" anhaken
 echo   oder in PowerShell:   winget install Python.Python.3.12
 echo Danach diese Datei noch einmal starten.

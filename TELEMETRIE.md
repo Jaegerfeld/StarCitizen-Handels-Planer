@@ -210,8 +210,9 @@ Das Logbuch merkt sich, was übernommen oder verworfen wurde. Liest du denselben
 |---|---|---|
 | Der Rekorder zeigt dauerhaft „Warte auf das Spiel …“, obwohl das Spiel läuft | Der Datenstrom ist nicht an. | Launcher über das Infobereich-Symbol beenden und neu starten (Tutorial Teil 1, Schritt 5). Prüfen, ob die Variable gesetzt ist: in PowerShell `[Environment]::GetEnvironmentVariable('GRPC_CLIENT_SERVER_ENABLED','User')` muss `true` zeigen. |
 | „Kontostand nicht gefunden (seit 60 s)“ | Im Menü oder Ladebildschirm ist das normal. Im Universum heißt es: Ein Patch hat das Feld verschoben. | Im Menü abwarten. Bleibt es im Universum, schreibt das Programm absichtlich nichts. Dann muss die Feldnummer im Programm nachgezogen werden. |
-| „grpcio fehlt“ | Das Programm läuft ohne die eingerichtete Umgebung. | `Telemetrie_einrichten.bat` noch einmal starten. |
+| „Der Rekorder ist noch nicht eingerichtet“ | Das Programm läuft ohne die eingerichtete Umgebung: Python oder das Paket `grpcio` fehlt. | Nennt das Fenster Python, erst Python installieren (Teil 1, Schritt 1). Dann `Telemetrie_einrichten.bat` starten. |
 | „Python fehlt“ beim Einrichten | Weder `py` noch `python` gefunden. | Python installieren (Teil 1, Schritt 1), danach `Telemetrie_einrichten.bat` erneut starten. Diesen Weg haben wir nicht selbst durchgespielt. |
+| „Dieses Python ist zu alt“ beim Einrichten | Das gefundene Python ist älter als 3.10. | Ein neueres Python installieren, das alte darf bleiben. Danach `Telemetrie_einrichten.bat` erneut starten. |
 | „Einrichtung abgebrochen“ | Ein Schritt ist fehlgeschlagen. Die Meldung darüber nennt den Grund. | Meist fehlt Internet für `grpcio`. |
 | Kontoänderung ohne Beschriftung | Kein passender Kauf oder Verkauf im geladenen Log. | Log-Ordner nach der Fahrt neu laden. Versicherung, Tanken und Prämien bleiben immer ohne Beschriftung. |
 | „Für diese Sitzung gibt es keine Kontostand-Aufzeichnung.“ | Der Rekorder lief in dieser Sitzung nicht, oder die geladene Datei ist eine andere. | Den Rekorder beim nächsten Mal mitlaufen lassen und die richtige Datei laden. |

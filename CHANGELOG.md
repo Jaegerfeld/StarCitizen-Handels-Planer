@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.80.2] – 2026-12-16
+
+### Behoben
+- **Kontostand-Rekorder ohne Python.** Fehlt Python oder ist es älter als 3.10, sagen alle Startdateien jetzt, was zu tun ist. Bisher kam beim Aufzeichnen nur eine unverständliche Windows-Meldung.
+- **Einrichtung prüft die Python-Version.** Ein zu altes Python wird genannt. Eine defekte oder zu alte Umgebung des Rekorders legt die Einrichtung neu an.
+
 ## [1.80.1] – 2026-12-15
 
 ### Geändert

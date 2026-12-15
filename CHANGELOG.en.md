@@ -2,6 +2,12 @@
 
 All notable changes to this project. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), versions follow [SemVer](https://semver.org/). German version: [CHANGELOG.md](CHANGELOG.md).
 
+## [1.80.2] – 2026-12-16
+
+### Fixed
+- **Balance recorder without Python.** If Python is missing or older than 3.10, all start files now say what to do. Until now recording only showed a Windows message that was hard to understand.
+- **Setup checks the Python version.** A Python that is too old is named. The setup creates a broken or outdated environment of the recorder anew.
+
 ## [1.80.1] – 2026-12-15
 
 ### Changed
