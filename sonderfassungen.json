@@ -1,0 +1,7 @@
+{
+  "_hinweis": "Sonderfassungen von Schiffen, die UEX nicht als eigenes Schiff führt. id: eigene Kennnummer für die gemeinsame Flotte (ab 900000, nie ändern: sie steht in gespeicherten Flotten); basis: UEX-Nummer des baugleichen Schiffs, von dem Laderaum und Containergrößen kommen. Von Hand gepflegt. Die Datei liegt byte-gleich in StarCitizen-Handels-Planer und StarCitizen-Schiffskauf-Planer.",
+  "schiffe": [
+    {"id": 900001, "basis": 122, "name": "MOLE Teach's Special", "name_full": "Argo MOLE Teach's Special", "klasse": "ARGO_MOLE_Teach",
+     "beleg": "Spieldaten 4.10.3 (vehicle_NameARGO_Mole_Teach); api.star-citizen.wiki mole-teachs-special: Rumpf, Steckplätze und 32 SCU wie MOLE, andere Mining-Laser ab Werk"}
+  ]
+}
