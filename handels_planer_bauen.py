@@ -47,6 +47,7 @@ import kopfzeile as kz
 import logbuch_daten as lb
 import sc_design as sd
 from flotte import FLOTTE_JS
+from gamelog_seite import GL_CSS, GL_HTML, GL_JS, GL_TAB
 from handy_seite import HY_CSS, HY_HTML, HY_JS
 from logbuch_seite import LB_CSS, LB_HTML, LB_JS, LB_TAB
 from ruf_seite import RF_CSS, RF_HTML, RF_JS, RF_TAB
@@ -253,11 +254,11 @@ def main(argv):
     ruf_path = HERE / "ruf_tabelle.json"
     ruf_json = ruf_path.read_text(encoding="utf-8").replace("</", "<\\/") if ruf_path.exists() else "null"
     html = (html.replace("/*LB_CSS*/", LB_CSS).replace("<!--LB_TAB-->\n", LB_TAB)
-                .replace("<!--LB_HTML-->", LB_HTML + SZ_HTML + RF_HTML + HY_HTML)
-                .replace("/*LB_JS*/", FLOTTE_JS + LB_JS.replace("/*__LB__*/null", lb_json) + SZ_JS
+                .replace("<!--LB_HTML-->", LB_HTML + SZ_HTML + GL_HTML + RF_HTML + HY_HTML)
+                .replace("/*LB_JS*/", FLOTTE_JS + LB_JS.replace("/*__LB__*/null", lb_json) + SZ_JS + GL_JS
                          + RF_JS.replace("/*__RUF__*/null", ruf_json)
                          + HY_JS.replace("__ONLINE__", DATA_URL.rsplit("/", 1)[0] + "/")))
-    html = html.replace("/*SZ_CSS*/", SZ_CSS + RF_CSS + HY_CSS).replace("<!--SZ_TAB-->\n", SZ_TAB + RF_TAB)
+    html = html.replace("/*SZ_CSS*/", SZ_CSS + GL_CSS + RF_CSS + HY_CSS).replace("<!--SZ_TAB-->\n", SZ_TAB + GL_TAB + RF_TAB)
     html = html.replace("/*__DATA__*/{}", payload).replace("__DATA_URL__", DATA_URL)
     OUT_HTML.write_text(html, encoding="utf-8")
     OUT_JSON.write_text(payload, encoding="utf-8")
@@ -618,12 +619,12 @@ function renderBuy(){renderLoc('buy',D.bybuy,BUY_COLS,'bQ','bOrt','bSys');}
 
 /*LB_JS*/
 /* ---------- Views / events ---------- */
-const VIEWS={routes:renderRoutes,wares:renderWares,sell:renderSell,buy:renderBuy,ledger:()=>LB.render(),sessions:()=>SZ.render(),rep:()=>RF.render()};
+const VIEWS={routes:renderRoutes,wares:renderWares,sell:renderSell,buy:renderBuy,ledger:()=>LB.render(),sessions:()=>SZ.render(),gamelog:()=>GL.render(),rep:()=>RF.render()};
 // Switch to tab v and render it.
-function showView(v){document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.view===v));for(const k in VIEWS)$('#view-'+k).classList.toggle('hide',k!==v);VIEWS[v]();}
+function showView(v){document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.view===v));for(const k in VIEWS)$('#view-'+k)?.classList.toggle('hide',k!==v);VIEWS[v]();}
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
 // Re-render the visible view (after language or data changes).
-function rerenderAll(){for(const k in VIEWS)if(!$('#view-'+k).classList.contains('hide'))VIEWS[k]();}
+function rerenderAll(){for(const k in VIEWS){const el=$('#view-'+k);if(el&&!el.classList.contains('hide'))VIEWS[k]();}}
 // Filter inputs re-render their view, debounced by 130 ms.
 let deb=null;
 for(const [id,fn] of [['rQ',renderRoutes],['rKs',renderRoutes],['rVs',renderRoutes],['wQ',renderWares],['wTyp',renderWares],['wLeg',renderWares],['wKs',renderWares],['wVs',renderWares],['sQ',renderSell],['sOrt',renderSell],['sSys',renderSell],['bQ',renderBuy],['bOrt',renderBuy],['bSys',renderBuy]]){

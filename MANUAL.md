@@ -12,6 +12,7 @@ The Trade Planner shows you which commodity to buy where and where to sell it at
 - **By sell location** and **By buy location:** per place, what you can sell or load there at a profit.
 - **Cargo ledger:** which commodity sits in which containers at which station or on which of your ships, with its value.
 - **Sessions:** reads the game logs and shows per session the server (shard), last place, last ship and whether the game crashed.
+- **Game.log:** shows the content of the game logs: search, filter by errors and category, follow live.
 - **Reputation:** estimates your reputation per organisation as a bar to the next rank, after aligning it with your mobiGlas.
 
 ### Frequent actions
@@ -139,6 +140,16 @@ Goal: you see per organisation how far you are from the next rank.
 2. Choose the folder `…\StarCitizen\LIVE` (or `PTU`). Chrome asks "Upload files?"; the files still stay on your computer.
 3. At the top you see the card **Last time**, and after a crash also **Last crash**. It shows the shard – with the name the game shows when joining, if known, and the id below –, region, server, **Last place** and **Last ship**.
 4. If the last place is an underlined name, a click opens that place in the cargo ledger. **copy** copies the shard id.
+
+### How do I look into the Game.log myself?
+
+1. Open the **Game.log** tab. If you already loaded the log folder in the **Sessions** tab, the newest log is there at once; otherwise click **Load log folder …**.
+2. Under **File** you choose the current log or a copy from `logbackups`.
+3. Narrow it down: **Search** (a word or phrase, upper and lower case do not matter), **Level** (errors only) and **Category** (the name in angle brackets, with the number of lines). Next to it you see how many lines match.
+4. Click a line: it appears in full below. **Show in context** clears the filters and shows the lines before and after. **Copy line** puts it on the clipboard.
+5. **Follow live** fetches new lines every 3 seconds while you play. This works for the current log only, and only with a remembered folder (**Remember folder …** in the Sessions tab, Chrome and Edge).
+
+Times are your local time; the log itself uses UTC. The log holds your player name and server addresses; keep that in mind when you pass lines on.
 
 ### Why do I have to load the log folder every time?
 
