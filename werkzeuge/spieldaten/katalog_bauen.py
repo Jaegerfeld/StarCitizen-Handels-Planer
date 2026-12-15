@@ -83,6 +83,10 @@ BEHAELTER = {"carryable_2h_fl_05x05x05_inventory_argogeo", "carryable_2h_fl_05x0
 HALTER = {("Turret", "GunTurret"), ("Turret", "NoseMounted"), ("Turret", "BallTurret"), ("Turret", "CanardTurret"),
           ("UtilityTurret", "GunTurret")}
 HALTER_NICHT = {"turret", "remote turret", "manned turret"}
+#: Other exchangeable ship parts: item type -> sub-type shown. Flight blades are filed as flight controllers; those
+#: with the plain name "Flight Blade" are the fixed controller of a ship and stay out (TEILE_NICHT).
+TEILE = {"FlightController": "FlightBlade", "Bomb": "Bomb", "BombLauncher": "BombRack", "Module": "ShipModule"}
+TEILE_NICHT = {"flight blade"}
 #: Hand weapons the game data give no name (their text key is missing in global.ini, 4.10.3): class name -> name.
 #: "Verdict LMG" follows from the game's own "Verdict \"Derivation\" LMG" (same class) and the RSI roadmap. The others
 #: have no known name, so they get a description marked "unnamed"; replace them once the game names them. A name
@@ -102,7 +106,7 @@ OHNE_NAMEN = {
 MISC = {"Harvestable", "Utility", "Personal", "Trophy", "Junk", "Consumable", "Mission", "Flair_Wall_Picture",
         "Flair_Static", "Magazine", "UNDEFINED"}
 #: Class names that are test, template or AI items.
-SKIP_CLASS = re.compile(r"(?i)(_test\b|test_|_template|_ai_|^ai_|_npc\b|_dummy|_unmanned|_fake|placeholder)")
+SKIP_CLASS = re.compile(r"(?i)(_test\b|test_|_template|_ai_|^ai_|_npc\b|_dummy|_unmanned|_fake|placeholder|_temp_)")
 #: Resource types that are no goods (placeholders, ship-system resources).
 SKIP_RES = {"EvidenceBox", "VIPCryopod", "Vlk_Limpet", "Electricity", "cold", "hot"}
 
@@ -122,11 +126,19 @@ def ist_halter(t: str, sub: str, name: str) -> bool:
     return ((t, sub) in HALTER and n not in HALTER_NICHT) or (t == "TurretBase" and bool(re.search(r"mount|scanner", n)))
 
 
-def _halter_sort(items: list) -> list:
-    """Many mounts share one name (VariPuck S3: 14 classes, mostly for one ship). The choice by hand takes the first
-    one, so the general class (Mount_Gimbal_S3, the shortest name) comes first."""
-    halter = sorted((x for x in items if x[4] == "Mount"), key=lambda x: (x[5], len(x[0]), x[0].lower()))
-    return [x for x in items if x[4] != "Mount"] + halter
+def teil_sub(t: str, sub: str, name: str) -> str:
+    """Sub-type to show for a mount or another exchangeable ship part, '' if it is none. (type, sub-type, name)"""
+    if ist_halter(t, sub, name):
+        return "Mount"
+    return "" if name.strip().lower() in TEILE_NICHT else TEILE.get(t, "")
+
+
+def _teile_sort(items: list) -> list:
+    """Many ship parts share one name (VariPuck S3: 14 classes, mostly for one ship). The choice by hand takes the
+    first one, so the general class (Mount_Gimbal_S3, the shortest name) comes first."""
+    subs = {"Mount", *TEILE.values()}
+    teile = sorted((x for x in items if x[4] in subs), key=lambda x: (x[5], len(x[0]), x[0].lower()))
+    return [x for x in items if x[4] not in subs] + teile
 
 
 def group_of(t: str, sub: str, cls: str = "") -> str | None:
@@ -235,19 +247,19 @@ def build(db, en: dict, de: dict) -> dict:
         t, sub = a.get("Type") or "", a.get("SubType") or ""
         cls = r["name"].split(".", 1)[1]
         e, gde = names((a.get("Localization") or {}).get("Name", ""))
-        halter = ist_halter(t, sub, e)
-        g = "komponente" if halter else group_of(t, sub, cls)
+        teil = teil_sub(t, sub, e)
+        g = "komponente" if teil else group_of(t, sub, cls)
         if not g or SKIP_CLASS.search(cls):
             continue
         e = e or OHNE_NAMEN.get(cls.lower(), "")
         if not e or "PLACEHOLDER" in e.upper() or e.startswith("@") or cls.lower() in seen:
             continue
         seen.add(cls.lower())
-        if t in KARTEN_TYPES:
+        if t in KARTEN_TYPES or teil in TEILE.values():
             e = e.strip()
-        sub = "Mount" if halter else sub_of(t, sub, cls)
+        sub = teil or sub_of(t, sub, cls)
         items.append([cls, e, gde, g, "" if sub == "UNDEFINED" else sub, a.get("Size") or 0, a.get("Grade") or 0])
-    items = _halter_sort(items + _laeufe(recs, items))
+    items = _teile_sort(items + _laeufe(recs, items))
     bands = _bands(db, recs)
     default = max(bands.values(), key=lambda b: sum(1 for x in bands.values() if x == b)) if bands else []
     other, with_band = {}, []

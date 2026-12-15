@@ -68,7 +68,8 @@ UNTERARTEN = {
     "Quanten-Störer": "Quantum interdiction", "Radar": "Radar", "EMP": "EMP",
     "Bergungskopf / -modul": "Salvage head / module", "Bergbau-Laser": "Mining laser", "Komponente": "Component",
     "Schiffswaffe": "Ship weapon", "Lauf": "Barrel",
-    "Waffenhalterung / Turm": "Weapon mount / turret", "Rakete": "Missile", "Torpedo": "Torpedo", "Ungelenkte Rakete": "Rocket",
+    "Waffenhalterung / Turm": "Weapon mount / turret", "Bombe": "Bomb", "Bombenhalterung": "Bomb rack",
+    "Flight Blade": "Flight blade", "Schiffsmodul": "Ship module", "Rakete": "Missile", "Torpedo": "Torpedo", "Ungelenkte Rakete": "Rocket",
     "Rakete (Bodenfahrzeug)": "Missile (ground vehicle)", "Raketenhalterung": "Missile rack",
     "Gas / Treibstoff": "Gas / fuel", "Droge": "Drug", "Droge (Handstück)": "Drug (carried)",
     "Täuschkörper": "Countermeasure",
@@ -237,8 +238,11 @@ def _komponente(k: str, u: str) -> tuple[str, str]:
            "GroundVehicleMissile": "Rakete (Bodenfahrzeug)", "MissileRack": "Raketenhalterung"}
     if u in rak:
         return "9", rak[u]
-    if u in ("Barrel", "Mount"):
-        return "9", {"Barrel": "Lauf", "Mount": "Waffenhalterung / Turm"}[u]
+    teil = {"Barrel": ("9", "Lauf"), "Mount": ("9", "Waffenhalterung / Turm"), "Bomb": ("9", "Bombe"),
+            "BombRack": ("9", "Bombenhalterung"), "FlightBlade": ("8", "Flight Blade"),
+            "ShipModule": ("8", "Schiffsmodul")}
+    if u in teil:
+        return teil[u]
     if u == "Gun":
         sub = _tok(k, KOMP)
         if sub in ("Traktorstrahl", "Bergungskopf / -modul", "Bergbau-Laser"):
