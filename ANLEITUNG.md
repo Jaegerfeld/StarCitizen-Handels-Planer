@@ -19,7 +19,7 @@ Der Handels-Planer zeigt dir, welche Ware du wo kaufst und wo du sie mit Gewinn 
 
 - Spaltenköpfe anklicken sortiert die Tabelle, ein zweiter Klick dreht die Richtung um.
 - Passt nichts zu den Filtern, setzt **Filter zurücksetzen** sie zurück.
-- **DE | EN** wechselt die Sprache, **Hell / Dunkel** das Farbschema.
+- **DE | EN** wechselt die Sprache, **Hell / Dunkel** das Farbschema. Solange du nichts gewählt hast, gilt die Sprache deines Browsers.
 - **Was ist neu?** zeigt die Änderungen der letzten Versionen.
 - Im Fracht-Logbuch macht **Rückgängig** (oder Strg+Z) die letzte Änderung rückgängig.
 

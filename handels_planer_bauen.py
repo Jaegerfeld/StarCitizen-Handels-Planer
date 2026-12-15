@@ -451,7 +451,9 @@ const root=document.documentElement;
 function load(k){try{const v=localStorage.getItem(k);return v?JSON.parse(v):null;}catch(e){return null;}}
 // Write a JSON value to localStorage; ignores blocked storage.
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
-let LANG = load(LS.lang)==='en' ? 'en' : 'de';
+// Until a language has been chosen, follow the browser: German for German browsers, English for all others.
+let LANG = load(LS.lang) || (/^de/i.test(navigator.language||'')?'de':'en');
+if(LANG!=='en') LANG='de';
 // UI strings per language (data, not comments).
 const I18N = {
   de:{all:'alle',legalOnly:'nur legal',illegalOnly:'nur illegal',allSys:'alle Systeme',custom:'eigener Wert',
