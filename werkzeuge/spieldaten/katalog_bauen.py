@@ -87,7 +87,13 @@ HALTER_NICHT = {"turret", "remote turret", "manned turret"}
 #: Other exchangeable ship parts: item type -> sub-type shown. Flight blades are filed as flight controllers; those
 #: with the plain name "Flight Blade" are the fixed controller of a ship and stay out (TEILE_NICHT).
 TEILE = {"FlightController": "FlightBlade", "Bomb": "Bomb", "BombLauncher": "BombRack", "Module": "ShipModule"}
-TEILE_NICHT = {"flight blade"}
+#: Also here: missile racks of ground vehicles, and the refuelling pods of the Starfarer and others (the plain name
+#: "Fuel Tank" is a template or AI part).
+TEILE |= {"GroundVehicleMissileLauncher": "GroundMissileRack", "ExternalFuelTank": "FuelPod"}
+TEILE_NICHT = {"flight blade", "fuel tank"}
+#: Parts whose item type alone is too wide: (type, sub-type) -> (pattern the name must match, sub-type shown).
+TEILE_ENG = {("Container", "Cargo"): (r"ore pod$", "OrePod"), ("DockingCollar", "Fuel"): (r".", "FuelNozzle")}
+TEILE_SUBS = {*TEILE.values(), *(s for _, s in TEILE_ENG.values())}
 #: Hand weapons the game data give no name (their text key is missing in global.ini, 4.10.3): class name -> name.
 #: "Verdict LMG" follows from the game's own "Verdict \"Derivation\" LMG" (same class) and the RSI roadmap. The others
 #: have no known name, so they get a description marked "unnamed"; replace them once the game names them. A name
@@ -131,13 +137,17 @@ def teil_sub(t: str, sub: str, name: str) -> str:
     """Sub-type to show for a mount or another exchangeable ship part, '' if it is none. (type, sub-type, name)"""
     if ist_halter(t, sub, name):
         return "Mount"
-    return "" if name.strip().lower() in TEILE_NICHT else TEILE.get(t, "")
+    n = name.strip().lower()
+    muster, eng = TEILE_ENG.get((t, sub), ("", ""))
+    if eng:
+        return eng if re.search(muster, n) else ""
+    return "" if n in TEILE_NICHT else TEILE.get(t, "")
 
 
 def _teile_sort(items: list) -> list:
     """Many ship parts share one name (VariPuck S3: 14 classes, mostly for one ship). The choice by hand takes the
     first one, so the general class (Mount_Gimbal_S3, the shortest name) comes first."""
-    subs = {"Mount", *TEILE.values()}
+    subs = {"Mount", *TEILE_SUBS}
     teile = sorted((x for x in items if x[4] in subs), key=lambda x: (x[5], len(x[0]), x[0].lower()))
     return [x for x in items if x[4] not in subs] + teile
 
@@ -256,7 +266,7 @@ def build(db, en: dict, de: dict) -> dict:
         if not e or "PLACEHOLDER" in e.upper() or e.startswith("@") or cls.lower() in seen:
             continue
         seen.add(cls.lower())
-        if t in KARTEN_TYPES or teil in TEILE.values():
+        if t in KARTEN_TYPES or teil in TEILE_SUBS:
             e = e.strip()
         sub = teil or sub_of(t, sub, cls)
         items.append([cls, e, gde, g, "" if sub == "UNDEFINED" else sub, a.get("Size") or 0, a.get("Grade") or 0])
