@@ -7,17 +7,26 @@ chcp 65001 >nul
 title SC telemetry setup
 set "VENV=%USERPROFILE%\.venvs\sc-telemetrie"
 set "PY="
-py -3 --version >nul 2>&1 && set "PY=py -3"
-if not defined PY python --version >nul 2>&1 && set "PY=python"
-if not defined PY goto nopython
+set "ALT="
+py -3 -c "import sys; sys.exit(sys.version_info<(3,10))" >nul 2>&1 && set "PY=py -3"
+if not defined PY python -c "import sys; sys.exit(sys.version_info<(3,10))" >nul 2>&1 && set "PY=python"
+if defined PY goto einrichten
+py -3 --version >nul 2>&1 && set "ALT=py -3"
+if not defined ALT python --version >nul 2>&1 && set "ALT=python"
+if defined ALT goto oldpython
+goto nopython
 
-echo [1/3] Python environment for the recorder: %VENV%
-if exist "%VENV%\Scripts\python.exe" (
-  echo       already there.
-) else (
-  %PY% -m venv "%VENV%" || goto failed
-  echo       created.
-)
+:einrichten
+
+echo [1/3] Python environment for the recorder: "%VENV%"
+"%VENV%\Scripts\python.exe" -c "import sys; sys.exit(sys.version_info<(3,10))" >nul 2>&1 && goto vorhanden
+rem Missing, broken (its Python was removed) or too old: create it anew. The folder belongs to the recorder only.
+%PY% -m venv --clear "%VENV%" || goto failed
+echo       created.
+goto paket
+:vorhanden
+echo       already there.
+:paket
 echo [2/3] Installing or updating grpcio ...
 "%VENV%\Scripts\python.exe" -m pip install --upgrade --quiet --disable-pip-version-check grpcio || goto failed
 echo       done.
@@ -33,8 +42,15 @@ echo.
 pause
 exit /b 0
 
+:oldpython
+echo This Python is too old, the recorder needs 3.10 or newer. Found:
+%ALT% --version
+echo Please install a newer one, the old one can stay:
+goto where
+
 :nopython
 echo Python is missing (looked for: py, python). Please install Python 3.10 or newer:
+:where
 echo   https://www.python.org/downloads/   - tick "Add python.exe to PATH" there
 echo   or in PowerShell:   winget install Python.Python.3.12
 echo Then start this file again.

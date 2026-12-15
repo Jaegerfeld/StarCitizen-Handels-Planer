@@ -210,8 +210,9 @@ The ledger remembers what was taken over or dropped. Reading the same log again 
 |---|---|---|
 | The recorder keeps showing "Waiting for the game …" although the game runs | The data stream is not on. | Quit the launcher from the notification area icon and start it again (tutorial part 1, step 5). Check that the variable is set: in PowerShell `[Environment]::GetEnvironmentVariable('GRPC_CLIENT_SERVER_ENABLED','User')` must show `true`. |
 | "Balance not found (for 60 s)" | Normal in the menu or a loading screen. In the universe it means: a patch moved the field. | Wait in the menu. If it stays in the universe, the program deliberately writes nothing. Then the field number in the program has to be updated. |
-| "grpcio is missing" | The program runs without the environment set up. | Run `Set_up_telemetry.bat` again. |
+| "The recorder is not set up yet" | The program runs without the environment set up: Python or the package `grpcio` is missing. | If the window names Python, install Python first (part 1, step 1). Then run `Set_up_telemetry.bat`. |
 | "Python is missing" during setup | Neither `py` nor `python` was found. | Install Python (part 1, step 1), then run `Set_up_telemetry.bat` again. We have not walked through this path ourselves. |
+| "This Python is too old" during setup | The Python found is older than 3.10. | Install a newer Python, the old one can stay. Then run `Set_up_telemetry.bat` again. |
 | "Setup stopped" | A step failed. The message above it gives the reason. | Usually there is no internet for `grpcio`. |
 | Balance change without a label | No matching buy or sale in the loaded log. | Load the log folder again after the run. Insurance, fuel and rewards always stay unlabelled. |
 | "No balance recording for this session." | The recorder did not run in this session, or the loaded file is another one. | Let the recorder run next time and load the right file. |
