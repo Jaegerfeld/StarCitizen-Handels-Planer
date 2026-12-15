@@ -2,6 +2,16 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.74.0] – 2026-12-15
+
+### Hinzugefügt
+- **Katalog: Erzbehälter, Treibstofftanks, Betankungsdüsen und Raketenhalterungen für Bodenfahrzeuge** (49 Einträge).
+  - **Erzbehälter** (9), z. B. für Prospector, MOLE, Golem und ROC.
+  - **Treibstofftanks** (26) zum Betanken anderer Schiffe, z. B. CR-60, Gargant und GSX-HP, auch die vorgefüllten.
+  - **Betankungsdüsen** (8), z. B. RN-7s, Marlin und Lindstrom.
+  - **Raketenhalterungen** (6) für Ballista, Cyclone und Nova.
+- Tanks, die im Spiel nur „Fuel Tank“ heißen, bleiben draußen.
+
 ## [1.73.0] – 2026-12-15
 
 ### Hinzugefügt
