@@ -46,6 +46,10 @@
 #   Abzüge (E5) und Organisationen ohne Rangleiter in der Tabelle (E6: Ruto,
 #   Tar Pits) bleiben aus der Schätzung; das Skript nennt sie.
 #
+#   Dazu schreibt es missionstexte_en.json: die englischen Missionsbeschreibungen
+#   (Wortlaut © CIG) zu den Textschlüsseln der Tabelle, für den Reiter „Ruf“
+#   (Robert 15.12.2026). --nur-texte schreibt nur diese Datei.
+#
 #   Aufruf (bei jedem neuen Patch einmal, dann die JSON committen):
 #     py werkzeuge/spieldaten/ruf_bauen.py --p4k "F:\...\StarCitizen\LIVE\Data.p4k"
 #     py werkzeuge/spieldaten/ruf_bauen.py --ordner "E:\ssc data\_claude_extrakt"
@@ -71,6 +75,8 @@ sys.path.insert(0, str(HERE))
 import dcb as dcbmod  # noqa: E402
 
 OUT = ROOT / "ruf_tabelle.json"
+#: English mission descriptions of the missions in the table (text © CIG), shown in the Reputation tab.
+OUT_TEXTS = ROOT / "missionstexte_en.json"
 GEN_DIR = "/contracts/contractgenerator/"
 #: Markup removed from titles, the same as ruf_daten.norm_title and normT in the page.
 RE_TAGS = re.compile(r"<[^>]+>|\[BP\]\*?|\*")
@@ -471,6 +477,32 @@ def merge(old: dict, cat: dict, names: dict[str, str], lad: dict) -> tuple[dict,
     return table, rep
 
 
+def manifest_info(man: Path) -> str:
+    """Branch, version and date of the game build from its build_manifest.id, or "" if it cannot be read."""
+    if not man.exists():
+        return ""
+    try:
+        m = json.loads(man.read_text(encoding="utf-8"))["Data"]
+        return f'{m.get("Branch", "")} {m.get("Version", "")} ({m.get("BuildDateStamp", "")})'.strip()
+    except (ValueError, KeyError):
+        return ""
+
+
+def write_texts(missions: dict, en: dict[str, str], patch: str) -> None:
+    """Write the English descriptions of the table's missions to missionstexte_en.json.
+
+    Args:
+        missions: ``missions`` of the reputation table (the text key is the fifth field of an entry).
+        en: Key -> value of the English global.ini.
+        patch: Game version the texts come from.
+    """
+    keys = sorted({e[4] for entries in missions.values() for e in entries if e[4]})
+    texts = {k: en[k] for k in keys if en.get(k)}
+    OUT_TEXTS.write_text(json.dumps({"patch": patch, "texts": texts}, ensure_ascii=False, indent=0),
+                         encoding="utf-8", newline="\n")
+    print(f"Geschrieben: {OUT_TEXTS} ({len(texts)} von {len(keys)} Missionstexten)")
+
+
 def main(argv: list[str]) -> int:
     for s in (sys.stdout, sys.stderr):
         if hasattr(s, "reconfigure"):
@@ -479,6 +511,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--p4k", type=Path, help="Data.p4k von Star Citizen (LIVE)")
     ap.add_argument("--ordner", type=Path, help="Ordner mit Game2.dcb, global_en.ini (und global_de.ini)")
     ap.add_argument("--aus", type=Path, default=OUT, help="Zieldatei (Standard: ruf_tabelle.json)")
+    ap.add_argument("--nur-texte", action="store_true", help="nur missionstexte_en.json zur vorhandenen Tabelle")
     a = ap.parse_args(argv)
     build_info = ""
     if a.ordner:
@@ -493,19 +526,16 @@ def main(argv: list[str]) -> int:
         dcb_bytes = got["Data\\Game2.dcb"]
         en_t = got["Data\\Localization\\english\\global.ini"].decode("utf-8-sig", "replace")
         de_t = (got.get("Data\\Localization\\german_(germany)\\global.ini") or b"").decode("utf-8-sig", "replace")
-        man = a.p4k.parent / "build_manifest.id"
-        if man.exists():
-            try:
-                m = json.loads(man.read_text(encoding="utf-8"))["Data"]
-                build_info = f'{m.get("Branch", "")} {m.get("Version", "")} ({m.get("BuildDateStamp", "")})'.strip()
-            except (ValueError, KeyError):
-                pass
+        build_info = manifest_info(a.p4k.parent / "build_manifest.id")
     else:
         ap.error("--p4k oder --ordner angeben")
     sys.path.insert(0, str(ROOT))
     from version import PATCH
     old = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
     en = ini(en_t)
+    if a.nur_texte:
+        write_texts(old["missions"], en, PATCH)
+        return 0
     rd = Reader(dcbmod.DCB(dcb_bytes))
     cat = build(rd, en, ini(de_t))
     table, rep = merge(old, cat, org_names(rd, en), scope_ladders(rd, en))
@@ -518,6 +548,7 @@ def main(argv: list[str]) -> int:
         "tiles0": old.get("tiles0", {}),
     }
     a.aus.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8", newline="\n")
+    write_texts(table["missions"], en, PATCH)
     by_org = Counter(p[0] for v in table["contracts"].values() for p in v[1] if not p[2])
     print(f"Geschrieben: {a.aus} ({a.aus.stat().st_size // 1024} KB)")
     print(f"  Aufträge in den Spieldaten: {len(cat)}, davon mit Ruf in der Tabelle: {len(table['contracts'])}")

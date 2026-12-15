@@ -2,6 +2,14 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.77.0] – 2026-12-15
+
+### Hinzugefügt
+- **Missionstexte auf Englisch, ohne eigene Datei.** Im Reiter **Ruf** stehen die Beschreibungen aller Missionen der Tabelle jetzt im englischen Original bereit. Schalte **Missionstexte anzeigen** ein und klick auf einen Titel. Eine installierte Übersetzung ist dafür nicht mehr nötig.
+
+### Geändert
+- Auf der deutschen Seite erscheinen weiter die Texte deiner Übersetzung, wenn du die Sprachdatei gewählt hast. Fehlt sie oder ein einzelner Text, siehst du das englische Original.
+
 ## [1.76.0] – 2026-12-15
 
 ### Hinzugefügt
