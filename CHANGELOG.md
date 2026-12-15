@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.79.0] – 2026-12-15
+
+### Hinzugefügt
+- **Streamer-Modus.** Der Knopf **🎥 Streamer-Modus** in **Sitzungen** und **Game.log** verbirgt Server-Adresse, Shard, Spielernamen und Kennungen. Im Game.log gilt das auch für die Suche und für „Zeile kopieren“. Region, Ort und Schiff bleiben sichtbar. Die Wahl bleibt gemerkt.
+
 ## [1.78.0] – 2026-12-15
 
 ### Hinzugefügt

@@ -89,6 +89,7 @@ SZ_HTML = r"""
       <button type="button" class="btn" id="sz-remember" hidden>📌 <span class="de">Ordner merken …</span><span class="en">Remember folder …</span></button>
       <button type="button" class="btn" id="sz-kpick">💰 <span class="de">Kontostand-Datei laden …</span><span class="en">Load balance file …</span></button>
       <span class="de sz-dl"><a class="btn" href="https://jaegerfeld.github.io/StarCitizen-Handels-Planer/SC_Kontostand_Rekorder.zip" download title="Windows: Einrichtung, Aufzeichnung, Speicherort-Wahl, Anleitung">⬇ Kontostand-Rekorder (Windows)</a></span><span class="en sz-dl"><a class="btn" href="https://jaegerfeld.github.io/StarCitizen-Handels-Planer/SC_Balance_Recorder.zip" download title="Windows: setup, recording, choice of folder, guide">⬇ Balance recorder (Windows)</a></span>
+      <button type="button" class="btn" id="sz-stream" aria-pressed="false"></button>
       <input type="file" id="sz-input" webkitdirectory multiple hidden>
       <input type="file" id="sz-kinput" accept=".jsonl,.json" hidden>
       <span class="sz-stat" id="sz-stat" role="status"></span>
@@ -109,6 +110,8 @@ SZ_CSS = r"""
   #view-sessions .sz-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 6px}
   #view-sessions .sz-bar .btn{min-height:44px}
   #view-sessions .sz-bar .btn.pri{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+  #view-sessions .sz-hid{color:var(--muted);font-weight:600;font-family:inherit}
+  #view-sessions .sz-bar .btn[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);font-weight:700}
   #view-sessions .sz-stat{color:var(--muted);font-size:13px}
   #view-sessions .sz-dl a.btn{display:inline-flex;align-items:center;text-decoration:none}
   #view-sessions .sz-kstale{color:var(--ink);flex-basis:100%}
@@ -162,6 +165,18 @@ SZ_CSS = r"""
 
 #: Behaviour. Runs after the cargo ledger script (uses LB.places and LB.openLoc).
 SZ_JS = r"""
+/* ---------- streamer mode: server, shard, names and ids stay off the page ---------- */
+// One switch for all tabs and for the SC Cockpit: the attribute data-streamer on <html> is the state, the browser
+// storage remembers it. Hidden values are never put into the page, also not into copy buttons.
+const STREAM=(function(){const K='sc_streamer', R=document.documentElement, en=()=>(R.getAttribute('lang')||'de').slice(0,2)==='en';
+  const on=()=>R.hasAttribute('data-streamer'), put=v=>{R.toggleAttribute('data-streamer',v); document.dispatchEvent(new CustomEvent('sc:streamer'));};
+  try{if(localStorage.getItem(K)==='1') R.setAttribute('data-streamer','');}catch(e){}
+  addEventListener('storage',e=>{if(e.key===K&&(e.newValue==='1')!==on()) put(e.newValue==='1');});
+  return {on, set(v){try{if(v) localStorage.setItem(K,'1'); else localStorage.removeItem(K);}catch(e){} put(v);},
+    hid:()=>`<span class="sz-hid">🎥 ${en()?'hidden':'verborgen'}</span>`,
+    btn(b){if(!b) return; b.setAttribute('aria-pressed',String(on())); b.textContent='🎥 '+(en()?'Streamer mode: ':'Streamer-Modus: ')+(on()?(en()?'on':'an'):(en()?'off':'aus'));
+      b.title=en()?'Hides server address, shard, player names and ids in “Sessions” and “Game.log”.':'Verbirgt Server-Adresse, Shard, Spielernamen und Kennungen in „Sitzungen“ und „Game.log“.';}};
+})();
 /* ---------- Sessions from the game logs ---------- */
 const SZ=(function(){
 const L=()=>(document.documentElement.getAttribute('lang')||'de').slice(0,2);
@@ -336,9 +351,11 @@ const REG={euw1:['EU-West','EU West'],euc1:['EU-Mitte','EU Central'],use1:['US-O
 // 48 shards, no conflicts). The id contains the build: after a patch these entries simply stop matching.
 const SHARD_NAMES={pub_ape1a_13165946_010:'insightful_map',pub_ape1a_13165946_060:'brave_intergalactic',pub_ape1a_13165946_070:'flamboyant_spaceport',pub_ape1a_13165946_090:'adaptable_electron',pub_ape1a_13165946_100:'delightful_force_field',pub_apse2a_13165946_010:'confident_antimatter',pub_apse2a_13165946_040:'wonderful_ellipse',pub_apse2a_13165946_050:'unruffled_variety',pub_apse2a_13165946_060:'heuristic_spherical',pub_apse2a_13165946_070:'diligent_data',pub_apse2a_13165946_080:'resourceful_operation',pub_apse2a_13165946_100:'lucid_vicinity',pub_euw1b_13165946_010:'flamboyant_terra',pub_euw1b_13165946_030:'knowledgeable_solar_system',pub_euw1b_13165946_040:'insightful_propulsion',pub_euw1b_13165946_050:'artistic_geostationary',pub_euw1b_13165946_080:'meticulous_session',pub_euw1b_13165946_090:'analytical_oxygen',pub_euw1b_13165946_140:'meticulous_absorption',pub_euw1b_13165946_150:'analytical_absorption',pub_euw1b_13165946_170:'balanced_reflector',pub_euw1b_13165946_180:'focused_launch',pub_euw1b_13165946_190:'reverent_alien',pub_euw1b_13165946_210:'dynamic_perihelion',pub_euw1b_13165946_230:'vivid_velocity',pub_euw1b_13165946_250:'sweet_ultraviolet_rays',pub_euw1b_13165946_280:'confident_relativity',pub_euw1b_13165946_300:'reliable_combustion',pub_euw1b_13165946_340:'meticulous_planetarium',pub_euw1b_13165946_370:'visionary_calculation',pub_euw1b_13165946_390:'meticulous_alien',pub_euw1b_13165946_400:'awesome_experiment',pub_euw1b_13165946_410:'punctual_thermosphere',pub_euw1b_13165946_420:'optimistic_hubble',pub_euw1b_13165946_440:'observant_shield',pub_euw1b_13165946_450:'capable_ions',pub_euw1b_13165946_480:'stellar_nasa',pub_euw1b_13165946_490:'zealous_radiation',pub_euw1b_13165946_500:'admiring_rendezvous',pub_euw1b_13165946_520:'elated_comet',pub_use1b_13165946_060:'sincere_challenger',pub_use1b_13165946_090:'honorable_zeal',pub_use1b_13165946_240:'spirited_hypothesis',pub_use1b_13165946_300:'stoic_exposure',pub_use1b_13165946_320:'magical_wavelength',pub_use1b_13165946_330:'brilliant_size',pub_use1b_13165946_430:'triumphant_praise',pub_use1b_13165946_450:'delightful_positron'};
 // Shard for display: the known name in front, the id below; unknown shards show the id only.
-function shardHtml(id,big){const n=SHARD_NAMES[id];
+function shardHtml(id,big){if(STREAM.on()) return STREAM.hid(); const n=SHARD_NAMES[id];
   if(!n) return big?esc(id):`<span class="sz-mono">${esc(id)}</span>`;
   return big?`${esc(n)}<small class="sz-id">${esc(id)}</small>`:`<b class="sz-sn">${esc(n)}</b><br><span class="sz-mono">${esc(id)}</span>`;}
+const copyBtn=id=>STREAM.on()?'':`<button type="button" class="sz-copy" data-copy="${esc(id)}">${T('kopieren','copy')}</button>`;
+const addrHtml=j=>STREAM.on()?STREAM.hid():esc(j.addr+':'+j.port);
 function region(shard){const m=/^pub_([a-z]+\d)/.exec(shard||''); if(!m) return ''; const r=REG[m[1]]; return r?`${T(r[0],r[1])} (${m[1]})`:m[1];}
 const MAKERS={AEGS:'Aegis',ANVL:'Anvil',ARGO:'Argo',BANU:'Banu',CNOU:'C.O.',CRUS:'Crusader',DRAK:'Drake',ESPR:'Esperia',GAMA:'Gatac',GLSN:'Gallant',GRIN:'Greycat',KRIG:'Kruger',MISC:'MISC',MRAI:'Mirai',ORIG:'Origin',RSI:'RSI',TMBL:'Tumbril',VNCL:'Vanduul',XIAN:'Aopoa'};
 function shipName(raw){const p=raw.split('_'); const mk=MAKERS[p[0]]||p[0]; return mk+' '+p.slice(1).join(' ');}
@@ -666,7 +683,7 @@ function kstale(){const el=$z('kstale'); let msg='';
       msg=T(`⚠ Die Kontostand-Datei endet am ${fmtT(l.t)}, die neueste Sitzung begann ${fmtT(s.start)}. Lief der Rekorder? Nach einem Umzug des Spiels schreibt er womöglich in eine andere Datei: Sein Fenster zeigt sie oben („Kontostand-Aufzeichnung → …“). Dann „Andere Kontostand-Datei …“ und diese wählen.`,
         `⚠ The balance file ends at ${fmtT(l.t)}, the newest session began ${fmtT(s.start)}. Was the recorder running? After the game moved it may write to another file: its window shows it at the top (“Balance recorder → …”). Then “Other balance file …” and pick that one.`);}
   el.textContent=msg; el.hidden=!msg;}
-function render(){const last=$z('last'), list=$z('list'), has=!!SESS.length; $z('khint').hidden=!!KROWS; messRender(); kstale();
+function render(){STREAM.btn($z('stream')); const last=$z('last'), list=$z('list'), has=!!SESS.length; $z('khint').hidden=!!KROWS; messRender(); kstale();
   $z('kpick').innerHTML=KFILE&&!KPERM?`🔓 ${T('Kontostand-Datei: Zugriff erlauben','Balance file: allow access')}`:`💰 ${T(KROWS?'Andere Kontostand-Datei …':'Kontostand-Datei laden …',KROWS?'Other balance file …':'Load balance file …')}`;
   $z('pick').classList.toggle('pri',!has&&!(DIR&&!PERM&&!/^⚠/.test($z('stat').textContent))); $z('reload').hidden=!DIR; $z('remember').hidden=!DIR_OK;
   $z('remember').innerHTML=`📌 ${DIR?T('Anderen Ordner merken …','Remember other folder …'):T('Ordner merken …','Remember folder …')}`;
@@ -680,15 +697,15 @@ function render(){const last=$z('last'), list=$z('list'), has=!!SESS.length; $z(
   // The newest crash, if it is not the session shown as "last": after a crash one usually starts again.
   const c=SESS.find(x=>x.ended==='crash'&&x.joins.length), cj=c&&c.joins[c.joins.length-1];
   const crashCard=c&&c!==s?`<div class="sz-last crash"><h3>⚠ ${T('Letzter Absturz','Last crash')} · ${fmtT(c.end)}</h3>
-    <div class="sz-shard">${shardHtml(cj.shard,true)}<button type="button" class="sz-copy" data-copy="${esc(cj.shard)}">${T('kopieren','copy')}</button></div>
-    <div class="sz-grid"><div><small>Region</small><b>${esc(region(cj.shard))}</b></div><div><small>Server</small><b class="sz-mono">${esc(cj.addr+':'+cj.port)}</b></div>
+    <div class="sz-shard">${shardHtml(cj.shard,true)}${copyBtn(cj.shard)}</div>
+    <div class="sz-grid"><div><small>Region</small><b>${esc(region(cj.shard))}</b></div><div><small>Server</small><b class="sz-mono">${addrHtml(cj)}</b></div>
       <div><small>${T('Letzter Ort','Last place')}</small>${locHtml(c.loc)}${c.loc?`<small>${tOnly(c.loc.t)}</small>`:''}</div>
       <div><small>${T('Letztes Schiff','Last ship')}</small><b>${c.ship?esc(shipName(c.ship.raw)):'–'}</b></div></div>${acctHtml(c)}${lossHtml(c)}</div>`:'';
   last.innerHTML=crashCard+`<div class="sz-last${s.ended==='crash'?' crash':''}"><h3>${T('Zuletzt','Last time')} · ${fmtT(s.start)}</h3>
-    ${j?`<div class="sz-shard">${shardHtml(j.shard,true)}<button type="button" class="sz-copy" data-copy="${esc(j.shard)}">${T('kopieren','copy')}</button></div>`:`<div>${T('Kein Server-Beitritt in dieser Sitzung.','No server join in this session.')}</div>`}
+    ${j?`<div class="sz-shard">${shardHtml(j.shard,true)}${copyBtn(j.shard)}</div>`:`<div>${T('Kein Server-Beitritt in dieser Sitzung.','No server join in this session.')}</div>`}
     <div class="sz-grid">
       <div><small>Region</small><b>${j?esc(region(j.shard)):'–'}</b></div>
-      <div><small>Server</small><b class="sz-mono">${j?esc(j.addr+':'+j.port):'–'}</b>${j?`<small>${T('beigetreten','joined')} ${tOnly(j.t)}</small>`:''}</div>
+      <div><small>Server</small><b class="sz-mono">${j?addrHtml(j):'–'}</b>${j?`<small>${T('beigetreten','joined')} ${tOnly(j.t)}</small>`:''}</div>
       <div><small>${T('Letzter Ort','Last place')}</small>${locHtml(s.loc)}${s.loc?`<small>${tOnly(s.loc.t)}</small>`:''}</div>
       <div><small>${T('Letztes Schiff','Last ship')}</small><b>${s.ship?esc(shipName(s.ship.raw)):'–'}</b>${s.ship?`<small>${tOnly(s.ship.t)}</small>`:''}</div>
       <div><small>${T('Rechtsgebiet','Jurisdiction')}</small><b>${s.jur?esc(s.jur.n):'–'}</b>${s.jur?`<small>${tOnly(s.jur.t)}</small>`:''}</div>
@@ -701,6 +718,7 @@ function render(){const last=$z('last'), list=$z('list'), has=!!SESS.length; $z(
 
 /* ---------- events ---------- */
 $z('pick').addEventListener('click',pick);
+STREAM.btn($z('stream')); $z('stream').addEventListener('click',()=>STREAM.set(!STREAM.on())); document.addEventListener('sc:streamer',()=>{if(started) render(); else STREAM.btn($z('stream'));});
 $z('reload').addEventListener('click',reload);
 $z('remember').addEventListener('click',remember);
 $z('kpick').addEventListener('click',kpick);
