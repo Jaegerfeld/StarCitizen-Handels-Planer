@@ -2,6 +2,16 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.82.0] – 2026-12-16
+
+### Hinzugefügt
+- **Inventar: gecraftete Schiffsteile mit ihren Werten.** Das Spiel zeigt am fertigen Teil nur grüne Endwerte. Klick beim Teil auf „🛠 Gecraftet“ und tipp sie ab; das Inventar rechnet daraus die Materialqualität je Platz. Aus einem Stapel wird dabei ein einzelnes Stück herausgelöst. Wahlweise trägst du die Qualität selbst ein.
+- **Nicht im Lager, aber nicht weg:** Holst du ein gecraftetes Stück laut Log heraus, bleibt es als „eingebaut oder dabei“ im Inventar. Liegen dort verschiedene, fragt die Seite, welches es war, und beim Einlagern, welches zurückkommt.
+- **Eingesetzt in:** Weist du ein Stück im Komponenten-Planer einem Schiff zu, steht das Schiff mit Platz im Inventar.
+
+### Behoben
+- **Mehrfach vergebene Namen:** Tippst du ein Teil ein, das es auch fest eingebaut in anderen Schiffen gibt (zum Beispiel Revenant Gatling), wählt das Inventar jetzt das normale Teil.
+
 ## [1.81.0] – 2026-12-16
 
 ### Hinzugefügt
