@@ -1,0 +1,9 @@
+{
+  "version": "2.0.0",
+  "noetig_ab": "0",
+  "stand": "5695fbc62f9b0312",
+  "neu": {
+    "de": "Der Rekorder meldet seine Fassung, damit das Cockpit dich auf neue hinweisen kann. Dazu kommen klare Meldungen, wenn Python fehlt, und Aktualisieren.bat für künftige Updates.",
+    "en": "The recorder reports its version, so the cockpit can tell you about new ones. It also says clearly when Python is missing and comes with Update.bat for future updates."
+  }
+}

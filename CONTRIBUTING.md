@@ -90,3 +90,12 @@ Same standard as situation-report.
 
 These projects are developed largely with AI ([Claude Code](https://claude.com/claude-code));
 state that openly in the README.
+
+## Balance recorder version
+
+The recorder in `werkzeuge/` has its own version in `werkzeuge/rekorder_version.json`. The SC Cockpit
+compares it with the one players run and shows a note about the update. After any change to its
+programs or start files decide: should players update? Then raise `version` and rewrite `neu`
+(German and English). In every case enter the new `stand`; `python werkzeuge/rekorder_paket.py
+--pruefen` prints it, and CI stops until it fits. Raise `noetig_ab` only when older recorders no
+longer work, for example after a game patch: the note then cannot be put off.

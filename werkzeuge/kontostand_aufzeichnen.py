@@ -3,7 +3,7 @@
 # Repository:     https://github.com/Jaegerfeld/StarCitizen-Handels-Planer
 # KI-Unterstützung: Erstellt mit Unterstützung von Claude (Anthropic)
 # Erstellt:       29.11.2026
-# Geändert:       15.12.2026 (1.78.0: Fenster auf Englisch mit --sprache en)
+# Geändert:       16.12.2026 (Rekorder 2.0.0: eigene Fassung in zustand.json)
 # Lizenz:         BSD-3-Clause (siehe LICENSE)
 #
 # Fachliche Funktion:
@@ -41,6 +41,12 @@
 #   als Baum nach Feldnummern. Was die Nummern bedeuten, legt das Cockpit fest;
 #   verschiebt ein Patch ein Feld, reicht dort eine Korrektur. Endet der Strom,
 #   steht in der Datei "verbunden": false.
+#
+#   Fassung (ab 2.0.0): Der Rekorder hat eine eigene Nummer, unabhängig vom
+#   Handels-Planer (rekorder_version.json neben dem Programm). Sie steht als
+#   "rekorder" in zustand.json; das SC Cockpit vergleicht sie mit der neuesten
+#   und weist auf eine neue hin. Den eigenen Ordner merkt sich das Programm in
+#   rekorder.json, damit Aktualisieren.bat ihn findet.
 #
 #   Autostart (ab 1.46.0): Beim ersten Start fragt das Programm einmal, ob es
 #   mit Windows starten soll. Bei Ja legt es im Autostart-Ordner des Benutzers
@@ -89,6 +95,8 @@ FALLBACK_DIR = Path(os.environ.get("LOCALAPPDATA") or HOME) / "SC-Cockpit"
 #: Live snapshot for the SC Cockpit, next to the balance file, rewritten about every STATE_EVERY seconds.
 STATE_NAME = "zustand.json"
 STATE_EVERY = 2.0
+#: Version of the recorder, next to the program and in the package.
+VERSION_NAME = "rekorder_version.json"
 #: Field paths (and everything below them) written to zustand.json. Left out on purpose: 3.2.1 (ship object
 #: name with its id), 6.2.3 (seat name) and every part not listed. Meanings: see Telemetrie/Befund_2026-11-29.md.
 STATE_KEEP = ((3, 2, 2), (3, 2, 4), (3, 2, 7), (3, 2, 8), (3, 2, 9), (4, 4), (4, 5),
@@ -122,6 +130,18 @@ def say(de: str, en: str) -> str:
 def recorder_bat() -> Path:
     """The batch file the autostart entry starts (it picks the right Python)."""
     return Path(__file__).resolve().with_name(say(*BAT_RECORD))
+
+
+def recorder_version(folder: Path | None = None) -> str | None:
+    """Version of the recorder in folder (default: this program); None before 2.0.0."""
+    try:
+        v = json.loads(((folder or Path(__file__).resolve().parent) / VERSION_NAME).read_text(encoding="utf-8"))["version"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return v if isinstance(v, str) else None
+
+
+VERSION = recorder_version()
 
 
 def money(n: int, sign: bool = False) -> str:
@@ -187,8 +207,9 @@ def load_last(config: Path | None = None) -> Path | None:
 
 
 def save_last(target: Path, config: Path | None = None) -> None:
+    """Remember the file and the folder of this program (Aktualisieren.bat looks for it there)."""
     try:
-        _save_config({"zuletzt": str(target)}, config)
+        _save_config({"zuletzt": str(target), "programm": str(Path(__file__).resolve().parent)}, config)
     except OSError:
         pass
 
@@ -437,7 +458,7 @@ def write_state(path: Path, data: dict) -> bool:
     tmp = path.with_suffix(".tmp")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp.write_text(json.dumps({"v": 1, "t": now(), **data}, ensure_ascii=False), encoding="utf-8")
+        tmp.write_text(json.dumps({"v": 1, "t": now(), "rekorder": VERSION, **data}, ensure_ascii=False), encoding="utf-8")
         os.replace(tmp, path)
         return True
     except OSError:
@@ -605,7 +626,7 @@ def main(argv: list[str]) -> int:
         print(say(f"Der Rekorder ist noch nicht eingerichtet (grpcio fehlt). Einmal {BAT_SETUP[0]} starten, danach diese Datei noch einmal.",
                   f"The recorder is not set up yet (grpcio is missing). Run {BAT_SETUP[1]} once, then start this file again."))
         return 2
-    print(say("Kontostand-Aufzeichnung", "Balance recorder"), "→", target)
+    print(say("Kontostand-Aufzeichnung", "Balance recorder") + (f" {VERSION}" if VERSION else ""), "→", target)
     print(say(f"  ({why}; ändern mit {BAT_FOLDER[0]})", f"  ({why}; change it with {BAT_FOLDER[1]})"))
     print(say("Beenden mit Strg+C. Das Fenster darf offen bleiben, während du spielst.",
               "Stop with Ctrl+C. Keep this window open while you play."))

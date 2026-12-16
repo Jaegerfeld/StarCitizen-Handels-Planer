@@ -3,7 +3,7 @@
 # Repository:     https://github.com/Jaegerfeld/StarCitizen-Handels-Planer
 # KI-Unterstützung: Erstellt mit Unterstützung von Claude (Anthropic)
 # Erstellt:       30.11.2026
-# Geändert:       15.12.2026 (1.78.0: eigenes englisches Paket)
+# Geändert:       16.12.2026 (eigene Fassung des Rekorders, Prüfung --pruefen)
 # Lizenz:         BSD-3-Clause (siehe LICENSE)
 #
 # Fachliche Funktion:
@@ -15,10 +15,16 @@
 #   englischen Startdateien und Anleitungen. Die Build-&-Deploy-Pipeline legt
 #   beide Pakete auf GitHub Pages; die Reiter „Sitzungen“ im Handels-Planer
 #   und im SC Cockpit verlinken das Paket ihrer Sprache.
+#   Der Rekorder hat eine eigene Fassung (rekorder_version.json). "stand" darin
+#   ist die Prüfsumme seiner Programm- und Startdateien: Ändert sich eine, bricht
+#   der Bau (und --pruefen in der CI) ab, bis jemand über die Nummer entschieden
+#   und den neuen Stand eingetragen hat. Sonst erführe kein Spieler davon.
 # =============================================================================
 """Build the download packages of the balance recorder: SC_Kontostand_Rekorder.zip (German), SC_Balance_Recorder.zip (English)."""
 from __future__ import annotations
 
+import hashlib
+import json
 import sys
 import zipfile
 from pathlib import Path
@@ -31,7 +37,10 @@ FILES_DE = {
     "Kontostand_aufzeichnen.bat": HERE / "Kontostand_aufzeichnen.bat",
     "Kontostand_Speicherort_waehlen.bat": HERE / "Kontostand_Speicherort_waehlen.bat",
     "Rekorder_Autostart.bat": HERE / "Rekorder_Autostart.bat",
+    "Aktualisieren.bat": HERE / "Aktualisieren.bat",
     "kontostand_aufzeichnen.py": HERE / "kontostand_aufzeichnen.py",
+    "rekorder_aktualisieren.py": HERE / "rekorder_aktualisieren.py",
+    "rekorder_version.json": HERE / "rekorder_version.json",
     "README.md": HERE / "README.md",
     "TELEMETRIE.md": ROOT / "TELEMETRIE.md",
     "LICENSE.txt": ROOT / "LICENSE",
@@ -41,7 +50,10 @@ FILES_EN = {
     "Record_balance.bat": HERE / "Record_balance.bat",
     "Choose_folder.bat": HERE / "Choose_folder.bat",
     "Autostart.bat": HERE / "Autostart.bat",
+    "Update.bat": HERE / "Update.bat",
     "kontostand_aufzeichnen.py": HERE / "kontostand_aufzeichnen.py",
+    "rekorder_aktualisieren.py": HERE / "rekorder_aktualisieren.py",
+    "rekorder_version.json": HERE / "rekorder_version.json",
     "README.md": HERE / "README_recorder.en.md",
     "TELEMETRY.md": ROOT / "TELEMETRY.md",
     "LICENSE.txt": ROOT / "LICENSE",
@@ -59,6 +71,25 @@ def _version() -> str:
     return VERSION
 
 
+def state() -> str:
+    """Checksum of the program and start files of both packages (line ends do not count)."""
+    files = {n: p for n, p in (FILES_DE | FILES_EN).items() if p.suffix in (".bat", ".py")}
+    h = hashlib.sha256()
+    for name in sorted(files):
+        h.update(name.encode() + b"\0" + files[name].read_bytes().replace(b"\r\n", b"\n") + b"\0")
+    return h.hexdigest()[:16]
+
+
+def check() -> str | None:
+    """Message if the recorder changed without a decision about its version, else None."""
+    have = json.loads((HERE / "rekorder_version.json").read_text(encoding="utf-8"))
+    if have["stand"] == state():
+        return None
+    return (f"Der Rekorder wurde geändert (Fassung {have['version']}). In werkzeuge/rekorder_version.json die "
+            f"Version hochzählen und „neu“ (de, en) anpassen, wenn Spieler aktualisieren sollen. "
+            f"In jedem Fall eintragen: \"stand\": \"{state()}\"")
+
+
 def build(out: Path, name: str, folder: str, files: dict[str, Path], project: str) -> Path:
     """Write one package into the folder out and return the zip path."""
     target = out / name
@@ -74,6 +105,13 @@ def build(out: Path, name: str, folder: str, files: dict[str, Path], project: st
 
 
 def main(argv: list[str]) -> int:
+    problem = check()
+    if problem:
+        print(problem, file=sys.stderr)
+        return 1
+    if argv == ["--pruefen"]:
+        print("Rekorder-Fassung passt zu den Dateien.")
+        return 0
     out = Path(argv[0]) if argv else ROOT
     for pack in PACKAGES:
         path = build(out, *pack)

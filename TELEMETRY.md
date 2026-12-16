@@ -79,7 +79,7 @@ You need Windows and Python 3.10 or newer.
 
 1. **Check Python.** Open PowerShell and type `py --version`. If it shows 3.10 or higher, go on with step 2. Otherwise install Python from [python.org](https://www.python.org/downloads/) and tick "Add python.exe to PATH", or type `winget install Python.Python.3.12` in PowerShell.
 2. **Get the package.** Open the [Trade Planner](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/) or the [SC Cockpit](https://jaegerfeld.github.io/sc-cockpit/) (area **Pilot**), then the **Sessions** tab, and click **⬇ Balance recorder (Windows)**. Or download [SC_Balance_Recorder.zip](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/SC_Balance_Recorder.zip) directly.
-3. **Unzip.** Unzip the folder `SC-Balance-Recorder` to a fixed place, for example under Documents. It holds four start files, the program, this guide and the licence. The package `SC-Kontostand-Rekorder` is the same program with German start files and a German window; both write to the same files.
+3. **Unzip.** Unzip the folder `SC-Balance-Recorder` to a fixed place, for example under Documents. It holds five start files, the program, this guide and the licence. The package `SC-Kontostand-Rekorder` is the same program with German start files and a German window; both write to the same files.
 4. **Set up.** Double-click `Set_up_telemetry.bat`. The window works through three steps and reports each:
    - `[1/3]` creates a separate Python environment in `%USERPROFILE%\.venvs\sc-telemetrie`. The rest of your Python stays untouched.
    - `[2/3]` installs the package `grpcio` there, which can read the data stream. This needs internet.
@@ -203,6 +203,17 @@ Next to `kontostand.jsonl` the recorder writes `zustand.json` about every 2 seco
 | **Undo** (or Ctrl+Z) | Takes back any booking, including automatic ones. |
 
 The ledger remembers what was taken over or dropped. Reading the same log again books nothing twice.
+
+## Updating the recorder
+
+The recorder has its own version, independent of the number of the trade planner. From 2.0.0 on its window shows it at the start. If there is a newer one, the overview of the SC Cockpit tells you, provided the live state or the `StarCitizen` folder is connected there.
+
+1. Download the new package and unzip it, anywhere you like.
+2. Double-click `Update.bat` in it. It looks for your installed recorder. If it does not find it, you pick its folder yourself.
+3. If the recorder is running, the window asks whether it may close it. Then it replaces the program files and starts it again.
+4. You can delete the unzipped folder.
+
+Balance history, remembered folder, Python environment and your answer about the autostart stay. `Update.bat` downloads nothing from the internet.
 
 ## If something does not work
 
