@@ -125,6 +125,7 @@ LB_CSS = r"""
   #view-ledger .lb-iqbox{display:contents}
   #view-ledger .lb-gchips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px} #view-ledger .lb-gchip{min-height:36px}
   #view-ledger .lb-gchip[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:700}
+  #view-ledger .lb-gsub{align-items:center;padding-left:10px;border-left:3px solid var(--accent)} #view-ledger .lb-gsub span{font-size:13px;color:var(--muted)}
   @media (pointer:coarse){#view-ledger .lb-gchip{min-height:44px}}
   #view-ledger .lb-itools{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;margin:12px 0 10px}
   #view-ledger .lb-itools .lb-f{margin:0;flex:1 1 220px} #view-ledger .lb-itools input{width:100%;min-height:38px}
@@ -253,7 +254,7 @@ LB_CSS = r"""
   .lb-memo textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
   .lb-memostat{color:var(--muted);font-size:12.5px;margin-top:4px;min-height:1.3em}
   .lb-memoflag{display:block;color:var(--accent2,var(--accent));font-weight:700}
-  .lb-ival{white-space:nowrap} .lb-ival small{color:var(--muted)}
+  .lb-ival small{color:var(--muted)}
   .lb-merk{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
   .lb-merk h3{font-family:var(--disp);font-size:15px;margin:0 0 6px}
   .lb-merk ul{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:6px}
@@ -663,7 +664,8 @@ const bandTxt=b=>`${b[0]}–${b[1]}`;
 function katMigrate(){let n=0; for(const x of S.items){if(x.k) continue; const a=KNAME.get(x.n.toLowerCase()); if(a&&a.length===1){x.k=a[0][0]; n++;}} if(n) save();}
 const dispName=x=>{const c=kItem(x.k); return c?kName(c):x.n;};
 const nameCell=x=>{const c=kItem(x.k), m=kMeta(c); return `<b>${esc(dispName(x))}</b>${m?`<small class="lb-imeta">${esc(m)}</small>`:''}`;};
-const groupOf=x=>{const c=kItem(x.k); return c?c[3]:'frei';};
+// Kind, sub-kind and Wikelo mark of an entry, the same as in the selection of what is watched; 'frei' = not in the catalogue.
+const kindOf=x=>{const c=kItem(x.k); return c?(c.length<10?['S','',0]:[String(c[7]),c[8]||'',c[9]]):['frei','',0];};
 // Suggestions while typing: the catalogue (40 best: name starts with the text first), else the old lists.
 function itemSuggest(q){if(!KAT||String(q||'').trim().length<2){itemLists(); return;}
   // Spaces, hyphens and other signs do not count ("adrenapen" finds "Adrena-Pen").
@@ -682,16 +684,19 @@ function qualField(n,q){const x=kOfForm(n), bs=bandsOf(x);
   if(!bs&&x&&cPart(x[0])) return craftField(x[0],q);
   if(bs) return `<label class="lb-f lb-i-q">${T('Qualitätsband','Quality band')}<select id="lb-iq"><option value="">${T('– nicht angegeben –','– not given –')}</option>${bs.map(b=>`<option${bandTxt(b)===q?' selected':''}>${bandTxt(b)}</option>`).join('')}</select></label>`;
   return `<label class="lb-f lb-i-q">${T('Qualität (optional)','Quality (optional)')}<input id="lb-iq" list="lb-qlist" autocomplete="off" maxlength="30" value="${esc(q||'')}"></label>`;}
-let IGF='all';
+// Filter by kind (since 1.83.0): kind -> chosen sub-kinds (empty set = the whole kind); 'wikelo' = Wikelo items of any kind.
+// Several choices add up, like the ticks of the watch selection; nothing chosen = everything.
+const IGF=new Map();
+const gfOk=x=>{if(!IGF.size) return true; const [a,u,w]=kindOf(x), s=IGF.get(a); return !!(w&&IGF.has('wikelo')||s&&(!s.size||s.has(u)));};
 // Inventory tools (since 1.64.0): sort by name, quality or count (header click, remembered), quality filter "from N";
-// both views (whole inventory and one place) share search, group and quality filter.
+// both views (whole inventory and one place) share search, kind and quality filter.
 const ISKEY='sc_logbuch_isort_v1';
 let ISORT=(()=>{try{const o=JSON.parse(localStorage.getItem(ISKEY)||'null'); if(o&&['n','q','c'].includes(o.k)&&(o.d===1||o.d===-1)) return o;}catch(e){} return {k:'n',d:1};})();
 let IQF=0;
 // Quality as a number: the first number of the entry ("700–799" -> 700, "850" -> 850); none -> null.
 const qNum=x=>{const a=cOf(x); if(a) return Math.min(...a); const m=String(x.q||'').match(/\d+/); return m?+m[0]:null;};
 function iMatch(x,ln){const q=ISQ.trim().toLowerCase(), qn=qNum(x);
-  return (IGF==='all'||groupOf(x)===IGF)&&(!IQF||qn!=null&&qn>=IQF)&&(!q||[x.n,dispName(x),kMeta(kItem(x.k)),x.q||'',ln||'',x.x||''].join(' ').toLowerCase().includes(q));}
+  return gfOk(x)&&(!IQF||qn!=null&&qn>=IQF)&&(!q||[x.n,dispName(x),kMeta(kItem(x.k)),x.q||'',ln||'',x.x||''].join(' ').toLowerCase().includes(q));}
 // Row order; entries without a quality stay last in both directions, ties by name and quality.
 function iCmp(nameOf){return (a,b)=>{const d=ISORT.d; let r=0;
   if(ISORT.k==='c') r=(a.x.c-b.x.c)*d;
@@ -1016,12 +1021,20 @@ function itemFormHtml(){const e=IEDIT!=null?S.items[IEDIT]:null;
     <p class="lb-ierr" id="lb-ierr" role="alert"></p></form>`;}
 const qual=x=>craftCell(x)||(x.q?`<span class="lb-iq">${esc(x.q)}</span>`:'<span class="note">–</span>');
 const itemAct=r=>`<td class="act">${craftBtn(r)}<button type="button" class="btn" data-iedit="${r.i}" aria-label="${esc(T('Ändern','Change')+': '+r.x.n)}">${T('Ändern','Change')}</button><button type="button" class="btn lb-idel" data-idel="${r.i}" aria-label="${esc(T('Entfernen','Remove')+': '+r.x.n)}">${T('Entfernen','Remove')}</button></td>`;
-// Group filter of the overview: the groups that occur, with their count; "free" = entries without the catalogue.
-function groupChips(list=S.items){const by={}; for(const x of list){const g=groupOf(x); by[g]=(by[g]||0)+1;}
-  const keys=Object.keys(KAT&&KAT.gruppen||{}).filter(g=>by[g]); if(by.frei) keys.push('frei'); if(keys.length<2&&IGF==='all') return '';
-  if(IGF!=='all'&&!by[IGF]) IGF='all';
-  const b=(k,txt,n)=>`<button type="button" class="btn lb-gchip" data-igf="${k}" aria-pressed="${IGF===k}">${esc(txt)}${n!=null?` <small>${nf(n)}</small>`:''}</button>`;
-  return `<div class="lb-gchips" role="group" aria-label="${T('Nach Gruppe filtern','Filter by group')}">${b('all',T('Alle','All'),list.length)}${keys.map(k=>b(k,k==='frei'?T('Ohne Katalog','Not in the catalogue'):kGroup(k),by[k])).join('')}</div>`;}
+// Kind filter: the kinds that occur, in the blocks' order of the watch selection, with their count; a chosen kind with
+// several sub-kinds gets a row of its own below. What no longer occurs is dropped from the choice.
+function groupChips(list=S.items){const by=new Map(); let wik=0;
+  for(const x of list){const [a,u,w]=kindOf(x); if(!by.has(a)) by.set(a,{n:0,ua:new Map()}); const m=by.get(a); m.n++; m.ua.set(u,(m.ua.get(u)||0)+1); if(w) wik++;}
+  for(const [a,s] of [...IGF]){if(a==='wikelo'?!wik:!by.has(a)){IGF.delete(a); continue;} if(a!=='wikelo'&&s.size){for(const u of [...s]) if(!by.get(a).ua.has(u)) s.delete(u); if(!s.size) IGF.delete(a);}}
+  const order=[...WBLK.flatMap(b=>b[2]),'frei'], keys=[...by.keys()].sort((a,b)=>order.indexOf(a)-order.indexOf(b));
+  if(keys.length<2&&!IGF.size&&!(wik&&wik<list.length)&&![...by.values()].some(m=>m.ua.size>1)) return '';
+  const nm=a=>a==='frei'?T('Ohne Katalog','Not in the catalogue'):artName(a);
+  const b=(attr,on,txt,n)=>`<button type="button" class="btn lb-gchip" ${attr} aria-pressed="${on}">${on?'✓ ':''}${esc(txt)} <small>${nf(n)}</small></button>`;
+  const subs=keys.filter(a=>IGF.has(a)&&by.get(a).ua.size>1).map(a=>{const s=IGF.get(a), m=by.get(a);
+    return `<div class="lb-gchips lb-gsub" role="group" aria-label="${esc(T('Unterarten','Sub-kinds')+': '+nm(a))}"><span>${esc(nm(a))}:</span>${[...m.ua].sort((x,y)=>uaName(x[0]).localeCompare(uaName(y[0]))).map(([u,n])=>b(`data-igf="${esc(a)}" data-igu="${esc(u)}"`,s.has(u),uaName(u),n)).join('')}</div>`;}).join('');
+  return `<div class="lb-gchips" role="group" aria-label="${T('Nach Art filtern','Filter by kind')}">${b('data-igf="all"',!IGF.size,T('Alle','All'),list.length)}${keys.map(a=>b(`data-igf="${esc(a)}"`,IGF.has(a),nm(a),by.get(a).n)).join('')}${wik?b('data-igf="wikelo"',IGF.has('wikelo'),'Wikelo',wik):''}</div>${subs}`;}
+function gfToggle(a,u){if(a==='all') IGF.clear(); else if(u==null){if(IGF.has(a)) IGF.delete(a); else IGF.set(a,new Set());}
+  else{const s=IGF.get(a)||new Set(); if(s.has(u)) s.delete(u); else s.add(u); IGF.set(a,s);}}
 // All items, grouped by item or by place; the home base leads where places are ordered.
 function itemOverview(){
   const rows=S.items.map((x,i)=>({x,i,ln:locName(x.l)})).filter(r=>iMatch(r.x,r.ln));
@@ -1052,7 +1065,7 @@ function renderMidItems(){const box=$l('mid'), loc=S.sel, a=document.activeEleme
       <h2>${isHome(loc)?'🏠 ':isFav(loc)?'★ ':''}${esc(isShip?s.n:p.n)}</h2><div class="lb-meta">${meta}${list.length?` · ${nf(list.length)} ${T(list.length===1?'Eintrag':'Einträge',list.length===1?'entry':'entries')}, ${pcs(sum)}${valTxt(list.map(r=>r.x))}`:''}</div>
       <div class="lb-acts">${homeBtn(loc)}<button type="button" class="btn" data-mode2="cargo">📦 ${u?`${nf(u)} SCU `:''}${T('Fracht an diesem Ort','Cargo at this place')} →</button></div>
       ${itemFormHtml()}
-      ${list.length?`${list.length>1||ISQ||IGF!=='all'||IQF?`<div class="lb-itools"><label class="lb-f">${T('In diesem Lager suchen (Name, Qualität, Notiz)','Search this storage (name, quality, note)')}<input type="search" id="lb-isq" autocomplete="off" value="${esc(ISQ)}"></label>${qualFilter(lx)}</div>${groupChips(lx)}`:''}<div id="lb-ibox">${placeTable(loc)}</div>`
+      ${list.length?`${list.length>1||ISQ||IGF.size||IQF?`<div class="lb-itools"><label class="lb-f">${T('In diesem Lager suchen (Name, Qualität, Notiz)','Search this storage (name, quality, note)')}<input type="search" id="lb-isq" autocomplete="off" value="${esc(ISQ)}"></label>${qualFilter(lx)}</div>${groupChips(lx)}`:''}<div id="lb-ibox">${placeTable(loc)}</div>`
         :`<p class="lb-empty">${T('Hier liegt noch kein Gegenstand. Trag oben ein, was du hier abgelegt hast.','No item here yet. Enter above what you stored here.')}</p>`}`;
     const e=IEDIT!=null?S.items[IEDIT]:null; if(e&&$l('il')) $l('il').value=e.l;
     if(keep&&keep.loc===loc&&keep.ed===IEDIT) ['in','ic','iq','ix'].forEach((i,k)=>{if($l(i)&&keep.v[k]!=null) $l(i).value=keep.v[k];});
@@ -1099,7 +1112,7 @@ function itemDel(i){const e=S.items[i]; if(!e) return; snap(); S.items.splice(i,
 function itemsHere(){const box=$l('mid'); if(!box) return; box.querySelector('.lb-ihere')?.remove(); const loc=S.sel; if(!loc) return; const n=itemsAt(loc).length;
   box.insertAdjacentHTML('beforeend',`<p class="lb-ihere"><button type="button" class="btn" data-mode2="items">🎖 ${n?T(`${n} ${n===1?'Gegenstand':'Gegenstände'} hier`,`${n} ${n===1?'item':'items'} here`):T('Gegenstand hier eintragen','Add an item here')} →</button></p>`);}
 // Show all items filtered by a text (used by the cockpit's jump from an item's name).
-function findItem(q){ISQ=q||''; S.sel=null; IEDIT=null; IKEEP=false; if(MODE==='items') render(); else mode('items');}
+function findItem(q){ISQ=q||''; IGF.clear(); IQF=0; S.sel=null; IEDIT=null; IKEEP=false; if(MODE==='items') render(); else mode('items');}
 
 /* ---------- dialogs ---------- */
 let dlgOk=null;
@@ -1516,7 +1529,7 @@ view.addEventListener('click',e=>{const t=e.target;
   const g=t.closest('[data-grp]'); if(g){IGRP=g.dataset.grp; render(); return;}
   const so=t.closest('[data-isort]'); if(so){const k=so.dataset.isort; ISORT=ISORT.k===k?{k,d:-ISORT.d}:{k,d:k==='n'?1:-1};
     try{localStorage.setItem(ISKEY,JSON.stringify(ISORT));}catch(e){} render(); view.querySelector(`[data-isort="${k}"]`)?.focus(); return;}
-  const gf=t.closest('[data-igf]'); if(gf){IGF=gf.dataset.igf; render(); view.querySelector(`[data-igf="${IGF}"]`)?.focus(); return;}
+  const gf=t.closest('[data-igf]'); if(gf){const a=gf.dataset.igf, u=gf.dataset.igu; gfToggle(a,u); render(); [...view.querySelectorAll('[data-igf]')].find(b=>b.dataset.igf===a&&b.dataset.igu===u)?.focus(); return;}
   // Inventory log box (ipick selects: see the change listener): take over, drop, remember a storage number, confirm what was there before.
   const dd=t.closest('[data-idest]'); if(dd){const e=iPending().find(x=>x.k===dd.dataset.k); if(!e) return; (IED[e.k]=IED[e.k]||{}).dest=dd.dataset.idest;
     if(!iState(e).need.length) iTake([e],false); else render(); return;}

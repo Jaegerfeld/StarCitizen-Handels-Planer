@@ -2,6 +2,15 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.83.0] – 2026-12-16
+
+### Geändert
+- **Inventar: Filter so fein wie die Übernahme-Auswahl.** Statt acht Gruppen filterst du nach denselben Arten wie bei der Überwachung, zum Beispiel Handwaffen, Rüstung oder Schiffskomponenten. Zu einer gewählten Art erscheinen ihre Unterarten (Kühler, Schild, Helm …), dazu gibt es „Wikelo“. Mehrere Filter gelten zugleich. Gezeigt wird nur, was im Bestand vorkommt.
+
+### Behoben
+- **Sprung zu einem Gegenstand** setzt die Filter zurück, damit er nicht verborgen bleibt.
+- **Handy:** Die Zeile mit dem Lagerwert bricht um und verbreitert die Seite nicht mehr.
+
 ## [1.82.0] – 2026-12-16
 
 ### Hinzugefügt
