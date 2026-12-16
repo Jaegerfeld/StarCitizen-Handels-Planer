@@ -2,6 +2,12 @@
 
 All notable changes to this project. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), versions follow [SemVer](https://semver.org/). German version: [CHANGELOG.md](CHANGELOG.md).
 
+## [1.81.0] – 2026-12-16
+
+### Added
+- **Balance recorder 2.0.0 with its own version.** The recorder shows its number at the start and writes it into `zustand.json`. That lets the SC Cockpit point out a new version.
+- **Updating the recorder.** Unzip the new package and start `Update.bat`: it finds the installed recorder, asks before closing it and replaces only the program files. Balance history, settings and autostart stay.
+
 ## [1.80.2] – 2026-12-16
 
 ### Fixed

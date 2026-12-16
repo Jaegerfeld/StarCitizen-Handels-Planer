@@ -25,11 +25,13 @@ At the first start the window asks once whether to start with Windows. Answer **
 | `Record_balance.bat` | Records while you play. |
 | `Choose_folder.bat` | Picks and remembers another folder for the files. |
 | `Autostart.bat` | Turns starting with Windows on or off. |
-| `kontostand_aufzeichnen.py` | The program behind the four start files. |
+| `Update.bat` | Replaces an installed recorder with the version in this folder. |
+| `kontostand_aufzeichnen.py`, `rekorder_aktualisieren.py` | The programs behind the start files. |
 
 ## Good to know
 
 - **Where is the file?** The window shows it at the start. By default it is next to the LIVE folder, for example `C:\Program Files\Roberts Space Industries\StarCitizen\SC-Cockpit\kontostand.jsonl`. If the program does not find Star Citizen or may not write there, it uses `%LOCALAPPDATA%\SC-Cockpit\`.
+- **New version?** Unzip the new package anywhere and double-click `Update.bat` in it. It finds your installed recorder, asks before closing it and keeps your balance history and settings.
 - **Moved the game?** At its next start the recorder carries your history into the new file and says so. The old file stays.
 - **Two files with German names:** `kontostand.jsonl` is the balance history. `zustand.json` is the latest state of your ship and your vitals for the live board of the SC Cockpit, replaced about every 2 seconds. Please keep the names, the planner and the cockpit look for them.
 - **Used the German package before?** Keep going with this one. It writes to the same files and remembers the same settings. If the recorder starts with Windows, start `Record_balance.bat` once by hand; from then on the autostart uses the new folder.

@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.81.0] – 2026-12-16
+
+### Hinzugefügt
+- **Kontostand-Rekorder 2.0.0 mit eigener Fassung.** Der Rekorder zeigt seine Nummer beim Start und schreibt sie in `zustand.json`. So kann das SC Cockpit auf eine neue Fassung hinweisen.
+- **Rekorder aktualisieren.** Neues Paket entpacken und `Aktualisieren.bat` starten: Sie findet den bisherigen Rekorder, fragt vor dem Schließen und ersetzt nur die Programmdateien. Kontostand, Einstellungen und Autostart bleiben.
+
 ## [1.80.2] – 2026-12-16
 
 ### Behoben

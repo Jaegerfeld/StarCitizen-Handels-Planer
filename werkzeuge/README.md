@@ -37,6 +37,8 @@ Ab 5.0 kommt laut GameGlass-Doku stattdessen `server.game.telemetry.enabled = 1`
 
 **Autostart:** Beim ersten Start fragt das Fenster einmal, ob die Aufzeichnung mit Windows starten soll. Bei **j** legt es einen Eintrag im Autostart-Ordner an (minimiert, zeigt bei jedem Start auf den aktuellen Ordner). Ändern jederzeit mit `Rekorder_Autostart.bat`.
 
+**Neue Fassung:** Neues Paket irgendwo entpacken und darin `Aktualisieren.bat` starten. Es findet den bisherigen Ordner, schließt den Rekorder nach Rückfrage, ersetzt die Programmdateien und lässt Kontostand und Einstellungen unberührt. Die Fassung steht in `rekorder_version.json`.
+
 **Live für die Bordanzeige:** Neben `kontostand.jsonl` entsteht `zustand.json` mit dem letzten Stand aus dem Datenstrom (Schiff, Treibstoff, Waffen, Täuschkörper, Vitalwerte, Umgebung, Kontostand), etwa alle 2 Sekunden ersetzt. Die Übersicht des SC Cockpits zeigt sie live an, wenn du dort unter **📡 Datenquellen** den Ordner `StarCitizen` verbindest.
 
 Bis 1.35.0 lag die Datei unter `%USERPROFILE%\SC-Cockpit\`. Beim ersten Start kopiert das Programm sie an den neuen Ort, die alte bleibt liegen.

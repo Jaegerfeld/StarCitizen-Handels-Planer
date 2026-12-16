@@ -5,9 +5,9 @@ name: Quality
 on:
   push:
     branches: [main]
-    paths: ["**.py", "pyproject.toml", ".github/workflows/quality.yml"]
+    paths: ["**.py", "werkzeuge/**", "pyproject.toml", ".github/workflows/quality.yml"]
   pull_request:
-    paths: ["**.py", "pyproject.toml", ".github/workflows/quality.yml"]
+    paths: ["**.py", "werkzeuge/**", "pyproject.toml", ".github/workflows/quality.yml"]
   workflow_dispatch:
 
 permissions:
@@ -25,3 +25,5 @@ jobs:
         run: pip install "ruff==0.15.*" --quiet
       - name: Ruff (Lint + Import-Ordnung)
         run: python -m ruff check .
+      - name: Rekorder-Fassung (geändert, aber nicht hochgezählt?)
+        run: python werkzeuge/rekorder_paket.py --pruefen

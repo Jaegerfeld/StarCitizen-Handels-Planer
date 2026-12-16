@@ -79,7 +79,7 @@ Du brauchst Windows und Python 3.10 oder neuer.
 
 1. **Python prüfen.** Öffne PowerShell und tipp `py --version`. Steht dort 3.10 oder höher, geht es weiter mit Schritt 2. Sonst installiere Python von [python.org](https://www.python.org/downloads/) und hak dabei „Add python.exe to PATH“ an, oder tipp in PowerShell `winget install Python.Python.3.12`.
 2. **Paket holen.** Öffne den [Handels-Planer](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/) oder das [SC Cockpit](https://jaegerfeld.github.io/sc-cockpit/) (Bereich **Pilot**), dann den Reiter **Sitzungen**, und klick **⬇ Kontostand-Rekorder (Windows)**. Oder lade direkt [SC_Kontostand_Rekorder.zip](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/SC_Kontostand_Rekorder.zip).
-3. **Entpacken.** Entpack den Ordner `SC-Kontostand-Rekorder` an einen festen Platz, zum Beispiel unter Dokumente. Darin liegen vier Startdateien, das Programm, diese Beschreibung und die Lizenz.
+3. **Entpacken.** Entpack den Ordner `SC-Kontostand-Rekorder` an einen festen Platz, zum Beispiel unter Dokumente. Darin liegen fünf Startdateien, das Programm, diese Beschreibung und die Lizenz.
 4. **Einrichten.** Doppelklick auf `Telemetrie_einrichten.bat`. Das Fenster arbeitet drei Schritte ab und meldet jeden:
    - `[1/3]` legt eine eigene Python-Umgebung unter `%USERPROFILE%\.venvs\sc-telemetrie` an. Dein übriges Python bleibt unberührt.
    - `[2/3]` installiert dort das Paket `grpcio`, das den Datenstrom lesen kann. Dafür braucht es Internet.
@@ -203,6 +203,17 @@ Neben `kontostand.jsonl` schreibt der Rekorder etwa alle 2 Sekunden `zustand.jso
 | **Rückgängig** (oder Strg+Z) | Nimmt jede Übernahme zurück, auch die automatische. |
 
 Das Logbuch merkt sich, was übernommen oder verworfen wurde. Liest du denselben Log erneut ein, bucht es nichts doppelt.
+
+## Rekorder aktualisieren
+
+Der Rekorder hat eine eigene Fassung, unabhängig von der Nummer des Handels-Planers. Ab 2.0.0 zeigt sein Fenster sie beim Start. Gibt es eine neuere, weist dich die Übersicht des SC Cockpits darauf hin, wenn dort der Live-Zustand oder der Ordner `StarCitizen` verbunden ist.
+
+1. Lade das neue Paket und entpack es, egal wohin.
+2. Doppelklick darin auf `Aktualisieren.bat`. Es sucht deinen bisherigen Rekorder. Findet es ihn nicht, wählst du seinen Ordner selbst.
+3. Läuft der Rekorder, fragt das Fenster, ob es ihn schließen darf. Danach ersetzt es die Programmdateien und startet ihn wieder.
+4. Den entpackten Ordner kannst du löschen.
+
+Kontostand, gemerkter Speicherort, Python-Umgebung und die Antwort zum Autostart bleiben. `Aktualisieren.bat` lädt nichts aus dem Internet.
 
 ## Wenn etwas nicht klappt
 
