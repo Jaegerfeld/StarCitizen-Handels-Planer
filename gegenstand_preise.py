@@ -26,6 +26,8 @@ import urllib.request
 HERE = pathlib.Path(__file__).resolve().parent
 #: Last fetched prices, used when the API cannot be reached.
 CACHE = HERE / "gegenstaende_preise.json"
+#: Effect of material quality on crafted ship parts (copy from the Bauplan-Planer, rebuilt there on each patch).
+QUALITY = HERE / "qualitaet_spiel.json"
 API = "https://api.star-citizen.wiki/api/items"
 UA = {"User-Agent": "sc-tools-handels-planer (github.com/Jaegerfeld)"}
 
@@ -87,7 +89,9 @@ def load(use_cache: bool = False) -> tuple[dict[str, int], str]:
 
 
 def katalog_mit_preisen(kat_text: str, prices: dict[str, int], day: str) -> str:
-    """The catalogue JSON with the shop prices of its items added (``preise``, ``preise_stand``).
+    """The catalogue JSON with the shop prices of its items added (``preise``, ``preise_stand``), and with the quality
+    data of craftable ship parts (``quali``: patch, muster, teile by class name); without the file the inventory
+    offers no fields for crafted parts.
 
     Args:
         kat_text: Content of gegenstaende_katalog.json.
@@ -101,4 +105,10 @@ def katalog_mit_preisen(kat_text: str, prices: dict[str, int], day: str) -> str:
     keys = {str(x[0]).lower() for x in kat.get("items") or []}
     kat["preise"] = {k: v for k, v in prices.items() if k in keys}
     kat["preise_stand"] = day
+    try:
+        q = json.loads(QUALITY.read_text(encoding="utf-8"))
+        kat["quali"] = {"patch": q["patch"], "muster": q["muster"],
+                        "teile": {t[2].lower(): [t[0], t[1], t[3]] for t in q["teile"].values() if t[2].lower() in keys}}
+    except (OSError, ValueError, IndexError) as e:
+        print(f"  Hinweis: {QUALITY.name} fehlt oder ist unlesbar, das Inventar kennt keine gecrafteten Teile: {e}")
     return json.dumps(kat, ensure_ascii=False, separators=(",", ":"))

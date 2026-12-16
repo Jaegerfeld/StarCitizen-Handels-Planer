@@ -48,6 +48,7 @@
 #   Konzept: Hilfe + Tipps/Fracht-Logbuch/Konzept_Inventar_Ueberwachung.md.
 # =============================================================================
 """HTML, CSS and JS fragments of the "Fracht-Logbuch" tab, inserted by the page builder."""
+from einzelstuecke_seite import ES_CSS, ES_JS
 
 #: Tab button, placed after the existing view tabs.
 LB_TAB = ('    <button class="tab" role="tab" data-view="ledger" aria-selected="false">'
@@ -124,6 +125,7 @@ LB_CSS = r"""
   #view-ledger .lb-iqbox{display:contents}
   #view-ledger .lb-gchips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px} #view-ledger .lb-gchip{min-height:36px}
   #view-ledger .lb-gchip[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:700}
+  #view-ledger .lb-gsub{align-items:center;padding-left:10px;border-left:3px solid var(--accent)} #view-ledger .lb-gsub span{font-size:13px;color:var(--muted)}
   @media (pointer:coarse){#view-ledger .lb-gchip{min-height:44px}}
   #view-ledger .lb-itools{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;margin:12px 0 10px}
   #view-ledger .lb-itools .lb-f{margin:0;flex:1 1 220px} #view-ledger .lb-itools input{width:100%;min-height:38px}
@@ -252,7 +254,7 @@ LB_CSS = r"""
   .lb-memo textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
   .lb-memostat{color:var(--muted);font-size:12.5px;margin-top:4px;min-height:1.3em}
   .lb-memoflag{display:block;color:var(--accent2,var(--accent));font-weight:700}
-  .lb-ival{white-space:nowrap} .lb-ival small{color:var(--muted)}
+  .lb-ival small{color:var(--muted)}
   .lb-merk{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
   .lb-merk h3{font-family:var(--disp);font-size:15px;margin:0 0 6px}
   .lb-merk ul{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:6px}
@@ -305,7 +307,7 @@ LB_CSS = r"""
     #view-ledger .lb-mid{order:-1}
     .lb-places{max-height:360px}
   }
-"""
+""" + ES_CSS
 
 #: Behaviour. Runs before the page's view switcher, which calls ``LB.render``.
 LB_JS = r"""
@@ -332,7 +334,7 @@ const NOTE_ALL='*';
 const cleanNotes=o=>{const out={}; if(o&&typeof o==='object') for(const k in o) if(typeof o[k]==='string'&&o[k].trim()) out[k]=o[k].slice(0,4000); return out;};
 // Items (see "important items"): keep only complete entries, texts cut to a sane length.
 const cleanItems=a=>Array.isArray(a)?a.filter(x=>x&&typeof x.l==='string'&&typeof x.n==='string'&&x.n.trim()&&x.c>=1)
-  .map(x=>({l:x.l,n:x.n.trim().slice(0,80),c:Math.floor(x.c),...(x.k?{k:String(x.k).slice(0,120)}:{}),...(x.bp>0?{bp:Math.round(x.bp)}:{}),...(x.q?{q:String(x.q).slice(0,30)}:{}),...(x.x?{x:String(x.x).slice(0,200)}:{})})):[];
+  .map(x=>({l:x.l,n:x.n.trim().slice(0,80),c:Math.floor(x.c),...(x.k?{k:String(x.k).slice(0,120)}:{}),...(x.bp>0?{bp:Math.round(x.bp)}:{}),...(x.q?{q:String(x.q).replace(/(\d)\s*\/\s*(?=\d)/g,'$1/').slice(0,30)}:{}),...(x.o?{o:1}:{}),...(x.x?{x:String(x.x).slice(0,200)}:{})})):[];
 // Home base: one place ('p:<id>') that leads every place list and target choice; unknown places are dropped.
 const cleanHome=h=>typeof h==='string'&&h.slice(0,2)==='p:'&&PL[h.slice(2)]?h:null;
 // Favourite places: known places only, each once, in the order they were marked.
@@ -370,13 +372,15 @@ function save(){S.saved=new Date().toISOString(); try{localStorage.setItem(KEY,J
 /* ---------- inventory for the other planners (G3, since 1.51.0) ---------- */
 // Blueprint and Wikelo planner (same origin, also inside the cockpit) read the stock from here: English catalogue
 // name, count (cSCU for resources), quality band, place. Written after every save and once the catalogue is there.
+// q: quality per material slot of a crafted ship part ("664/616/616"). aus: crafted parts that are out of the storage
+// (fitted or carried); kept apart, so nobody counts them as lying somewhere.
 const PKEY='sc_inventar_v1';
 let PUBT=0;
 function pubInv(){clearTimeout(PUBT); PUBT=setTimeout(()=>{
   if(!KAT&&S.items.some(y=>y.k)){katLoad().then(()=>pubWrite()); return;} pubWrite();},300);}
-function pubWrite(){const items=S.items.map(y=>{const x=kItem(y.k)||kByName(y.n), m=/(\d+)\s*[–-]\s*(\d+)/.exec(y.q||'');
-    return {k:y.k||'',en:x?x[1]:y.n,c:y.c,b:m?[+m[1],+m[2]]:null,l:y.l,ln:locName(y.l)};});
-  try{localStorage.setItem(PKEY,JSON.stringify({v:1,at:new Date().toISOString(),items}));}catch(e){}
+function pubWrite(){const all=S.items.map(y=>{const x=kItem(y.k)||kByName(y.n), m=/(\d+)\s*[–-]\s*(\d+)/.exec(y.q||'');
+    return {k:y.k||'',en:x?x[1]:y.n,c:y.c,b:m?[+m[1],+m[2]]:null,l:y.l,ln:locName(y.l),...(cKey(y)?{q:cKey(y)}:{})};}), items=all.filter((_,i)=>!S.items[i].o), aus=all.filter((_,i)=>S.items[i].o);
+  try{localStorage.setItem(PKEY,JSON.stringify({v:1,at:new Date().toISOString(),items,...(aus.length?{aus}:{})}));}catch(e){}
   // On window: inside the cockpit each tool's "document" is its own shadow root, the window is shared.
   window.dispatchEvent(new CustomEvent('sc:inventar'));}
 
@@ -649,15 +653,19 @@ function kMeta(x){if(!x) return ''; const b=[kGroup(x[3])];
   if(x[3]==='komponente'){if(x[5]) b.push('S'+x[5]); if(x[6]) b.push(T('Güte ','grade ')+x[6]);}
   else if(x[4]) b.push(x[4]);
   return b.filter(Boolean).join(' · ');}
-// A typed name -> catalogue entry: exact name (DE or EN, any case), else null. Several with the same name: the first.
-const kByName=n=>{const a=KNAME&&KNAME.get(String(n||'').trim().toLowerCase()); return a&&a.length?a[0]:null;};
+// A typed name -> catalogue entry: exact name (DE or EN, any case), else null. Several with the same name: the one that
+// can be crafted (the others are fixed to a ship or a station), else the first.
+const kByName=n=>{const a=KNAME&&KNAME.get(String(n||'').trim().toLowerCase()); return a&&a.length?a.find(x=>cPart(x[0]))||a[0]:null;};
+// The entry being changed keeps its class while its name stays (Serac exists for the 890 Jump and the Polaris).
+const kOfForm=n=>{const e=IEDIT!=null?S.items[IEDIT]:null, a=kByName(n), w=e&&e.k&&e.n===String(n).trim()?kItem(e.k):null; return w&&(cPart(w[0])||!a||!cPart(a[0]))?w:a;};
 const bandsOf=x=>x&&KBAND&&KBAND.has(x[0])?((KAT.baender_abw||{})[x[0]]||KAT.baender||[]):null;
 const bandTxt=b=>`${b[0]}–${b[1]}`;
 // Old free-text entries: give them their catalogue entry where the name is unique there.
 function katMigrate(){let n=0; for(const x of S.items){if(x.k) continue; const a=KNAME.get(x.n.toLowerCase()); if(a&&a.length===1){x.k=a[0][0]; n++;}} if(n) save();}
 const dispName=x=>{const c=kItem(x.k); return c?kName(c):x.n;};
 const nameCell=x=>{const c=kItem(x.k), m=kMeta(c); return `<b>${esc(dispName(x))}</b>${m?`<small class="lb-imeta">${esc(m)}</small>`:''}`;};
-const groupOf=x=>{const c=kItem(x.k); return c?c[3]:'frei';};
+// Kind, sub-kind and Wikelo mark of an entry, the same as in the selection of what is watched; 'frei' = not in the catalogue.
+const kindOf=x=>{const c=kItem(x.k); return c?(c.length<10?['S','',0]:[String(c[7]),c[8]||'',c[9]]):['frei','',0];};
 // Suggestions while typing: the catalogue (40 best: name starts with the text first), else the old lists.
 function itemSuggest(q){if(!KAT||String(q||'').trim().length<2){itemLists(); return;}
   // Spaces, hyphens and other signs do not count ("adrenapen" finds "Adrena-Pen").
@@ -670,19 +678,25 @@ function itemSuggest(q){if(!KAT||String(q||'').trim().length<2){itemLists(); ret
   const list=hit.sort((u,v)=>rank(u)-rank(v)).concat(more).slice(0,40);
   $l('ilist').innerHTML=list.map(x=>`<option value="${esc(kName(x))}">${esc(kMeta(x))}</option>`).join('');}
 // Quality: a resource with bands gets the bands to choose from, anything else free text (optional).
-function qualField(n,q){const x=kByName(n), bs=bandsOf(x);
+// A ship part that can be crafted gets the fields for its values.
+const qualKind=n=>{const x=kOfForm(n); return bandsOf(x)?'band':x&&cPart(x[0])?'c:'+lc(x[0]):'text';};
+function qualField(n,q){const x=kOfForm(n), bs=bandsOf(x);
+  if(!bs&&x&&cPart(x[0])) return craftField(x[0],q);
   if(bs) return `<label class="lb-f lb-i-q">${T('Qualitätsband','Quality band')}<select id="lb-iq"><option value="">${T('– nicht angegeben –','– not given –')}</option>${bs.map(b=>`<option${bandTxt(b)===q?' selected':''}>${bandTxt(b)}</option>`).join('')}</select></label>`;
   return `<label class="lb-f lb-i-q">${T('Qualität (optional)','Quality (optional)')}<input id="lb-iq" list="lb-qlist" autocomplete="off" maxlength="30" value="${esc(q||'')}"></label>`;}
-let IGF='all';
+// Filter by kind (since 1.83.0): kind -> chosen sub-kinds (empty set = the whole kind); 'wikelo' = Wikelo items of any kind.
+// Several choices add up, like the ticks of the watch selection; nothing chosen = everything.
+const IGF=new Map();
+const gfOk=x=>{if(!IGF.size) return true; const [a,u,w]=kindOf(x), s=IGF.get(a); return !!(w&&IGF.has('wikelo')||s&&(!s.size||s.has(u)));};
 // Inventory tools (since 1.64.0): sort by name, quality or count (header click, remembered), quality filter "from N";
-// both views (whole inventory and one place) share search, group and quality filter.
+// both views (whole inventory and one place) share search, kind and quality filter.
 const ISKEY='sc_logbuch_isort_v1';
 let ISORT=(()=>{try{const o=JSON.parse(localStorage.getItem(ISKEY)||'null'); if(o&&['n','q','c'].includes(o.k)&&(o.d===1||o.d===-1)) return o;}catch(e){} return {k:'n',d:1};})();
 let IQF=0;
 // Quality as a number: the first number of the entry ("700–799" -> 700, "850" -> 850); none -> null.
-const qNum=x=>{const m=String(x.q||'').match(/\d+/); return m?+m[0]:null;};
+const qNum=x=>{const a=cOf(x); if(a) return Math.min(...a); const m=String(x.q||'').match(/\d+/); return m?+m[0]:null;};
 function iMatch(x,ln){const q=ISQ.trim().toLowerCase(), qn=qNum(x);
-  return (IGF==='all'||groupOf(x)===IGF)&&(!IQF||qn!=null&&qn>=IQF)&&(!q||[x.n,dispName(x),kMeta(kItem(x.k)),x.q||'',ln||'',x.x||''].join(' ').toLowerCase().includes(q));}
+  return gfOk(x)&&(!IQF||qn!=null&&qn>=IQF)&&(!q||[x.n,dispName(x),kMeta(kItem(x.k)),x.q||'',ln||'',x.x||''].join(' ').toLowerCase().includes(q));}
 // Row order; entries without a quality stay last in both directions, ties by name and quality.
 function iCmp(nameOf){return (a,b)=>{const d=ISORT.d; let r=0;
   if(ISORT.k==='c') r=(a.x.c-b.x.c)*d;
@@ -697,6 +711,7 @@ function qualFilter(list){if(!list.some(x=>qNum(x)!=null)){IQF=0; return '';}
   const th=(KAT&&KAT.baender||[]).map(b=>b[0]).filter(v=>v>0);
   return `<label class="lb-f lb-iqf">${T('Qualität','Quality')}<select id="lb-iqf"><option value="0">${T('alle','all')}</option>${th.map(v=>`<option value="${v}"${IQF===v?' selected':''}>${T('ab','from')} ${v}</option>`).join('')}</select></label>`;}
 
+/*__EINZELSTUECKE__*/
 /* ---------- stock value (G5, since 1.53.0) ---------- */
 // Per entry: own purchase price from the log (bp) first, else the cheapest shop price of the item (catalogue,
 // KAT.preise from the Wiki API / UEX), else for resources the best sell price per SCU from the trade data (M.px;
@@ -712,7 +727,7 @@ function itemVal(y){if(y.bp>0) return y.bp*y.c; const x=kItem(y.k)||kByName(y.n)
 // Extend here: catalogue groups and single catalogue keys (lower case) that count as real-money items.
 const ECHTGELD={gruppen:new Set(['paint']), keys:new Set([])};
 const isEchtgeld=y=>{const x=kItem(y.k)||kByName(y.n); return !!x&&(ECHTGELD.gruppen.has(x[3])||ECHTGELD.keys.has(String(x[0]).toLowerCase()));};
-function valSum(list){let v=0, miss=0, echt=0; for(const y of list){const w=itemVal(y); if(w!=null) v+=w; else if(isEchtgeld(y)) echt++; else miss++;} return {v,miss,echt};}
+function valSum(list){let v=0, miss=0, echt=0; for(const y of list){if(y.o) continue; const w=itemVal(y); if(w!=null) v+=w; else if(isEchtgeld(y)) echt++; else miss++;} return {v,miss,echt};}
 function valTxt(list){if(!KAT) return ''; const {v,miss,echt}=valSum(list); if(!v&&!miss&&!echt) return '';
   const tip=T(`Wert: eigener Kaufpreis aus dem Log, sonst günstigster Shop-Preis (UEX-Angebote über die Star Citizen Wiki API, Stand ${KAT.preise_stand||'–'}), bei Ressourcen bester Verkaufspreis je SCU.`,`Value: own purchase price from the log, else the cheapest shop price (UEX offers via the Star Citizen Wiki API, as of ${KAT.preise_stand||'–'}), for resources the best sell price per SCU.`)+' '+T('Paints und andere Echtgeld-Gegenstände ohne Spielpreis gehen nicht in die Summe ein.','Paints and other real-money items without an in-game price are not part of the sum.');
   return ` · <span class="lb-ival" title="${esc(tip)}">≈ ${nf(Math.round(v))} aUEC${miss||echt?` <small>(${[miss?`${nf(miss)} ${T(miss===1?'Eintrag':'Einträge',miss===1?'entry':'entries')} ${T('ohne Preis','without a price')}`:'',echt?`${nf(echt)} ${T('Echtgeld, ohne Spielwert','real money, no in-game value')}`:''].filter(Boolean).join(' · ')})</small>`:''}</span>`;}
@@ -765,6 +780,7 @@ const watched=c=>{const x=kItem(c); return !x||x.length<10||wOn(x,false);};
 function iRelevant(e){
   if(e.kind==='boxat'){const it=boxList(S.lg.box[e.box]||{it:{}}); return !it.length||it.some(([c])=>watched(c));}
   if(e.u>0||e.it.some(([c])=>watched(c))) return true;
+  if(e.kind==='in'&&e.it.some(([c])=>cOut(c).length)) return true;
   if(e.kind!=='out') return false; const l=invPlace(e)||(e.pl&&PL[e.pl]?'p:'+e.pl:null);
   return !l||e.it.some(([c])=>haveAt(l,c)>0);}
 const iShown=()=>{const l=iPending(); return KAT?l.filter(iRelevant):l;};
@@ -772,7 +788,7 @@ const iShown=()=>{const l=iPending(); return KAT?l.filter(iRelevant):l;};
 const iSplit=it=>{const a=[], b=[]; for(const p of it) (watched(p[0])?a:b).push(p); return [a,b];};
 const unTxt=b=>b.length?T(`nicht überwacht: ${b.map(([c,n])=>`${n}× ${clsName(c)}`).join(', ')}`,`not watched: ${b.map(([c,n])=>`${n}× ${clsName(c)}`).join(', ')}`):'';
 // Stock at a place for picking what an elevator order took out (the log gives only the count): key -> name.
-const stockAt=l=>{const m=new Map(); for(const y of S.items) if(y.l===l&&y.k&&!m.has(y.k.toLowerCase())) m.set(y.k.toLowerCase(),[y.k,y.n]); return [...m.values()];};
+const stockAt=l=>{const m=new Map(); for(const y of S.items) if(y.l===l&&!y.o&&y.k&&!m.has(y.k.toLowerCase())) m.set(y.k.toLowerCase(),[y.k,y.n]); return [...m.values()];};
 // Picked items of an event as [[class,n]] (choice '-' = not in the inventory, nothing taken off).
 // Each unnamed stack: the chosen item and how many pieces (default 1).
 const iPicks=e=>{const ed=IED[e.k]||{}, p=ed.p||[], q=ed.q||[], m={}; p.forEach((c,i)=>{if(c&&c!=='-'&&!c.startsWith('box:')) m[c]=(m[c]||0)+Math.max(1,Math.floor(+q[i]||1));}); return Object.entries(m);};
@@ -781,7 +797,7 @@ const iBoxPicks=e=>[...new Set(((IED[e.k]||{}).p||[]).filter(c=>c&&c.startsWith(
 const iAll=e=>{const m=new Map(e.it.map(([c,n])=>[c,n])); for(const [c,n] of iPicks(e)) m.set(c,(m.get(c)||0)+n);
   for(const id of iBoxPicks(e)) for(const [c,n] of boxList(S.lg.box[id]||{it:{}})) m.set(c,(m.get(c)||0)+n); return [...m.entries()];};
 const clsName=c=>{const x=kItem(c); return x?kName(x):String(c).replace(/_/g,' ');};
-const haveAt=(l,c)=>S.items.filter(y=>y.l===l&&String(y.k||'').toLowerCase()===String(c).toLowerCase()).reduce((a,y)=>a+y.c,0);
+const haveAt=(l,c)=>S.items.filter(y=>y.l===l&&!y.o&&String(y.k||'').toLowerCase()===String(c).toLowerCase()).reduce((a,y)=>a+y.c,0);
 // Where an event happened and what it still needs: a buy goes to the storage of the place of the session; a move
 // names the storage by number (learned once, G-D6); taking out more than is listed asks first (G-D7).
 function iState(e){const ed=IED[e.k]||{}, need=[]; let l=ed.l||null, sug=null;
@@ -792,10 +808,11 @@ function iState(e){const ed=IED[e.k]||{}, need=[]; let l=ed.l||null, sug=null;
   const miss=e.kind==='out'&&l?e.it.filter(([c,n])=>haveAt(l,c)<n):[];
   if(miss.length&&!ed.ok) need.push('alt');
   if(e.u>0&&l&&((ed.p||[]).filter(Boolean).length<e.u)) need.push('pick');
+  if(cOpen(e,l)) need.push('craft');
   return {l,need,sug,miss};}
 function iApply(e,st){if(e.inv&&st.l&&!S.lg.inv[e.inv]) S.lg.inv[e.inv]=st.l;  // learn the storage number on taking over
   if(e.kind==='boxat'){const b=boxOf(e.box), it=boxList(b), txt=it.map(([c,n])=>`${n}× ${clsName(c)}`).join(', ');
-    if(b.l&&b.l!==st.l) for(const [c,n] of it){let rest=n; for(const y of S.items.filter(y=>y.l===b.l&&String(y.k||'').toLowerCase()===c.toLowerCase())){const d=Math.min(y.c,rest); y.c-=d; rest-=d; if(!rest) break;}}
+    if(b.l&&b.l!==st.l) for(const [c,n] of it){let rest=n; for(const y of S.items.filter(y=>y.l===b.l&&!isCr(y)&&String(y.k||'').toLowerCase()===c.toLowerCase())){const d=Math.min(y.c,rest); y.c-=d; rest-=d; if(!rest) break;}}
     const [wa,wb]=KAT?iSplit(it):[it,[]];
     for(const [c,n] of wa){const y=S.items.find(y=>y.l===st.l&&String(y.k||'').toLowerCase()===c.toLowerCase()&&!y.q); if(y) y.c+=n; else S.items.push({l:st.l,n:clsName(c),k:c,c:n});}
     S.items=S.items.filter(y=>y.c>0); b.l=st.l; S.lg.done[e.k]='u';
@@ -805,15 +822,14 @@ function iApply(e,st){if(e.inv&&st.l&&!S.lg.inv[e.inv]) S.lg.inv[e.inv]=st.l;  /
   if(e.bx) boxAdd(boxOf(e.bx),e.it,e.kind==='in'?-1:1);
   const l=st.l, all=iAll(e), unk=e.u>0?((IED[e.k]||{}).p||[]).filter(c=>c==='-').length:0;
   const txt=all.map(([c,n])=>`${n}× ${clsName(c)}`).concat(unk>0?[T(`${unk} ${unk===1?'Stapel':'Stapel'} nicht im Inventar`,`${unk} ${unk===1?'stack':'stacks'} not in the inventory`)]:[]).join(', ');
-  if(e.kind==='out'){for(const [c,n] of all){let rest=n;
-      for(const y of S.items.filter(y=>y.l===l&&String(y.k||'').toLowerCase()===c.toLowerCase())){const d=Math.min(y.c,rest); y.c-=d; rest-=d; if(!rest) break;}}
+  if(e.kind==='out'){for(const [c,n] of all) takeOff(l,c,n,e);
     S.items=S.items.filter(y=>y.c>0);
     log(T(`Aus dem Log: ausgelagert ${txt} ← ${locName(l)}${e.via==='aufzug'?' (Frachtaufzug)':''}`,`From the log: taken out ${txt} ← ${locName(l)}${e.via==='aufzug'?' (freight elevator)':''}`));}
   else if(st.bag) log(T(`Aus dem Log: gekauft ${txt} für ${nf(e.v)} aUEC, getragen (nicht im Lager)`,`From the log: bought ${txt} for ${nf(e.v)} aUEC, carried (not in storage)`));
-  else{const each=e.kind==='buy'&&e.v&&e.it[0]?Math.round(e.v/Math.max(1,e.it[0][1])):0, [wa,wb]=KAT?iSplit(e.it):[e.it,[]];
+  else{const each=e.kind==='buy'&&e.v&&e.it[0]?Math.round(e.v/Math.max(1,e.it[0][1])):0, [wa,wb]=e.kind==='in'&&cAsk(e,l).length?iSplit(cBack(e,l)):KAT?iSplit(e.it):[e.it,[]]; S.items=S.items.filter(y=>y.c>0);
     for(const [c,n] of wa){const y=S.items.find(y=>y.l===l&&String(y.k||'').toLowerCase()===c.toLowerCase()&&!y.q);
       if(y){y.c+=n; if(each) y.bp=each;} else S.items.push({l,n:clsName(c),k:c,c:n,...(each?{bp:each}:{})});}
-    const wt=wb.length?wa.map(([c,n])=>`${n}× ${clsName(c)}`).join(', ')||'–':txt;
+    const wt=wb.length?e.it.filter(([c])=>!wb.some(w=>w[0]===c)).map(([c,n])=>`${n}× ${clsName(c)}`).join(', ')||'–':txt;
     log((e.kind==='buy'?T(`Aus dem Log: gekauft ${wt} → ${locName(l)} für ${nf(e.v)} aUEC`,`From the log: bought ${wt} → ${locName(l)} for ${nf(e.v)} aUEC`)
       :T(`Aus dem Log: eingelagert ${wt} → ${locName(l)}`,`From the log: stored ${wt} → ${locName(l)}`))+(wb.length?' · '+unTxt(wb)+T(' (nicht ins Inventar)',' (not into the inventory)'):''));}
   S.lg.done[e.k]='u';}
@@ -845,6 +861,7 @@ function iRow(e,st){const k=esc(e.k), icon={buy:'🛒',in:'⬇',out:'⬆',boxat:
     inputs+=`<p class="lb-need">${T('Welche? Das Spiel nennt hier nur die Zahl der Stapel. Hebst du die Gegenstände im Spiel einzeln auf, erkennt die Seite sie selbst. Hast du sie per Aufzug wieder eingelagert, „Verwerfen“: Das Zurückschicken steht nicht im Log.','Which ones? The game logs only the number of stacks here. If you pick the items up one by one in the game, the page recognises them itself. If you sent them back down with the elevator, “Drop”: sending back is not in the log.')}</p>`+Array.from({length:e.u},(_,i)=>`<label>${T('Stück','Pieces')}<input type="number" min="1" step="1" inputmode="numeric" class="lb-qty" data-ipq="${k}" data-i="${i}" value="${esc(q[i]||1)}"></label><label>${T('Stapel','Stack')} ${i+1}<select data-ipick="${k}" data-i="${i}"><option value="">${T('bitte wählen','please choose')}</option>${opts.map(([c,n])=>`<option value="${esc(c)}"${p[i]===c?' selected':''}>${esc(clsName(c)||n)}</option>`).join('')}${Object.entries(S.lg.box).filter(([,b])=>b.l===st.l&&boxList(b).length).map(([id,b])=>`<option value="box:${esc(id)}"${p[i]==='box:'+id?' selected':''}>📦 ${esc(boxName(b.c))} · ${esc(boxList(b).map(([c,n])=>`${n}× ${clsName(c)}`).join(', ').slice(0,60))}</option>`).join('')}<option value="-"${p[i]==='-'?' selected':''}>${T('steht nicht im Inventar','not in the inventory')}</option></select></label>`).join('');}
   if(st.need.includes('dest')) inputs+=`<p class="lb-need">${T('Wohin ging der Kauf? Das wählst du am Kiosk, das Log nennt es nicht.','Where did the buy go? You choose that at the kiosk; the log does not say.')}</p><button type="button" class="btn" data-idest="lager" data-k="${k}">🏬 ${T('Ins Lager','Into storage')}${st.sug||st.l?' · '+esc(locName(st.l||st.sug)):''}</button><button type="button" class="btn" data-idest="bag" data-k="${k}">🎒 ${T('Getragen (Rucksack, Panzerung)','Carried (backpack, armour)')}</button>`;
   if(st.need.includes('alt')) inputs+=`<p class="lb-need">⚠ ${T(`Laut Inventar lag dort weniger: ${st.miss.map(([c,n])=>`${n}× ${esc(clsName(c))}`).join(', ')}. War das schon vorher dort?`,`Per the inventory there was less: ${st.miss.map(([c,n])=>`${n}× ${esc(clsName(c))}`).join(', ')}. Was it there before?`)} <button type="button" class="btn" data-iok="${k}">${T('Ja, übernehmen','Yes, take over')}</button></p>`;
+  if(st.l) inputs+=cAskHtml(e,st.l);
   return `<li class="lb-tr"><div class="lb-trx"><small>${lgTime(e.t)}</small> <b>${icon} ${what}: ${items}</b>${where}${extra}</div>${inputs}
     ${st.need.includes('dest')?'':`<button type="button" class="btn" data-itake="${k}"${st.need.length?' disabled':''}>${T('Übernehmen','Take over')}</button>`}<button type="button" class="lb-quiet" data-idrop="${k}">${T('Verwerfen','Drop')}</button></li>`;}
 function iInboxHtml(){const o=logItems();
@@ -934,7 +951,7 @@ const ITEM_SUG=['MG Scrip','Council Scrip','Wikelo Favor','Polaris Bit','ASD Sec
 const QUAL_SUG=['Pristine','Worn','Flawed','Damaged','Grade AAA','Grade AA','Grade A','Grade B','Grade C'];
 // IKEEP: keep what is typed in the form across a redraw (false right after a submit, an edit or a cancel).
 let MODE='cargo', IGRP='item', IEDIT=null, ISQ='', IKEEP=true;
-const iKey=(l,n,q)=>l+'|'+String(n).toLowerCase()+'|'+String(q||'').toLowerCase();
+const iKey=(l,n,q,o)=>l+'|'+String(n).toLowerCase()+'|'+String(q||'').toLowerCase()+(o?'|o':'');
 const parseCount=v=>{const d=String(v??'').replace(/[^\d]/g,''); return d?parseInt(d,10):NaN;};
 const itemsAt=loc=>S.items.filter(x=>x.l===loc);
 const pcs=n=>`${nf(n)} ${T('Stück',n===1?'piece':'pieces')}`;
@@ -991,23 +1008,33 @@ function itemLists(){const wk=M.wikelo||[], wkSet=new Set(wk.map(n=>n.toLowerCas
 // Form at the selected place: add an item there, or change one (then with the place, to move it).
 function itemFormHtml(){const e=IEDIT!=null?S.items[IEDIT]:null;
   return `<form class="lb-iform" id="lb-iform" novalidate>
-    <h3>${e?T('Eintrag ändern','Change entry'):T('Gegenstand hier eintragen','Add an item here')}</h3>
-    <p class="lb-ihint">${KAT?T(`Tipp: Beim Tippen schlägt der Katalog Gegenstände aus dem Spiel vor (${nf(KAT.items.length)}, Patch ${esc(KAT.patch||'')}). Anderes geht als freier Text.`,`Tip: while you type, the catalogue suggests items from the game (${nf(KAT.items.length)}, patch ${esc(KAT.patch||'')}). Anything else works as free text.`):T('Der Katalog lädt …','Loading the catalogue …')}</p>
-    <label class="lb-f lb-i-n">${T('Gegenstand','Item')}<input id="lb-in" list="lb-ilist" autocomplete="off" maxlength="80" value="${esc(e?e.n:'')}"></label>
-    <label class="lb-f lb-i-c">${T('Stück','Count')}<input id="lb-ic" inputmode="numeric" autocomplete="off" value="${e?e.c:1}"></label>
-    <span id="lb-iqbox" class="lb-iqbox">${qualField(e?e.n:'',e&&e.q||'')}</span>
+    <h3>${e&&ISPLIT?`🛠 ${T('Gecraftetes Teil','Crafted part')}: ${esc(e.n)}`:e?T('Eintrag ändern','Change entry'):T('Gegenstand hier eintragen','Add an item here')}</h3>
+    ${e&&ISPLIT?'':`<p class="lb-ihint">${KAT?T(`Tipp: Beim Tippen schlägt der Katalog Gegenstände aus dem Spiel vor (${nf(KAT.items.length)}, Patch ${esc(KAT.patch||'')}). Anderes geht als freier Text.`,`Tip: while you type, the catalogue suggests items from the game (${nf(KAT.items.length)}, patch ${esc(KAT.patch||'')}). Anything else works as free text.`):T('Der Katalog lädt …','Loading the catalogue …')}</p>`}
+    ${e&&ISPLIT&&e.c>1?`<p class="lb-ihint">${T(`Im Stapel liegen ${nf(e.c)} Stück. Die Stückzahl unten wird mit diesen Werten als eigener Eintrag abgetrennt.`,`The stack holds ${nf(e.c)} pieces. The count below is taken off it as its own entry with these values.`)}</p>`:''}
+    <label class="lb-f lb-i-n">${T('Gegenstand','Item')}<input id="lb-in"${e&&ISPLIT?' readonly':''} list="lb-ilist" autocomplete="off" maxlength="80" value="${esc(e?e.n:'')}"></label>
+    <label class="lb-f lb-i-c">${T('Stück','Count')}<input id="lb-ic" inputmode="numeric" autocomplete="off" value="${e&&!ISPLIT?e.c:1}"></label>
+    <span id="lb-iqbox" class="lb-iqbox" data-kind="${esc(qualKind(e?e.n:''))}">${qualField(e?e.n:'',e&&e.q||'')}</span>
     <label class="lb-f lb-i-x">${T('Notiz (optional)','Note (optional)')}<input id="lb-ix" autocomplete="off" maxlength="200" value="${esc(e&&e.x||'')}"></label>
     ${e?`<label class="lb-f lb-i-l">${T('Liegt an (zum Verschieben ändern)','Is at (change it to move the item)')}<select id="lb-il">${targetOptions(null)}</select></label>`:''}
+    ${e&&!ISPLIT&&isCr(e)?`<label class="lb-check"><input type="checkbox" id="lb-io"${e.o?' checked':''}> ${T('Eingebaut oder dabei (liegt gerade nicht im Lager)','Fitted or carried (not in the storage right now)')}</label>`:''}
     <div class="lb-ibtn"><button type="submit" class="btn pri">${e?T('Speichern','Save'):T('Eintragen','Add')}</button>${e?`<button type="button" class="btn" id="lb-icancel">${T('Abbrechen','Cancel')}</button>`:''}</div>
     <p class="lb-ierr" id="lb-ierr" role="alert"></p></form>`;}
-const qual=x=>x.q?`<span class="lb-iq">${esc(x.q)}</span>`:'<span class="note">–</span>';
-const itemAct=r=>`<td class="act"><button type="button" class="btn" data-iedit="${r.i}" aria-label="${esc(T('Ändern','Change')+': '+r.x.n)}">${T('Ändern','Change')}</button><button type="button" class="btn lb-idel" data-idel="${r.i}" aria-label="${esc(T('Entfernen','Remove')+': '+r.x.n)}">${T('Entfernen','Remove')}</button></td>`;
-// Group filter of the overview: the groups that occur, with their count; "free" = entries without the catalogue.
-function groupChips(list=S.items){const by={}; for(const x of list){const g=groupOf(x); by[g]=(by[g]||0)+1;}
-  const keys=Object.keys(KAT&&KAT.gruppen||{}).filter(g=>by[g]); if(by.frei) keys.push('frei'); if(keys.length<2&&IGF==='all') return '';
-  if(IGF!=='all'&&!by[IGF]) IGF='all';
-  const b=(k,txt,n)=>`<button type="button" class="btn lb-gchip" data-igf="${k}" aria-pressed="${IGF===k}">${esc(txt)}${n!=null?` <small>${nf(n)}</small>`:''}</button>`;
-  return `<div class="lb-gchips" role="group" aria-label="${T('Nach Gruppe filtern','Filter by group')}">${b('all',T('Alle','All'),list.length)}${keys.map(k=>b(k,k==='frei'?T('Ohne Katalog','Not in the catalogue'):kGroup(k),by[k])).join('')}</div>`;}
+const qual=x=>craftCell(x)||(x.q?`<span class="lb-iq">${esc(x.q)}</span>`:'<span class="note">–</span>');
+const itemAct=r=>`<td class="act">${craftBtn(r)}<button type="button" class="btn" data-iedit="${r.i}" aria-label="${esc(T('Ändern','Change')+': '+r.x.n)}">${T('Ändern','Change')}</button><button type="button" class="btn lb-idel" data-idel="${r.i}" aria-label="${esc(T('Entfernen','Remove')+': '+r.x.n)}">${T('Entfernen','Remove')}</button></td>`;
+// Kind filter: the kinds that occur, in the blocks' order of the watch selection, with their count; a chosen kind with
+// several sub-kinds gets a row of its own below. What no longer occurs is dropped from the choice.
+function groupChips(list=S.items){const by=new Map(); let wik=0;
+  for(const x of list){const [a,u,w]=kindOf(x); if(!by.has(a)) by.set(a,{n:0,ua:new Map()}); const m=by.get(a); m.n++; m.ua.set(u,(m.ua.get(u)||0)+1); if(w) wik++;}
+  for(const [a,s] of [...IGF]){if(a==='wikelo'?!wik:!by.has(a)){IGF.delete(a); continue;} if(a!=='wikelo'&&s.size){for(const u of [...s]) if(!by.get(a).ua.has(u)) s.delete(u); if(!s.size) IGF.delete(a);}}
+  const order=[...WBLK.flatMap(b=>b[2]),'frei'], keys=[...by.keys()].sort((a,b)=>order.indexOf(a)-order.indexOf(b));
+  if(keys.length<2&&!IGF.size&&!(wik&&wik<list.length)&&![...by.values()].some(m=>m.ua.size>1)) return '';
+  const nm=a=>a==='frei'?T('Ohne Katalog','Not in the catalogue'):artName(a);
+  const b=(attr,on,txt,n)=>`<button type="button" class="btn lb-gchip" ${attr} aria-pressed="${on}">${on?'✓ ':''}${esc(txt)} <small>${nf(n)}</small></button>`;
+  const subs=keys.filter(a=>IGF.has(a)&&by.get(a).ua.size>1).map(a=>{const s=IGF.get(a), m=by.get(a);
+    return `<div class="lb-gchips lb-gsub" role="group" aria-label="${esc(T('Unterarten','Sub-kinds')+': '+nm(a))}"><span>${esc(nm(a))}:</span>${[...m.ua].sort((x,y)=>uaName(x[0]).localeCompare(uaName(y[0]))).map(([u,n])=>b(`data-igf="${esc(a)}" data-igu="${esc(u)}"`,s.has(u),uaName(u),n)).join('')}</div>`;}).join('');
+  return `<div class="lb-gchips" role="group" aria-label="${T('Nach Art filtern','Filter by kind')}">${b('data-igf="all"',!IGF.size,T('Alle','All'),list.length)}${keys.map(a=>b(`data-igf="${esc(a)}"`,IGF.has(a),nm(a),by.get(a).n)).join('')}${wik?b('data-igf="wikelo"',IGF.has('wikelo'),'Wikelo',wik):''}</div>${subs}`;}
+function gfToggle(a,u){if(a==='all') IGF.clear(); else if(u==null){if(IGF.has(a)) IGF.delete(a); else IGF.set(a,new Set());}
+  else{const s=IGF.get(a)||new Set(); if(s.has(u)) s.delete(u); else s.add(u); IGF.set(a,s);}}
 // All items, grouped by item or by place; the home base leads where places are ordered.
 function itemOverview(){
   const rows=S.items.map((x,i)=>({x,i,ln:locName(x.l)})).filter(r=>iMatch(r.x,r.ln));
@@ -1028,8 +1055,8 @@ function placeTable(loc){const list=S.items.map((x,i)=>({x,i})).filter(r=>r.x.l=
   if(!list.length) return `<p class="lb-iempty">${T('Kein Eintrag passt zu dieser Suche.','No entry matches this search.')}</p>`;
   return `<div class="tablewrap"><table class="lb-itab">${itabHead(T('Gegenstand','Item'))}<tbody>${list.map(r=>`<tr><td>${nameCell(r.x)}</td><td>${qual(r.x)}</td><td class="num">${nf(r.x.c)}</td><td class="note-col">${esc(r.x.x||'')}</td>${itemAct(r)}</tr>`).join('')}</tbody></table></div>`;}
 // Middle column of the items view.
-function renderMidItems(){const box=$l('mid'), loc=S.sel, a=document.activeElement;
-  const keep=IKEEP&&$l('iform')?{v:['in','ic','iq','ix'].map(i=>$l(i)?.value),loc,ed:IEDIT}:null, foc=IKEEP&&a&&a.id&&box.contains(a)?a.id:null; IKEEP=true;
+function renderMidItems(){const box=$l('mid'), loc=S.sel, a=document.activeElement; SIT=null;
+  const keep=IKEEP&&$l('iform')?{c:[...box.querySelectorAll('[data-cv],[data-cs]')].map(i=>i.value),cd:!!box.querySelector('.lb-craft details[open]'),v:['in','ic','iq','ix'].map(i=>$l(i)?.value),loc,ed:IEDIT}:null, foc=IKEEP&&a&&a.id&&box.contains(a)?a.id:null; IKEEP=true;
   if(loc){const isShip=loc[0]==='s', s=isShip?shipById(loc.slice(2)):null, p=isShip?null:PL[loc.slice(2)];
     if(isShip&&!s||!isShip&&!p){S.sel=null; renderMidItems(); return;}
     const list=S.items.map((x,i)=>({x,i})).filter(r=>r.x.l===loc), sum=list.reduce((n,r)=>n+r.x.c,0), lx=list.map(r=>r.x);
@@ -1038,10 +1065,13 @@ function renderMidItems(){const box=$l('mid'), loc=S.sel, a=document.activeEleme
       <h2>${isHome(loc)?'🏠 ':isFav(loc)?'★ ':''}${esc(isShip?s.n:p.n)}</h2><div class="lb-meta">${meta}${list.length?` · ${nf(list.length)} ${T(list.length===1?'Eintrag':'Einträge',list.length===1?'entry':'entries')}, ${pcs(sum)}${valTxt(list.map(r=>r.x))}`:''}</div>
       <div class="lb-acts">${homeBtn(loc)}<button type="button" class="btn" data-mode2="cargo">📦 ${u?`${nf(u)} SCU `:''}${T('Fracht an diesem Ort','Cargo at this place')} →</button></div>
       ${itemFormHtml()}
-      ${list.length?`${list.length>1||ISQ||IGF!=='all'||IQF?`<div class="lb-itools"><label class="lb-f">${T('In diesem Lager suchen (Name, Qualität, Notiz)','Search this storage (name, quality, note)')}<input type="search" id="lb-isq" autocomplete="off" value="${esc(ISQ)}"></label>${qualFilter(lx)}</div>${groupChips(lx)}`:''}<div id="lb-ibox">${placeTable(loc)}</div>`
+      ${list.length?`${list.length>1||ISQ||IGF.size||IQF?`<div class="lb-itools"><label class="lb-f">${T('In diesem Lager suchen (Name, Qualität, Notiz)','Search this storage (name, quality, note)')}<input type="search" id="lb-isq" autocomplete="off" value="${esc(ISQ)}"></label>${qualFilter(lx)}</div>${groupChips(lx)}`:''}<div id="lb-ibox">${placeTable(loc)}</div>`
         :`<p class="lb-empty">${T('Hier liegt noch kein Gegenstand. Trag oben ein, was du hier abgelegt hast.','No item here yet. Enter above what you stored here.')}</p>`}`;
     const e=IEDIT!=null?S.items[IEDIT]:null; if(e&&$l('il')) $l('il').value=e.l;
     if(keep&&keep.loc===loc&&keep.ed===IEDIT) ['in','ic','iq','ix'].forEach((i,k)=>{if($l(i)&&keep.v[k]!=null) $l(i).value=keep.v[k];});
+    // A part typed before the redraw: its fields come from the name, then what was typed in them.
+    if(keep&&keep.loc===loc&&keep.ed===IEDIT){const b=$l('iqbox'), n=$l('in').value; if(b.dataset.kind!==qualKind(n)){const q=$l('iq')?.value; b.dataset.kind=qualKind(n); b.innerHTML=qualField(n,q);}
+      const cs=[...b.querySelectorAll('[data-cv],[data-cs]')]; if(cs.length&&cs.length===keep.c.length){cs.forEach((i,k)=>{i.value=keep.c[k];}); if(keep.cd) b.querySelector('details').open=true; craftInput(cs.find(i=>i.matches('[data-cv]')&&i.value)||cs[0]);}}
   } else {
     const all=S.items.reduce((n,x)=>n+x.c,0);
     box.innerHTML=`${iInboxHtml()}<div class="lb-empty"><h2>${T('Inventar','Inventory')}</h2><p>${T('Wähle rechts einen Ort oder links ein Schiff, um dort einen Gegenstand einzutragen: Waffen, Rüstung, Essen, Werkzeuge, Schiffskomponenten, Paints, Ressourcen mit Qualität, Medaillen und Scrips.','Pick a place on the right or a ship on the left to add an item there: weapons, armour, food, tools, ship components, paints, resources with a quality, medals and scrip.')}</p></div>
@@ -1055,21 +1085,26 @@ function renderMidItems(){const box=$l('mid'), loc=S.sel, a=document.activeEleme
   }
   if(foc){const el=document.getElementById(foc); if(el){el.focus({preventScroll:true}); if(foc==='lb-isq'){try{el.setSelectionRange(el.value.length,el.value.length);}catch(e){}}}}
   wAfter();}
-function itemEdit(i){const e=S.items[i]; if(!e) return; IEDIT=i; IKEEP=false; S.sel=e.l; save(); render();
-  $l('iform')?.scrollIntoView({behavior:'smooth',block:'nearest'}); $l('in')?.focus({preventScroll:true});}
+function itemEdit(i,split){const e=S.items[i]; if(!e) return; IEDIT=i; ISPLIT=!!split; IKEEP=false; S.sel=e.l; save(); render();
+  $l('iform')?.scrollIntoView({behavior:'smooth',block:'nearest'}); (split?view.querySelector('[data-cv]'):$l('in'))?.focus({preventScroll:true});}
 // Add or change an entry. An entry with the same item, quality and place is added up instead of listed twice.
 function itemSubmit(){const ed=IEDIT!=null&&S.items[IEDIT]?IEDIT:null;
   const n=$l('in').value.trim().replace(/\s+/g,' '), c=parseCount($l('ic').value), q=$l('iq').value.trim(), x=$l('ix').value.trim(), l=ed!=null?$l('il').value:S.sel;
   const bad=[]; if(!n) bad.push(['in',T('Trag ein, um welchen Gegenstand es geht.','Enter which item it is.')]);
   if(!(c>=1)) bad.push(['ic',T('Die Stückzahl muss mindestens 1 sein.','The count must be at least 1.')]);
   if(!l) bad.push(['il',T('Wähl den Ort oder das Schiff, wo der Gegenstand liegt.','Choose the place or ship where the item is.')]);
+  // Crafted part: values no quality explains, or (taking a piece off a stack) none or more pieces than there are.
+  const cb=$l('iq').dataset.bad, sp=ed!=null&&ISPLIT; if(cb) bad.push(['iq',cb]); else if(sp&&!q) bad.push(['iq',T('Trag mindestens einen Wert ein, der vom normalen abweicht.','Enter at least one value that differs from the normal one.')]);
+  if(sp&&c>S.items[ed].c) bad.push(['ic',T(`Im Stapel liegen nur ${S.items[ed].c}.`,`The stack holds only ${S.items[ed].c}.`)]);
   for(const id of ['in','ic','il']) $l(id)?.classList.toggle('bad',bad.some(b=>b[0]===id));
-  if(bad.length){$l('ierr').textContent=bad.map(b=>b[1]).join(' '); $l(bad[0][0])?.focus(); return;}
-  const ki=kByName(n); snap(); const e={l,n:ki?kName(ki):n,c,...(ki?{k:ki[0]}:{}),...(q?{q}:{}),...(x?{x}:{})}; IKEEP=false;
-  if(ed!=null){const dup=S.items.findIndex((y,i)=>i!==ed&&iKey(y.l,y.n,y.q)===iKey(l,n,q));
+  if(bad.length){$l('ierr').textContent=bad.map(b=>b[1]).join(' '); (bad[0][0]==='iq'?view.querySelector('.lb-craft .bad')||view.querySelector('[data-cv]'):$l(bad[0][0]))?.focus(); return;}
+  const ki=kOfForm(n), o=!!$l('io')?.checked&&!!q; snap(); const e={l,n:ki?kName(ki):n,c,...(ki?{k:ki[0]}:{}),...(q?{q}:{}),...(x?{x}:{}),...(o?{o:1}:{})}; IKEEP=false;
+  if(sp){const st=S.items[ed]; st.c-=c; if(!st.c) S.items.splice(ed,1); cPut(e,c,l,false); IEDIT=null; ISPLIT=false;
+    commit(T(`Gecraftet: ${pcs(c)} ${n} (Q ${q}) · ${locName(l)}`,`Crafted: ${pcs(c)} ${n} (Q ${q}) · ${locName(l)}`)); return;}
+  if(ed!=null){const dup=S.items.findIndex((y,i)=>i!==ed&&iKey(y.l,y.n,y.q,y.o)===iKey(l,n,q,o));
     if(dup>=0){S.items[dup].c+=c; if(x) S.items[dup].x=x; S.items.splice(ed,1);} else S.items[ed]=e;
     IEDIT=null; commit(T(`Geändert: ${pcs(c)} ${n}${q?` (${q})`:''} · ${locName(l)}`,`Changed: ${pcs(c)} ${n}${q?` (${q})`:''} · ${locName(l)}`)); return;}
-  const old=S.items.find(y=>iKey(y.l,y.n,y.q)===iKey(l,n,q)); if(old){old.c+=c; if(x) old.x=x;} else S.items.push(e);
+  const old=S.items.find(y=>iKey(y.l,y.n,y.q,y.o)===iKey(l,n,q)); if(old){old.c+=c; if(x) old.x=x;} else S.items.push(e);
   commit(T(`Eingetragen: ${pcs(c)} ${n}${q?` (${q})`:''} · ${locName(l)}`,`Added: ${pcs(c)} ${n}${q?` (${q})`:''} · ${locName(l)}`)); $l('in')?.focus({preventScroll:true});}
 function itemDel(i){const e=S.items[i]; if(!e) return; snap(); S.items.splice(i,1); IEDIT=null; IKEEP=false;
   commit(T(`Entfernt: ${pcs(e.c)} ${e.n}${e.q?` (${e.q})`:''} · ${locName(e.l)}`,`Removed: ${pcs(e.c)} ${e.n}${e.q?` (${e.q})`:''} · ${locName(e.l)}`));}
@@ -1077,7 +1112,7 @@ function itemDel(i){const e=S.items[i]; if(!e) return; snap(); S.items.splice(i,
 function itemsHere(){const box=$l('mid'); if(!box) return; box.querySelector('.lb-ihere')?.remove(); const loc=S.sel; if(!loc) return; const n=itemsAt(loc).length;
   box.insertAdjacentHTML('beforeend',`<p class="lb-ihere"><button type="button" class="btn" data-mode2="items">🎖 ${n?T(`${n} ${n===1?'Gegenstand':'Gegenstände'} hier`,`${n} ${n===1?'item':'items'} here`):T('Gegenstand hier eintragen','Add an item here')} →</button></p>`);}
 // Show all items filtered by a text (used by the cockpit's jump from an item's name).
-function findItem(q){ISQ=q||''; S.sel=null; IEDIT=null; IKEEP=false; if(MODE==='items') render(); else mode('items');}
+function findItem(q){ISQ=q||''; IGF.clear(); IQF=0; S.sel=null; IEDIT=null; IKEEP=false; if(MODE==='items') render(); else mode('items');}
 
 /* ---------- dialogs ---------- */
 let dlgOk=null;
@@ -1249,7 +1284,7 @@ function ledgerSheets(){const locInfo=l=>{if(l[0]==='s'){const s=shipById(l.slic
   const notes=[[T('Art','Kind'),T('Ort/Schiff','Place/ship'),'System',T('Planet/Mond','Planet/moon'),T('Notiz','Note')]]
     .concat(Object.keys(S.notes).sort().map(k=>[...(k===NOTE_ALL?[T('Allgemein','General'),'','','']:locInfo(k)),S.notes[k]]));
   const things=[[T('Art','Kind'),T('Ort/Schiff','Place/ship'),'System',T('Planet/Mond','Planet/moon'),T('Gegenstand','Item'),T('Qualität','Quality'),T('Stück','Count'),T('Notiz','Note')]]
-    .concat(S.items.map(x=>[...locInfo(x.l),x.n,x.q||'',x.c,x.x||'']));
+    .concat(S.items.map(x=>[...locInfo(x.l),x.n,(x.q||'')+(x.o?' ('+T('eingebaut oder dabei','fitted or carried')+')':''),x.c,x.x||'']));
   return [{name:T('Bestand','Stock'),rows:stock},{name:T('Gegenstände','Items'),rows:things},{name:T('Schiffe','Ships'),rows:ships},{name:T('Notizen','Notes'),rows:notes},{name:'Journal',rows:journal}];}
 function exportXlsx(){download(`SC_Fracht_Logbuch_${stamp()}.xlsx`,xlsx(ledgerSheets())); toast(T('XLSX gespeichert.','XLSX saved.'));}
 
@@ -1468,6 +1503,7 @@ view.addEventListener('submit',e=>{if(e.target.id==='lb-iform'){e.preventDefault
 view.addEventListener('change',e=>{const s=e.target.closest('select[data-park]'); if(s) park(s.dataset.park,s.value||null);
   const il=e.target.closest('select[data-iloc]'); if(il){(IED[il.dataset.iloc]=IED[il.dataset.iloc]||{}).l=il.value||null; render(); return;}
   const iq=e.target.closest('input[data-ipq]'); if(iq){const ed=IED[iq.dataset.ipq]=IED[iq.dataset.ipq]||{}; (ed.q=ed.q||[])[+iq.dataset.i]=Math.max(1,Math.floor(+iq.value||1)); return;}
+  const ic=e.target.closest('select[data-icr]'); if(ic){const ed=IED[ic.dataset.icr]=IED[ic.dataset.icr]||{}; (ed.cr=ed.cr||{})[ic.dataset.c+'|'+ic.dataset.i]=ic.value; render(); return;}
   const ip=e.target.closest('select[data-ipick]'); if(ip){const ed=IED[ip.dataset.ipick]=IED[ip.dataset.ipick]||{}; (ed.p=ed.p||[])[+ip.dataset.i]=ip.value; render(); return;}
   const iv=e.target.closest('select[data-iinvsel]'); if(iv){(IED[iv.dataset.iinvsel]=IED[iv.dataset.iinvsel]||{}).s=iv.value||null; return;}  // only a choice until “Remember”
   const wp=e.target.closest('[data-wpre]'); if(wp){wPreset(wp.dataset.wpre); wAfter(`[data-wpre="${wp.dataset.wpre}"]`); return;}
@@ -1477,20 +1513,23 @@ view.addEventListener('change',e=>{const s=e.target.closest('select[data-park]')
   if(e.target.matches('[data-ilga]')){S.lg.auto=e.target.checked; save(); if(!iAuto()&&!lgAuto()) render();}});
 view.addEventListener('input',e=>{
   if(e.target.id==='lb-in'&&e.target.closest('#lb-iform')){itemSuggest(e.target.value);
-    // The quality field follows the item: bands for a resource, else free text (what is typed stays).
-    const box=$l('iqbox'), cur=$l('iq'), want=bandsOf(kByName(e.target.value))?'SELECT':'INPUT';
-    if(box&&cur&&cur.tagName!==want) box.innerHTML=qualField(e.target.value,want==='INPUT'&&cur.tagName==='INPUT'?cur.value:'');
+    // The quality field follows the item: bands for a resource, values for a craftable ship part, else free text (what is typed stays).
+    const box=$l('iqbox'), cur=$l('iq'), want=qualKind(e.target.value);
+    if(box&&cur&&box.dataset.kind!==want){const q=want==='text'&&box.dataset.kind==='text'?cur.value:''; box.dataset.kind=want; box.innerHTML=qualField(e.target.value,q);}
     return;}
+  if(e.target.matches('[data-cv],[data-cs]')){craftInput(e.target); return;}
   if(e.target.id!=='lb-isq') return; ISQ=e.target.value; const b=$l('ibox'); if(b) b.innerHTML=S.sel?placeTable(S.sel):itemOverview();});
 view.addEventListener('click',e=>{const t=e.target;
   if(t.closest('#lb-icancel')){IEDIT=null; IKEEP=false; render(); return;}
+  if(t.closest('[data-csame]')){craftInput(t.closest('[data-csame]')); return;}
+  const cr=t.closest('[data-icraft]'); if(cr){itemEdit(+cr.dataset.icraft,true); return;}
   const ed=t.closest('[data-iedit]'); if(ed){itemEdit(+ed.dataset.iedit); return;}
   const dl=t.closest('[data-idel]'); if(dl){itemDel(+dl.dataset.idel); return;}
   const up=t.closest('[data-unpark]'); if(up){park(up.dataset.unpark,null); return;}
   const g=t.closest('[data-grp]'); if(g){IGRP=g.dataset.grp; render(); return;}
   const so=t.closest('[data-isort]'); if(so){const k=so.dataset.isort; ISORT=ISORT.k===k?{k,d:-ISORT.d}:{k,d:k==='n'?1:-1};
     try{localStorage.setItem(ISKEY,JSON.stringify(ISORT));}catch(e){} render(); view.querySelector(`[data-isort="${k}"]`)?.focus(); return;}
-  const gf=t.closest('[data-igf]'); if(gf){IGF=gf.dataset.igf; render(); view.querySelector(`[data-igf="${IGF}"]`)?.focus(); return;}
+  const gf=t.closest('[data-igf]'); if(gf){const a=gf.dataset.igf, u=gf.dataset.igu; gfToggle(a,u); render(); [...view.querySelectorAll('[data-igf]')].find(b=>b.dataset.igf===a&&b.dataset.igu===u)?.focus(); return;}
   // Inventory log box (ipick selects: see the change listener): take over, drop, remember a storage number, confirm what was there before.
   const dd=t.closest('[data-idest]'); if(dd){const e=iPending().find(x=>x.k===dd.dataset.k); if(!e) return; (IED[e.k]=IED[e.k]||{}).dest=dd.dataset.idest;
     if(!iState(e).need.length) iTake([e],false); else render(); return;}
@@ -1531,4 +1570,4 @@ function sync(){if(pullFleet()) save();}
 // ships: ledger ships with model name and cargo on board (the sessions tab names them after a loss).
 return {render, openLoc, sync, mode, findItem, waresJump, places:M.places, ships:()=>S.ships.map(s=>({id:s.id,n:s.n,m:SH[s.t]?.n||'',scu:used('s:'+s.id)})), handyData, fromHandy, shopPlace, _state:()=>S, _lgState:lgState, _parseBoxes:parseBoxes, _sheets:ledgerSheets, _xlsx:xlsx, _pack:pack};
 })();
-"""
+""".replace("/*__EINZELSTUECKE__*/", ES_JS)

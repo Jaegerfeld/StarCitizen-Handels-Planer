@@ -2,6 +2,25 @@
 
 All notable changes to this project. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), versions follow [SemVer](https://semver.org/). German version: [CHANGELOG.md](CHANGELOG.md).
 
+## [1.83.0] – 2026-12-16
+
+### Changed
+- **Inventory: filters as fine as the selection for taking over.** Instead of eight groups you filter by the same kinds as in the watch selection, for example personal weapons, armour or ship components. A chosen kind shows its sub-kinds (cooler, shield, helmet …), and there is “Wikelo”. Several filters apply at once. Only what is in the stock is offered.
+
+### Fixed
+- **Jumping to an item** resets the filters, so it does not stay hidden.
+- **Phone:** the line with the stock value wraps and no longer widens the page.
+
+## [1.82.0] – 2026-12-16
+
+### Added
+- **Inventory: crafted ship parts with their values.** The game only shows green final values at a finished part. Click “🛠 Crafted” at the part and type them in; the inventory works out the material quality per slot. This takes a single piece off a stack. You can also enter the quality yourself.
+- **Not in storage, but not gone:** when the log shows you taking a crafted piece out, it stays in the inventory as “fitted or carried”. If different pieces lie there, the page asks which one it was, and when storing, which one comes back.
+- **Fitted in:** assign a piece to a ship in the component planner, and the inventory shows the ship and slot.
+
+### Fixed
+- **Names used more than once:** if you type a part that also exists built into other ships (for example Revenant Gatling), the inventory now picks the normal part.
+
 ## [1.81.0] – 2026-12-16
 
 ### Added
