@@ -333,7 +333,7 @@ const NOTE_ALL='*';
 const cleanNotes=o=>{const out={}; if(o&&typeof o==='object') for(const k in o) if(typeof o[k]==='string'&&o[k].trim()) out[k]=o[k].slice(0,4000); return out;};
 // Items (see "important items"): keep only complete entries, texts cut to a sane length.
 const cleanItems=a=>Array.isArray(a)?a.filter(x=>x&&typeof x.l==='string'&&typeof x.n==='string'&&x.n.trim()&&x.c>=1)
-  .map(x=>({l:x.l,n:x.n.trim().slice(0,80),c:Math.floor(x.c),...(x.k?{k:String(x.k).slice(0,120)}:{}),...(x.bp>0?{bp:Math.round(x.bp)}:{}),...(x.q?{q:String(x.q).slice(0,30)}:{}),...(x.o?{o:1}:{}),...(x.x?{x:String(x.x).slice(0,200)}:{})})):[];
+  .map(x=>({l:x.l,n:x.n.trim().slice(0,80),c:Math.floor(x.c),...(x.k?{k:String(x.k).slice(0,120)}:{}),...(x.bp>0?{bp:Math.round(x.bp)}:{}),...(x.q?{q:String(x.q).replace(/(\d)\s*\/\s*(?=\d)/g,'$1/').slice(0,30)}:{}),...(x.o?{o:1}:{}),...(x.x?{x:String(x.x).slice(0,200)}:{})})):[];
 // Home base: one place ('p:<id>') that leads every place list and target choice; unknown places are dropped.
 const cleanHome=h=>typeof h==='string'&&h.slice(0,2)==='p:'&&PL[h.slice(2)]?h:null;
 // Favourite places: known places only, each once, in the order they were marked.
