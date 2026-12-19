@@ -3,6 +3,7 @@
 # Repository:     https://github.com/Jaegerfeld/StarCitizen-Handels-Planer
 # KI-Unterstützung: Erstellt mit Unterstützung von Claude (Anthropic)
 # Erstellt:       05.12.2026
+# Geändert:       19.12.2026
 # Lizenz:         BSD-3-Clause (siehe LICENSE)
 #
 # Fachliche Funktion:
@@ -37,6 +38,9 @@
 #                Spiels; Ansehen = mobiGlas_Reputation_Standing)
 #     stiles0    Leiter -> Kacheln vor dem ersten Rang („Nicht berechtigt“),
 #                belegt durch Roberts Screenshots vom 05.12.2026
+#     sshown     Organisation -> [Leiter]: zweite Leitern, die das mobiGlas
+#                zeigt, ohne dass ein Auftrag der Spieldaten darauf einzahlt
+#                (Foxwell: Security, Roberts Screenshots vom 19.12.2026)
 #     scopes, tiles0  wie bisher (Roberts mobiGlas-Screenshots vom 21.11.2026;
 #                Northrock seit 05.12.2026 Kopfgeldjagd, die oben steht)
 #   Die Zuordnung Organisation -> Leiter (scopes) bleibt bei den Screenshots;
@@ -328,6 +332,9 @@ SCOPE_NAMES = {
 #: Tiles before the first rank per ladder ("Nicht berechtigt"), as Robert's screenshots of 05.12.2026 show them.
 STILES0 = {"factionreputationscope": 0, "reputationscope_hauling": 1, "reputationscope_bounty": 1,
            "reputationscope_security": 1}
+#: Second ladders the mobiGlas shows although no contract of the game data pays to them (Robert's screenshots of
+#: 19.12.2026, patch 5.0.0): shown in the tab and alignable by screenshot, but not tracked from the log.
+SHOWN = {"Foxwell Enforcement": ["reputationscope_security"]}
 
 
 def ladders_from_game(old: dict, lad: dict) -> tuple[dict, dict, dict]:
@@ -456,7 +463,7 @@ def merge(old: dict, cat: dict, names: dict[str, str], lad: dict) -> tuple[dict,
              for t, v in missions.items()}
     out_m.update(kept)
     sladders = {}
-    for sc in sorted(used_scopes):
+    for sc in sorted(used_scopes | {sc for v in SHOWN.values() for sc in v}):
         rows = lad.get(sc, {}).get("rows") or []
         sladders[sc] = {"n": SCOPE_NAMES.get(sc, [sc, sc]),
                         "r": [[x, en] for x, en, _, _ in rows]}
@@ -473,6 +480,7 @@ def merge(old: dict, cat: dict, names: dict[str, str], lad: dict) -> tuple[dict,
         "penalties": {t: sorted(map(list, v)) for t, v in sorted(penalties.items())},
         "snames": {sc: SCOPE_NAMES[sc] for sc in sorted(set(scopes.values()) | used_scopes) if sc in SCOPE_NAMES},
         "stiles0": STILES0,
+        "sshown": SHOWN,
     }
     return table, rep
 

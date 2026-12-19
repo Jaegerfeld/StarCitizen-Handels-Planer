@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.86.0] – 2026-12-19
+
+### Hinzugefügt
+- **Ruf: Security-Leiter bei Foxwell Enforcement.** Das mobiGlas zeigt bei Foxwell unter „Standing“ eine zweite Leiter „Security“ (Ränge wie bei Eckhart, von Applicant bis Elite Security Contractor). Die Karte zeigt sie jetzt als eigenen Abschnitt, auch ohne Logs. Kein Auftrag der Spieldaten zahlt darauf ein, deshalb zählen die Logs hier nichts; den Stand bringt ein Abgleich, von Hand oder per Screenshot („SECURITY“ über den Kacheln wird erkannt).
+
 ## [1.85.0] – 2026-12-19
 
 ### Geändert
