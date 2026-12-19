@@ -42,7 +42,11 @@
 #                zeigt, ohne dass ein Auftrag der Spieldaten darauf einzahlt
 #                (Foxwell: Security, Roberts Screenshots vom 19.12.2026)
 #     scopes, tiles0  wie bisher (Roberts mobiGlas-Screenshots vom 21.11.2026;
-#                Northrock seit 05.12.2026 Kopfgeldjagd, die oben steht)
+#                Northrock seit 05.12.2026 Kopfgeldjagd, die oben steht; die
+#                Gilden von 5.0 seit 19.12.2026 auf reputationscope_guild:
+#                Mercenary Guild per Screenshot belegt, Interstellar Transport
+#                Guild, United Resource Workers und Academy of Science nur aus
+#                den Spieldaten, im mobiGlas noch nicht gesehen)
 #   Die Zuordnung Organisation -> Leiter (scopes) bleibt bei den Screenshots;
 #   ebenso die Ausnahmen in FEST (Shubin ohne Elite). Rangnamen: die englischen
 #   der Spieldaten (Eigennamen stets im Original, Robert 10.12.2026). Ruf auf einer
@@ -328,6 +332,8 @@ SCOPE_NAMES = {
     "reputationscope_emergency": ["Notfallunterstützung", "Emergency Support"],
     "reputationscope_courier": ["Kurier", "Courier"],
     "reputationscope_hiredmuscle": ["Söldner", "Hired Muscle"],
+    # The guilds of 5.0 have no name key of their own; the mobiGlas heads them "ANSEHEN" (Robert's screenshot 19.12.2026)
+    "reputationscope_guild": ["Ansehen", "Standing"],
 }
 #: Tiles before the first rank per ladder ("Nicht berechtigt"), as Robert's screenshots of 05.12.2026 show them.
 STILES0 = {"factionreputationscope": 0, "reputationscope_hauling": 1, "reputationscope_bounty": 1,
@@ -347,11 +353,13 @@ def ladders_from_game(old: dict, lad: dict) -> tuple[dict, dict, dict]:
     """
     scopes, old_l = old.get("scopes", {}), old.get("ladders", {})
     ladders, drift = {}, {}
-    for org in sorted(old_l):
+    # Organisations of the old table and those newly given a ladder in `scopes` (the guilds of 5.0)
+    for org in sorted(set(old_l) | set(scopes)):
         sc = scopes.get(org)
         rows = lad.get(sc, {}).get("rows") if sc else None
         if not rows:
-            ladders[org] = old_l[org]          # ladder not in the game data: keep the old one
+            if org in old_l:
+                ladders[org] = old_l[org]      # ladder not in the game data: keep the old one
             continue
         top = FEST.get(org)
         ladders[org] = [[x, en] for x, en, _, _ in rows if top is None or x <= top]

@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.87.0] – 2026-12-19
+
+### Hinzugefügt
+- **Ruf: die Gilden von Star Citizen 5.0.** Mercenary Guild, Interstellar Transport Guild, United Resource Workers und Academy of Science haben jetzt eine Karte mit ihrer Leiter „Standing“: sechs Ränge von Applicant bis Head Contractor (650, 1.550, 2.600, 3.750, 5.050 XP), ohne Elite. Ihre Aufträge zählen (Mercenary Guild 109, United Resource Workers 113, Interstellar Transport Guild 76, Academy of Science 6), und der Screenshot-Abgleich erkennt sie. Die Mercenary Guild ist mit einem mobiGlas-Screenshot belegt; die drei anderen zahlen laut Spieldaten auf dieselbe Leiter, im mobiGlas waren sie noch nicht zu sehen.
+
 ## [1.86.1] – 2026-12-19
 
 ### Behoben

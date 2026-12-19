@@ -2,6 +2,11 @@
 
 All notable changes to this project. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), versions follow [SemVer](https://semver.org/). German version: [CHANGELOG.md](CHANGELOG.md).
 
+## [1.87.0] – 2026-12-19
+
+### Added
+- **Reputation: the guilds of Star Citizen 5.0.** Mercenary Guild, Interstellar Transport Guild, United Resource Workers and Academy of Science now have a card with their “Standing” ladder: six ranks from Applicant to Head Contractor (650, 1,550, 2,600, 3,750, 5,050 XP), without Elite. Their contracts count (Mercenary Guild 109, United Resource Workers 113, Interstellar Transport Guild 76, Academy of Science 6), and the screenshot alignment recognises them. The Mercenary Guild is confirmed by a mobiGlas screenshot; according to the game data the other three pay into the same ladder, but they have not been seen in the mobiGlas yet.
+
 ## [1.86.1] – 2026-12-19
 
 ### Fixed
