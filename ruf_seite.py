@@ -3,7 +3,7 @@
 # Repository:     https://github.com/Jaegerfeld/StarCitizen-Handels-Planer
 # KI-Unterstützung: Erstellt mit Unterstützung von Claude (Anthropic)
 # Erstellt:       20.11.2026
-# Geändert:       05.12.2026
+# Geändert:       19.12.2026
 # Lizenz:         BSD-3-Clause (siehe LICENSE)
 #
 # Fachliche Funktion:
@@ -469,8 +469,11 @@ const sName=sc=>{const n=(TAB&&TAB.snames&&TAB.snames[sc])||(TAB&&TAB.sladders&&
 // Heading of the main ladder of an organisation in the mobiGlas ('' when unknown).
 const mainName=o=>{const sc=TAB&&TAB.scopes&&TAB.scopes[o]; return sc&&TAB.snames&&TAB.snames[sc]?sName(sc):'';};
 // Second ladders shown in a card: those with an alignment or with completed missions in the loaded logs (Z4).
+// Ladders the mobiGlas shows always, though no contract pays there (Foxwell: Security), come in from the start.
 function secScopes(o,list,st){const os=orgState(st,o), s=new Set(Object.entries(os.sc||{}).filter(([k,v])=>v.cals&&v.cals.length).map(([k])=>k));
-  for(const x of otherLadders(o,list)) s.add(x.sc); return [...s].filter(sc=>sRanks(sc).length).sort();}
+  for(const x of otherLadders(o,list)) s.add(x.sc); for(const sc of shownOf(o)) s.add(sc); return [...s].filter(sc=>sRanks(sc).length).sort();}
+// Second ladders of the mobiGlas without any contract of the game data paying to them (table key sshown).
+const shownOf=o=>(TAB&&TAB.sshown&&TAB.sshown[o])||[];
 const sRanks=sc=>(TAB&&TAB.sladders&&TAB.sladders[sc]||{}).r||[];
 // Lines of the card: reputation on other ladders (E2) and decay of the ladder (E3, shown only, not counted).
 function otherHtml(o,est,list,st){
@@ -483,7 +486,8 @@ function secHtml(o,list,st,sc){const e=estimate(o,list,st,sc), cs=calsOf(orgStat
   const done=e.after.filter(m=>m.res==='Complete'), sum=done.reduce((a,m)=>{const g=gain(m,1); return [a[0]+g[0],a[1]+g[1]];},[0,0]);
   const nMis=n=>n===1?T('1 Mission','1 mission'):T(`${n} Missionen`,`${n} missions`);
   let b;
-  if(!e.cal) b=`<p class="rf-meta">${T(`≈ ${fmt((sum[0]+sum[1])/2)} XP aus ${nMis(done.length)} der geladenen Logs – noch nicht abgeglichen. Im mobiGlas steht diese Leiter auf der Ruf-Seite der Organisation weiter unten (nach unten scrollen).`,`≈ ${fmt((sum[0]+sum[1])/2)} XP from ${nMis(done.length)} in the loaded logs – not aligned yet. In the mobiGlas this ladder is further down on the organisation’s reputation page (scroll down).`)}</p>${ladderStrip(o,null,sc)}`;
+  if(!e.cal&&!done.length&&shownOf(o).includes(sc)) b=`<p class="rf-meta">${T('Kein Auftrag der Spieldaten zahlt auf diese Leiter ein, die Logs zeigen hier also nichts. Den Stand bringt nur ein Abgleich mit dem mobiGlas: Dort steht diese Leiter auf der Ruf-Seite der Organisation weiter unten (nach unten scrollen).','No contract of the game data pays to this ladder, so the logs show nothing here. Only an alignment with the mobiGlas gives its standing: there this ladder is further down on the organisation’s reputation page (scroll down).')}</p>${ladderStrip(o,null,sc)}`;
+  else if(!e.cal) b=`<p class="rf-meta">${T(`≈ ${fmt((sum[0]+sum[1])/2)} XP aus ${nMis(done.length)} der geladenen Logs – noch nicht abgeglichen. Im mobiGlas steht diese Leiter auf der Ruf-Seite der Organisation weiter unten (nach unten scrollen).`,`≈ ${fmt((sum[0]+sum[1])/2)} XP from ${nMis(done.length)} in the loaded logs – not aligned yet. In the mobiGlas this ladder is further down on the organisation’s reputation page (scroll down).`)}</p>${ladderStrip(o,null,sc)}`;
   else{const br=bar(o,e,sc), mid=(e.lo+e.hi)/2;
     b=`<div class="rf-sub"><span class="rf-rank">${esc(br.cur[1])}</span></div>${br.html}<div class="rf-nums"><span><b>≈ ${fmt(mid)} XP</b></span><span>${br.next?T(`noch ≈ ${fmt(Math.max(0,br.next[0]-mid))} bis ${esc(shortRank(o,br.next[1],sc))}`,`≈ ${fmt(Math.max(0,br.next[0]-mid))} to ${esc(shortRank(o,br.next[1],sc))}`):T('höchster Rang','top rank')}</span></div>${ladderStrip(o,mid,sc)}
       <p class="rf-meta">${T('Abgleich','Aligned')} ${fmtT(e.cal.t)} (${fmt(e.cal.xp)} XP) · ${T(`seit dann ${nMis(done.length)}, +${fmt(e.stated)} XP laut Beschreibung`,`since then ${nMis(done.length)}, +${fmt(e.stated)} XP as stated`)}</p>`;}
@@ -587,7 +591,7 @@ function matchScope(o,text){const tx=compact(text); if(tx.length<3) return null;
   let best=null; for(const [sc,n] of cand){const k=compact(n); const q=1-subDist(k,tx)/k.length; if(!best||q>best.q) best={sc,q};}
   return best&&best.q>=0.75?best.sc:null;}
 // Second ladders the table knows for an organisation (missions pay there).
-function orgScopes(o){if(!TAB) return []; const s=new Set(); for(const es of Object.values(TAB.missions)) for(const e of es) if(e[0]===o&&e[7]) s.add(e[7]);
+function orgScopes(o){if(!TAB) return []; const s=new Set(shownOf(o)); for(const es of Object.values(TAB.missions)) for(const e of es) if(e[0]===o&&e[7]) s.add(e[7]);
   return [...s].filter(sc=>sRanks(sc).length).sort();}
 // Edit distance of a name to its best matching part of the read text.
 function subDist(pn,tx){let prev=new Array(tx.length+1).fill(0);

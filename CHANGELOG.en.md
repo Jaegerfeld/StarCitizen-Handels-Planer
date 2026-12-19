@@ -2,6 +2,11 @@
 
 All notable changes to this project. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), versions follow [SemVer](https://semver.org/). German version: [CHANGELOG.md](CHANGELOG.md).
 
+## [1.86.0] – 2026-12-19
+
+### Added
+- **Reputation: Security ladder for Foxwell Enforcement.** In the mobiGlas, Foxwell shows a second ladder “Security” below “Standing” (ranks as for Eckhart, from Applicant to Elite Security Contractor). The card now shows it as a section of its own, also without logs. No contract of the game data pays into it, so the logs count nothing there; an alignment gives its standing, by hand or from a screenshot (“SECURITY” above the tiles is recognised).
+
 ## [1.85.0] – 2026-12-19
 
 ### Changed
