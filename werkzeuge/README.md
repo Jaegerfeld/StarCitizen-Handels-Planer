@@ -24,12 +24,15 @@ Schreibt deinen aUEC-Kontostand mit, während du spielst: eine Zeile je Änderun
 2. `Telemetrie_einrichten.bat` doppelklicken. Es legt eine eigene Python-Umgebung unter `%USERPROFILE%\.venvs\sc-telemetrie` an, installiert dort `grpcio` und schaltet die Telemetrie des Spiels ein (`setx GRPC_CLIENT_SERVER_ENABLED true`, gilt bis 4.10). Ein zweiter Lauf schadet nicht, er aktualisiert nur `grpcio`.
 3. Danach den RSI Launcher **über das Symbol im Infobereich** der Taskleiste beenden und neu starten. Den Launcher nur zu schließen oder bloß das Spiel neu zu starten reicht nicht.
 
-Von Hand geht es auch: `py -m pip install grpcio` und `setx GRPC_CLIENT_SERVER_ENABLED true`.
-Ab 5.0 kommt laut GameGlass-Doku stattdessen `server.game.telemetry.enabled = 1` in die `user.cfg`; das ist noch nicht geprüft.
+4. **Ab Star Citizen 5.0:** im Spiel **Options → Comms, FOIP, VR & Head Tracking** öffnen, **Game Telemetry** auf **Yes** stellen und die **Game Telemetry Passphrase** kopieren. Der Rekorder fragt beim ersten Start danach.
+
+Von Hand geht es auch: `py -m pip install grpcio` und `setx GRPC_CLIENT_SERVER_ENABLED true` (bis 4.10). Statt des Menüs geht laut CIG auch `server.game.telemetry.enabled = 1` und `server.game.telemetry.passphrase = …` in der `user.cfg` (Ordner `LIVE`); eine Passphrase von dort nimmt der Rekorder von selbst.
 
 **Jedes Mal**
 
 `Kontostand_aufzeichnen.bat` doppelklicken, das Fenster offen lassen und spielen. Das Programm wartet selbst, bis das Spiel läuft, und hält Spielneustarts aus. Beenden mit Strg+C.
+
+**Passphrase:** Beim ersten Start und immer, wenn das Spiel sie ablehnt (etwa nach **New Passphrase** im Spiel), fragt das Fenster danach. Mit Rechtsklick oder Strg+V einfügen und Enter drücken; die Eingabe bleibt unsichtbar. Der Rekorder merkt sie sich nur auf diesem Rechner in `%APPDATA%\SC-Cockpit\rekorder.json`.
 
 **Wo liegt die Datei?** Das Fenster zeigt es beim Start. Standard ist ein Ordner neben dem LIVE-Ordner von Star Citizen, zum Beispiel `C:\Program Files\Roberts Space Industries\StarCitizen\SC-Cockpit\kontostand.jsonl`. Findet das Programm Star Citizen nicht oder darf es dort nicht schreiben, nimmt es `%LOCALAPPDATA%\SC-Cockpit\`.
 
@@ -46,8 +49,10 @@ Bis 1.35.0 lag die Datei unter `%USERPROFILE%\SC-Cockpit\`. Beim ersten Start ko
 **Gut zu wissen**
 
 - Der Kontostand sagt nicht, wofür Geld kam oder ging. Auftragsprämien und Schiffskäufe zählen mit.
-- Die Feldnummern stammen aus einem eigenen Probelauf mit 4.10.3, weil CIG kein Schema veröffentlicht. Verschiebt ein Patch das Feld, meldet das Programm „Kontostand nicht gefunden“ und schreibt nichts Falsches.
-- In `kontostand.jsonl` stehen nur Uhrzeit, Kontostand und Schiffsklasse, in `zustand.json` nur die oben genannten Bordwerte. Spielername und Kennungen kommen in keine der beiden Dateien, und das Programm sendet nichts nach außen.
+- Die Feldnummern stammen aus einem eigenen Probelauf mit 4.10.3 und stimmen mit der Beschreibung überein, die CIG mit 5.0 veröffentlicht hat. Verschiebt ein Patch das Feld, meldet das Programm „Kontostand nicht gefunden“ und schreibt nichts Falsches.
+- In `kontostand.jsonl` stehen nur Uhrzeit, Kontostand und Schiffsklasse, in `zustand.json` nur die oben genannten Bordwerte und der Spielzustand. Spielername, Kennungen und die Passphrase kommen in keine der beiden Dateien, und das Programm sendet nichts nach außen. `rekorder.json` mit der Passphrase nicht weitergeben.
+- Unabhängiges Fan-Werkzeug, nicht von Cloud Imperium Games oder Roberts Space Industries unterstützt. Es liest nur die Telemetrie auf deinem Rechner und löst nie eine Aktion im Spiel aus.
+- Fragen, Fehler und Datenschutz: [Issues im Repo](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/issues).
 
 ---
 

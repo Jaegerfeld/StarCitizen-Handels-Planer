@@ -2,6 +2,13 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.84.0] – 2026-12-19
+
+### Geändert
+- **Kontostand-Rekorder 3.0.0 für Star Citizen 5.0 (Pflicht-Update).** Seit 5.0 gibt die Telemetrie Daten nur noch mit einer Passphrase heraus; der Rekorder 2.0.0 bekommt deshalb nichts mehr. Der neue fragt beim ersten Start einmal nach der Passphrase (verdeckte Eingabe) und merkt sie sich auf deinem Rechner. Eine Passphrase aus der `user.cfg` nimmt er von selbst. Lehnt das Spiel sie ab, etwa nach **New Passphrase**, fragt er wieder; eine abgelehnte schickt er nicht noch einmal.
+- **Klare Meldungen statt „Warte auf das Spiel“:** Der Rekorder sagt, wenn die Telemetrie im Spiel noch nicht eingeschaltet ist, wenn die Passphrase falsch ist oder wenn das Spiel nach falschen Versuchen kurz sperrt. In `zustand.json` steht der Grund, damit das SC Cockpit ihn anzeigen kann. Dazu schreibt er den Spielzustand (Menü, Ladebildschirm, im Spiel) und den Zähler je Abzug mit.
+- **Einrichtung und Anleitungen** nennen den neuen Schritt im Spiel: **Options → Comms, FOIP, VR & Head Tracking → Game Telemetry** auf **Yes**, Passphrase kopieren. TELEMETRIE.md verweist auf CIGs offizielle Beschreibung der Telemetrie; unsere Feldnummern stimmen damit überein.
+
 ## [1.83.0] – 2026-12-16
 
 ### Geändert
