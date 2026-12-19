@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.87.1] – 2026-12-19
+
+### Behoben
+- **Ruf: Balken bei leicht verschobenem mobiGlas.** Begann der Balken einige Pixel weiter rechts als üblich, galt er als leer (0 %), obwohl er gefüllt war, zum Beispiel bei Adagio (≈ 80 %), Eckhart Security und Northrock. Jetzt wird er gefunden.
+- **Ruf: Kacheln höher als üblich.** Steht die Überschrift der Leiter dichter unter dem Titel (Red Wind), sitzen die Kacheln höher; der Screenshot wurde abgelehnt („keine hervorgehobene Rang-Kachel“). Jetzt sucht der Abgleich in dem Fall auch weiter oben und unten und weist auf die Abweichung hin.
+
 ## [1.87.0] – 2026-12-19
 
 ### Hinzugefügt

@@ -2,6 +2,12 @@
 
 All notable changes to this project. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), versions follow [SemVer](https://semver.org/). German version: [CHANGELOG.md](CHANGELOG.md).
 
+## [1.87.1] – 2026-12-19
+
+### Fixed
+- **Reputation: bars when the mobiGlas sits slightly apart.** When the bar began a few pixels further right than usual, it was read as empty (0 %) although it was filled, for example for Adagio (≈ 80 %), Eckhart Security and Northrock. It is found now.
+- **Reputation: tiles higher than usual.** When the ladder heading sits closer under the title (Red Wind), the tiles are higher and the screenshot was rejected (“no highlighted rank tile”). Now the alignment also looks further up and down in that case and points out the difference.
+
 ## [1.87.0] – 2026-12-19
 
 ### Added
