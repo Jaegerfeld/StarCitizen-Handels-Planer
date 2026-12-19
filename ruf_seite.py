@@ -377,11 +377,11 @@ function pats(){if(PATS) return PATS; PATS=[];
 const prettyT=s=>String(s).replace(/~mission\(([^)|]*)(?:\|[^)]*)?\)/g,'[$1]');
 // Guilds from Alpha 5.0 (PTU list, 20.11.2026): name, focus, and the words that identify their mission givers.
 const GUILDS=[
-  {n:'Transport Guild', d:['Fracht und Kurier','Cargo and courier'], k:['covalex','ftl','ling'], c:'var(--g-tr)'},
-  {n:'Resources Guild', d:['Rohstoffe und Bergung','Resources and salvage'], k:['shubin','adagio','cornerstone'], c:'var(--g-re)'},
-  {n:'Mercenary Guild', d:['Sicherheit, Kampf, Söldner','Security, combat, mercenary'], k:['northrock'], c:'var(--g-me)'},
+  {n:'Transport Guild', d:['Fracht und Kurier','Cargo and courier'], k:['covalex','ftl','ling','interstellartransport'], c:'var(--g-tr)'},
+  {n:'Resources Guild', d:['Rohstoffe und Bergung','Resources and salvage'], k:['shubin','adagio','cornerstone','unitedresource'], c:'var(--g-re)'},
+  {n:'Mercenary Guild', d:['Sicherheit, Kampf, Söldner','Security, combat, mercenary'], k:['northrock','mercenaryguild'], c:'var(--g-me)'},
   {n:'Bounty Hunter Guild', d:['Kopfgeldjagd','Bounty hunting'], k:['bounty'], c:'var(--g-bo)'},
-  {n:'Academy of Science', d:['Forschung, Sammeln, Erkundung','Research, collecting, exploration'], k:['rayari'], c:'var(--g-ac)'},
+  {n:'Academy of Science', d:['Forschung, Sammeln, Erkundung','Research, collecting, exploration'], k:['rayari','academyofscience'], c:'var(--g-ac)'},
   {n:'Lokale / persönliche Boards', en:'Local / personal boards', d:['Terminals außerhalb der Gildenhallen','Terminals outside the guild halls'], k:['wikelo','hockrow'], c:'var(--g-lo)'}];
 const gCol=o=>(guildOf(o)||{c:'var(--g-no)'}).c;   // colour of an organisation's guild; grey without guild
 // Mission givers named in the guild list that the reputation table does not know (shown from the start).
