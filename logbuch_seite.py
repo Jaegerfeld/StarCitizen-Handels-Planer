@@ -660,8 +660,11 @@ const kByName=n=>{const a=KNAME&&KNAME.get(String(n||'').trim().toLowerCase()); 
 const kOfForm=n=>{const e=IEDIT!=null?S.items[IEDIT]:null, a=kByName(n), w=e&&e.k&&e.n===String(n).trim()?kItem(e.k):null; return w&&(cPart(w[0])||!a||!cPart(a[0]))?w:a;};
 const bandsOf=x=>x&&KBAND&&KBAND.has(x[0])?((KAT.baender_abw||{})[x[0]]||KAT.baender||[]):null;
 const bandTxt=b=>`${b[0]}–${b[1]}`;
+// Keys the game renamed with a patch (lower-case old key -> new key); same item, same GUID.
+const KAT_RENAMED={'res:plasmafuel':'res:HydrogenFuel'};   // Star Citizen 5.0
 // Old free-text entries: give them their catalogue entry where the name is unique there.
-function katMigrate(){let n=0; for(const x of S.items){if(x.k) continue; const a=KNAME.get(x.n.toLowerCase()); if(a&&a.length===1){x.k=a[0][0]; n++;}} if(n) save();}
+// Entries with a renamed key move to the new key.
+function katMigrate(){let n=0; for(const x of S.items){const r=x.k&&KAT_RENAMED[String(x.k).toLowerCase()]; if(r&&kItem(r)){x.k=r; n++; continue;} if(x.k) continue; const a=KNAME.get(x.n.toLowerCase()); if(a&&a.length===1){x.k=a[0][0]; n++;}} if(n) save();}
 const dispName=x=>{const c=kItem(x.k); return c?kName(c):x.n;};
 const nameCell=x=>{const c=kItem(x.k), m=kMeta(c); return `<b>${esc(dispName(x))}</b>${m?`<small class="lb-imeta">${esc(m)}</small>`:''}`;};
 // Kind, sub-kind and Wikelo mark of an entry, the same as in the selection of what is watched; 'frei' = not in the catalogue.
