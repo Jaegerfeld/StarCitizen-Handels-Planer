@@ -14,6 +14,6 @@
 # =============================================================================
 """Central version numbers of the StarCitizen trade planner."""
 #: Tool version (SemVer), shown in the page header and written to data.json.
-VERSION = "1.86.0"
+VERSION = "1.86.1"
 #: Game version the price data refers to (update on each new live patch).
 PATCH = "5.0.0-LIVE"   # Spielstand, auf den sich die Daten beziehen (bei neuem Patch anpassen)

@@ -548,6 +548,14 @@ async function readShot(f,form){const res=form.querySelector('.rf-res'), o=form.
   res.className='rf-res'; res.textContent=T(`Lese „${f.name}“ …`,`Reading “${f.name}” …`);
   try{const cv=await shotCanvas(f), m=measureShot(cv);
     if(m.err){res.className='rf-res bad'; res.textContent=m.err; return;}
+    // Organisation with two ladders: read the heading above the tiles, so that a screenshot of the other ladder
+    // is not taken for this one (Foxwell's Security shot in the Standing form read as Sr. Contractor, 19.12.2026)
+    let unsure='';
+    if(orgScopes(o).length){const lname=x=>x?sName(x):(mainName(o)||'Standing'); let got=null;
+      try{res.textContent=T('Lese die Überschrift der Leiter …','Reading the ladder heading …'); const w=await ocrWorker();
+        const rd=await w.recognize(headCanvas(cv)); got=matchScope(o,rd.data.text.replace(/\s+/g,' ').trim());}catch(e){}
+      if(got!=null&&got!==sc){res.className='rf-res bad'; res.textContent=T(`Dieser Screenshot zeigt die Leiter „${lname(got)}“, nicht „${lname(sc)}“. Bitte bei „${lname(got)}“ abgleichen; hier ist nichts eingetragen.`,`This screenshot shows the ladder “${lname(got)}”, not “${lname(sc)}”. Please align it at “${lname(got)}”; nothing was filled in here.`); return;}
+      if(got==null) unsure=T(` Die Überschrift über den Kacheln war nicht lesbar – bitte prüfen, ob das Bild die Leiter „${lname(sc)}“ zeigt.`,` The heading above the tiles could not be read – please check that the image shows the ladder “${lname(sc)}”.`);}
     const r=interpret(o,m,sc);
     if(r.err){res.className='rf-res bad'; res.textContent=r.err; return;}
     form.rank.value=String(r.reached[0]); form.pct.type='text'; form.pct.value=r.next?pctTxt(r.pct):'0'; form.t.value=localISO(shotTime(f));
@@ -555,7 +563,7 @@ async function readShot(f,form){const res=form.querySelector('.rf-res'), o=form.
     const [bx,by,bl]=m.box, [x0,y0,w,h]=m.area, pv=form.querySelector('canvas'); pv.width=420; pv.height=Math.round(420*h/w);
     const c=pv.getContext('2d'); c.drawImage(cv,x0,y0,w,h,0,0,pv.width,pv.height);
     const k=pv.width/w; c.strokeStyle='#ff5a5a'; c.lineWidth=2; c.strokeRect((bx-x0-4)*k,(by-y0-8)*k,(bl+8)*k,16*k); pv.hidden=false;
-    const warn=m.weak?T(' Die Kachel war nur knapp zu erkennen (heller Hintergrund?) – bitte prüfen.',' The tile was barely visible (bright background?) – please check.'):'';
+    const warn=(m.weak?T(' Die Kachel war nur knapp zu erkennen (heller Hintergrund?) – bitte prüfen.',' The tile was barely visible (bright background?) – please check.'):'')+unsure;
     res.className='rf-res'+(warn?' bad':'');
     res.textContent=(r.below?T(`Erkannt: „Nicht berechtigt“ ist hervorgehoben – gezählt als ${fmt(l[0][0])} XP.`,`Found: “Not eligible” is highlighted – counted as ${fmt(l[0][0])} XP.`)
       :r.next?T(`Erkannt: Rang ${r.reached[1]}, Weg zu ${r.next[1]} zu ${pctTxt(r.pct)} % gefüllt`,`Found: rank ${r.reached[1]}, way to ${r.next[1]} ${r.pct} % filled`)

@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.86.1] – 2026-12-19
+
+### Behoben
+- **Ruf: Screenshot der falschen Leiter.** Bei Organisationen mit zwei Leitern (etwa Foxwell: „Standing“ und „Security“) liest „Screenshot auswerten …“ im Abgleich jetzt die Überschrift über den Kacheln. Zeigt das Bild die andere Leiter, trägt es nichts ein und sagt, wo es hingehört. Bisher ergab der Security-Screenshot im Formular für „Standing“ einen viel zu niedrigen Rang (Sr. Contractor statt Head Contractor). Ist die Überschrift nicht lesbar, weist es darauf hin.
+
 ## [1.86.0] – 2026-12-19
 
 ### Hinzugefügt
