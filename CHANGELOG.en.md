@@ -7,7 +7,8 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 ### Changed
 - **Game data of Star Citizen 5.0.** The game version is now 5.0.0 (build 5.0.205.33738).
   - **Inventory and cargo ledger:** the item catalog knows 8,828 items, up from 8,400.
-  - **Reputation:** contracts, ladders and ranks come from 5.0, now 899 contracts with reputation instead of 771. The **Courier** ladder is new.
+  - **Reputation:** contracts, ladders and ranks come from 5.0, now 899 contracts with reputation instead of 771. The **Courier** ladder is new; Ling Family Hauling's contract “Ling Shipment Delivery” pays into it.
+  - **Hydrogen Fuel:** since 5.0 the game lists the resource under a new key (`HydrogenFuel` instead of `PlasmaFuel`). Existing inventory entries move over by themselves on loading.
   - **Cargo:** the correction for the Starlifter A2 and the MULE still applies; their cargo grids are unchanged in 5.0.
   - **Crafting quality:** base values from 5.0. The shield strength of 62 shields and the aim-assist range of 11 radars have changed.
 
