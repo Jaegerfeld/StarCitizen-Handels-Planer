@@ -2,6 +2,11 @@
 
 All notable changes to this project. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), versions follow [SemVer](https://semver.org/). German version: [CHANGELOG.md](CHANGELOG.md).
 
+## [1.86.1] – 2026-12-19
+
+### Fixed
+- **Reputation: screenshot of the wrong ladder.** For organisations with two ladders (such as Foxwell: “Standing” and “Security”), “Read screenshot …” in the alignment now reads the heading above the tiles. If the image shows the other ladder, it fills in nothing and says where it belongs. Until now the Security screenshot in the “Standing” form gave a far too low rank (Sr. Contractor instead of Head Contractor). If the heading cannot be read, it points that out.
+
 ## [1.86.0] – 2026-12-19
 
 ### Added
