@@ -2,6 +2,15 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.85.0] – 2026-12-19
+
+### Geändert
+- **Spieldaten von Star Citizen 5.0.** Spielstand ist jetzt 5.0.0 (Build 5.0.205.33738).
+  - **Inventar und Fracht-Logbuch:** Der Gegenstands-Katalog kennt 8.828 Gegenstände, bisher 8.400.
+  - **Ruf:** Aufträge, Leitern und Ränge kommen aus 5.0, jetzt 899 Aufträge mit Ruf statt 771. Neu ist die Leiter **Kurier** (Courier).
+  - **Laderaum:** Die Berichtigung für Starlifter A2 und MULE gilt weiter; die Frachtgitter sind in 5.0 unverändert.
+  - **Crafting-Qualität:** Grundwerte aus 5.0. Geändert haben sich die Schildstärke von 62 Schilden und die Zielhilfe-Reichweite von 11 Radaren.
+
 ## [1.84.0] – 2026-12-19
 
 ### Geändert
