@@ -1,9 +1,9 @@
 {
-  "version": "2.0.0",
-  "noetig_ab": "0",
-  "stand": "5695fbc62f9b0312",
+  "version": "3.0.0",
+  "noetig_ab": "3.0.0",
+  "stand": "9ccc800f259fbc95",
   "neu": {
-    "de": "Der Rekorder meldet seine Fassung, damit das Cockpit dich auf neue hinweisen kann. Dazu kommen klare Meldungen, wenn Python fehlt, und Aktualisieren.bat für künftige Updates.",
-    "en": "The recorder reports its version, so the cockpit can tell you about new ones. It also says clearly when Python is missing and comes with Update.bat for future updates."
+    "de": "Pflicht für Star Citizen 5.0: Die Telemetrie gibt Daten nur noch mit einer Passphrase heraus. Der Rekorder fragt einmal danach (im Spiel unter Options → Comms, FOIP, VR & Head Tracking → Game Telemetry auf Yes stellen und die Passphrase kopieren) und sagt klar, wenn sie fehlt oder falsch ist.",
+    "en": "Required for Star Citizen 5.0: the telemetry only hands out data with a passphrase now. The recorder asks for it once (in the game set Options → Comms, FOIP, VR & Head Tracking → Game Telemetry to Yes and copy the passphrase) and says clearly when it is missing or wrong."
   }
 }

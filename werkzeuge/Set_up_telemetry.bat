@@ -1,7 +1,8 @@
 @echo off
 rem Run once: sets up everything for the balance recorder (see README.md). English version of Telemetrie_einrichten.bat.
 rem 1. separate Python environment %USERPROFILE%\.venvs\sc-telemetrie, 2. grpcio in it,
-rem 3. turn on the telemetry of the game (user environment variable GRPC_CLIENT_SERVER_ENABLED=true).
+rem 3. turn on the telemetry of the game (user environment variable GRPC_CLIENT_SERVER_ENABLED=true, up to 4.10;
+rem    from Star Citizen 5.0 also turn it on in the game, see the note at the end).
 rem Installing Python and restarting the RSI Launcher stay manual; the window says how.
 chcp 65001 >nul
 title SC telemetry setup
@@ -34,10 +35,13 @@ echo [3/3] Turning on the telemetry of the game (GRPC_CLIENT_SERVER_ENABLED=true
 setx GRPC_CLIENT_SERVER_ENABLED true >nul || goto failed
 echo       turned on.
 echo.
-echo Done. Two things are left:
+echo Done. Three things are left:
 echo   1. Quit the RSI Launcher from its icon in the notification area of the taskbar
 echo      (right-click, Quit) and start it again. Just closing its window is not enough.
-echo   2. Before you play, start Record_balance.bat and keep its window open.
+echo   2. In the game (from Star Citizen 5.0): Options, Comms, FOIP, VR ^& Head Tracking,
+echo      set Game Telemetry to Yes and copy the Game Telemetry Passphrase.
+echo   3. Before you play, start Record_balance.bat and keep its window open.
+echo      The first time it asks for the passphrase: paste it and press Enter.
 echo.
 pause
 exit /b 0

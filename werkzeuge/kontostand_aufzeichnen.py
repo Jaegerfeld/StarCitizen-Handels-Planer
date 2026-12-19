@@ -3,7 +3,7 @@
 # Repository:     https://github.com/Jaegerfeld/StarCitizen-Handels-Planer
 # KI-Unterstützung: Erstellt mit Unterstützung von Claude (Anthropic)
 # Erstellt:       29.11.2026
-# Geändert:       16.12.2026 (Rekorder 2.0.0: eigene Fassung in zustand.json)
+# Geändert:       19.12.2026 (Rekorder 3.0.0: Passphrase der Telemetrie ab Star Citizen 5.0)
 # Lizenz:         BSD-3-Clause (siehe LICENSE)
 #
 # Fachliche Funktion:
@@ -12,11 +12,24 @@
 #   Schiffsklasse). Der Reiter „Sitzungen“ liest die Datei ein und zeigt daraus
 #   den echten Kontoverlauf je Sitzung (Konzept B6 „Gewinn je Fahrt“).
 #
-#   Quelle ist der Telemetrie-Strom des Spiels (gRPC auf 127.0.0.1:2942,
-#   einzuschalten mit GRPC_CLIENT_SERVER_ENABLED=true, Launcher neu starten).
-#   CIG veröffentlicht kein Schema; die Feldnummern stammen aus einem eigenen
-#   Probelauf mit 4.10.3 (Kontostand im Spiel abgeglichen). Ändert ein Patch
-#   sie, meldet das Programm „Kontostand nicht gefunden“ statt falscher Zahlen.
+#   Quelle ist der Telemetrie-Strom des Spiels (gRPC auf 127.0.0.1:2942).
+#   Einschalten im Spiel: Options → Comms, FOIP, VR & Head Tracking →
+#   Game Telemetry = Yes. Die Feldnummern stammen aus einem eigenen Probelauf
+#   mit 4.10.3 und stimmen mit der Beschreibung überein, die CIG mit 5.0
+#   veröffentlicht hat (sc.game.telemetry.v1, z. B. 6.2.4 = uec_balance).
+#   Ändert ein Patch sie, meldet das Programm „Kontostand nicht gefunden“
+#   statt falscher Zahlen.
+#
+#   Passphrase (ab 3.0.0, Star Citizen 5.0): Das Spiel gibt Daten nur mit
+#   seiner Passphrase heraus (gRPC-Metadaten authorization: Bearer …).
+#   Quelle, erste passende gilt: server.game.telemetry.passphrase in
+#   <StarCitizen>\LIVE\user.cfg, sonst die gemerkte aus rekorder.json.
+#   Fehlt sie oder lehnt das Spiel sie ab (UNAUTHENTICATED, auch nach
+#   „New Passphrase“ im Spiel), fragt das Programm im Fenster danach
+#   (verdeckte Eingabe) und merkt sie sich. Ohne Fenster wartet es, bis sich
+#   die Passphrase ändert, und versucht eine abgelehnte nicht noch einmal.
+#   In zustand.json steht dann "grund": "passphrase". Die Passphrase wird nie
+#   angezeigt und nie in kontostand.jsonl oder zustand.json geschrieben.
 #
 #   Speicherort (erste passende Regel gilt):
 #   1. --datei für diesen einen Lauf,
@@ -61,7 +74,11 @@
 #
 #   Datenschutz: geschrieben werden nur Uhrzeit, Kontostand, Schiffsklasse und
 #   die Felder des Live-Zustands. Kein Spielername, keine Objekt-Kennungen,
-#   kein Sitzname; das Programm sendet nichts nach außen.
+#   kein Sitzname; das Programm sendet nichts nach außen. Die Passphrase liegt
+#   nur in rekorder.json auf diesem Rechner (wie im Spielprofil im Klartext).
+#
+#   Unabhängiges Fan-Werkzeug, nicht von Cloud Imperium Games oder Roberts
+#   Space Industries unterstützt. Es liest nur und löst keine Spielaktion aus.
 #
 #   Benötigt: Python 3.10+ und grpcio (py -m pip install grpcio).
 # =============================================================================
@@ -69,6 +86,7 @@
 from __future__ import annotations
 
 import argparse
+import getpass
 import json
 import os
 import shutil
@@ -80,9 +98,16 @@ from pathlib import Path
 
 HOST = "127.0.0.1:2942"
 METHOD = "/sc.game.telemetry.v1.GameTelemetryService/TelemetryStream"
-#: Field paths in the stream (from the 4.10.3 probe): player status → aUEC; vehicle → class name.
+#: Field paths in the stream (sc.game.telemetry.v1): actor.state.uec_balance; vehicle.state.class_name.
 F_AUEC = (6, 2, 4)
 F_SHIP = (3, 2, 2)
+#: Passphrase of the telemetry (Star Citizen 5.0): key in LIVE\user.cfg, longest value the game accepts.
+CFG_KEY = "server.game.telemetry.passphrase"
+PASS_MAX = 128
+#: Value of "grund" in zustand.json while the game refuses the passphrase or none is known.
+WHY_PASS = "passphrase"
+#: Value of "grund" while the game runs but has no passphrase yet (telemetry not turned on in the game).
+WHY_OFF = "spiel_ohne_passphrase"
 #: Seconds of messages without a balance before the program warns (menus and loading screens).
 WARN_AFTER = 60
 FILE_NAME = "kontostand.jsonl"
@@ -98,9 +123,11 @@ STATE_EVERY = 2.0
 #: Version of the recorder, next to the program and in the package.
 VERSION_NAME = "rekorder_version.json"
 #: Field paths (and everything below them) written to zustand.json. Left out on purpose: 3.2.1 (ship object
-#: name with its id), 6.2.3 (seat name) and every part not listed. Meanings: see Telemetrie/Befund_2026-11-29.md.
-STATE_KEEP = ((3, 2, 2), (3, 2, 4), (3, 2, 7), (3, 2, 8), (3, 2, 9), (4, 4), (4, 5),
-              (6, 1), (6, 2, 1), (6, 2, 2), (6, 2, 4), (6, 3))
+#: display name), 6.2.3 (seat name), 6.2.9 (player handle) and every part not listed. Since 3.0.0 also
+#: 1 (frame header: sequence, game time) and 9.1/9.2 (game state, pause menu), so the cockpit can tell
+#: menu, loading and a frozen stream apart. Meanings: proto sc.game.telemetry.v1 (Telemetrie/Befund_5.0).
+STATE_KEEP = ((1,), (3, 2, 2), (3, 2, 4), (3, 2, 7), (3, 2, 8), (3, 2, 9), (4, 4), (4, 5),
+              (6, 1), (6, 2, 1), (6, 2, 2), (6, 2, 4), (6, 3), (9, 1), (9, 2))
 #: Windows autostart folder of the user and the name of the entry this program writes there.
 STARTUP_DIR = Path(os.environ.get("APPDATA") or HOME) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup"
 STARTUP_NAME = "SC-Kontostand-Rekorder.bat"
@@ -212,6 +239,75 @@ def save_last(target: Path, config: Path | None = None) -> None:
         _save_config({"zuletzt": str(target), "programm": str(Path(__file__).resolve().parent)}, config)
     except OSError:
         pass
+
+
+def clean_passphrase(text: str) -> str | None:
+    """The passphrase as the game takes it: trimmed, at most 128 printable ASCII characters.
+
+    Returns "" for an empty one and None for one the game would never accept."""
+    p = (text or "").strip()
+    if len(p) > PASS_MAX or any(not 0x20 <= ord(c) <= 0x7E for c in p):
+        return None
+    return p
+
+
+def passphrase_in_cfg(sc_dir: Path | None) -> str:
+    """The passphrase set in <StarCitizen>\\LIVE\\user.cfg, or "" (none set, file missing, unusable value)."""
+    if sc_dir is None:
+        return ""
+    try:
+        lines = (sc_dir / "LIVE" / "user.cfg").read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return ""
+    found = ""
+    for line in lines:
+        s = line.strip()
+        if s.startswith(("--", ";", "//", "#")):
+            continue
+        key, eq, value = s.partition("=")
+        if eq and key.strip().lower() == CFG_KEY:
+            found = clean_passphrase(value.strip().strip('"')) or ""
+    return found
+
+
+def load_passphrase(config: Path | None = None, sc_dir: Path | None = None) -> tuple[str, str]:
+    """(passphrase, source): user.cfg first (the game uses it then), else the remembered one; ("", "") if none."""
+    p = passphrase_in_cfg(sc_dir)
+    if p:
+        return p, "user.cfg"
+    p = _load_config(config).get("passphrase")
+    p = clean_passphrase(p) if isinstance(p, str) else ""
+    return (p, "rekorder.json") if p else ("", "")
+
+
+def save_passphrase(p: str, config: Path | None = None) -> None:
+    _save_config({"passphrase": p}, config)
+
+
+def ask_passphrase(ask=getpass.getpass) -> str:
+    """Ask in the window (hidden input) until a usable passphrase or an empty line comes. Returns it or ""."""
+    print(say("Die Telemetrie braucht seit Star Citizen 5.0 eine Passphrase. Im Spiel: Options → "
+              "Comms, FOIP, VR & Head Tracking → Game Telemetry auf Yes, dort die Game Telemetry Passphrase "
+              "kopieren.",
+              "Since Star Citizen 5.0 the telemetry needs a passphrase. In the game: Options → "
+              "Comms, FOIP, VR & Head Tracking → set Game Telemetry to Yes, then copy the Game Telemetry "
+              "Passphrase there."))
+    while True:
+        try:
+            text = ask(say("Passphrase hier einfügen (Rechtsklick oder Strg+V, die Eingabe bleibt unsichtbar), "
+                           "dann Enter; leer = später: ",
+                           "Paste the passphrase here (right-click or Ctrl+V, the input stays hidden), "
+                           "then Enter; empty = later: "))
+        except EOFError:
+            return ""
+        p = clean_passphrase(text)
+        if p is None:
+            print(say(f"Das ist keine Passphrase des Spiels (höchstens {PASS_MAX} Zeichen, nur Buchstaben, Ziffern "
+                      "und Satzzeichen ohne Umlaute). Bitte noch einmal kopieren.",
+                      f"That is not a passphrase of the game (at most {PASS_MAX} characters, only letters, digits "
+                      "and punctuation without accents). Please copy it again."))
+            continue
+        return p
 
 
 def _rows(path: Path) -> list[str]:
@@ -533,16 +629,17 @@ def write_line(path: Path, row: dict) -> None:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
-def record(path: Path, grpc) -> None:
+def record(path: Path, grpc, passphrase: str = "") -> None:
     """Read the stream until it ends; write a line whenever balance or ship class changes, and the live
     snapshot (zustand.json next to the file) about every STATE_EVERY seconds."""
     call = grpc.insecure_channel(HOST).unary_stream(
         METHOD, request_serializer=lambda x: x, response_deserializer=lambda b: b)
+    auth = (("authorization", f"Bearer {passphrase}"),) if passphrase else None
     last: tuple | None = None
     since = time.time()
     warned = connected = False
     state, state_at = path.with_name(STATE_NAME), 0.0
-    for raw in call(b""):
+    for raw in call(b"", metadata=auth):
         if time.time() - state_at >= STATE_EVERY:
             tree = decode(raw)
             if tree is not None:
@@ -632,30 +729,82 @@ def main(argv: list[str]) -> int:
               "Stop with Ctrl+C. Keep this window open while you play."))
     print(say("Warte auf das Spiel … (Telemetrie eingeschaltet? Siehe README.md neben diesem Programm)",
               "Waiting for the game … (Telemetry turned on? See README.md next to this program)"))
-    return listen(target, grpc)
+    return listen(target, grpc, sc_dir=find_sc_dir())
 
 
-def listen(target: Path, grpc) -> int:
-    """Record whenever the game runs, until Ctrl+C."""
-    while True:
-        try:
-            record(target, grpc)
-            print(say("Spiel beendet oder Strom abgerissen – warte auf das Spiel …",
-                      "Game closed or stream lost – waiting for the game …"))
-        except KeyboardInterrupt:
-            write_state(target.with_name(STATE_NAME), {"verbunden": False})
-            print(say("\nBeendet.", "\nStopped."))
-            return 0
-        except grpc.RpcError as e:
-            if e.code() != grpc.StatusCode.UNAVAILABLE:
-                print(say(f"Telemetrie-Fehler: {e.code().name} – neuer Versuch in 10 s",
-                          f"Telemetry error: {e.code().name} – trying again in 10 s"))
-        write_state(target.with_name(STATE_NAME), {"verbunden": False})
-        try:
-            time.sleep(10)
-        except KeyboardInterrupt:
-            print(say("\nBeendet.", "\nStopped."))
-            return 0
+def explain(grpc, code, detail: str, src: str, interactive: bool, told_off: bool) -> tuple[str, bool]:
+    """Say in the window what a telemetry error means. Returns ("grund" for zustand.json or "", told_off)."""
+    if code == grpc.StatusCode.UNAUTHENTICATED:
+        if src == "user.cfg":
+            print(say(f"Das Spiel lehnt die Passphrase aus user.cfg ab ({CFG_KEY}). Bitte dort "
+                      "berichtigen oder die Zeile löschen; ich warte.",
+                      f"The game refuses the passphrase from user.cfg ({CFG_KEY}). Please correct it "
+                      "there or delete the line; waiting."))
+        else:
+            print(say("Das Spiel lehnt die Passphrase ab (falsch oder im Spiel neu erzeugt).",
+                      "The game refuses the passphrase (wrong, or newly made in the game)."))
+            if not interactive:
+                print(say("Bitte das Rekorder-Fenster öffnen oder den Rekorder neu starten und die Passphrase eingeben.",
+                          "Please open the recorder window or start the recorder again and enter the passphrase."))
+        return WHY_PASS, told_off
+    if code == grpc.StatusCode.UNAVAILABLE and "passphrase" in detail:
+        if not told_off:
+            print(say("Das Spiel läuft, hat aber noch keine Passphrase: im Spiel Options → Comms, FOIP, VR & "
+                      "Head Tracking → Game Telemetry auf Yes stellen. Ich warte.",
+                      "The game runs but has no passphrase yet: in the game set Options → Comms, FOIP, VR & "
+                      "Head Tracking → Game Telemetry to Yes. Waiting."))
+        return WHY_OFF, True
+    if code == grpc.StatusCode.RESOURCE_EXHAUSTED:
+        print(say("Zu viele Versuche mit falscher Passphrase – das Spiel sperrt kurz. Neuer Versuch in 10 s.",
+                  "Too many tries with a wrong passphrase – the game blocks for a moment. Trying again in 10 s."))
+    elif code != grpc.StatusCode.UNAVAILABLE:
+        print(say(f"Telemetrie-Fehler: {code.name} – neuer Versuch in 10 s",
+                  f"Telemetry error: {code.name} – trying again in 10 s"))
+    return "", False
+
+
+def listen(target: Path, grpc, sc_dir: Path | None = None, interactive: bool | None = None,
+           ask=getpass.getpass, sleep=time.sleep, rounds: int | None = None) -> int:
+    """Record whenever the game runs, until Ctrl+C. rounds limits the loop (tests)."""
+    if interactive is None:
+        interactive = sys.stdin is not None and sys.stdin.isatty()
+    state = target.with_name(STATE_NAME)
+    refused = ""  # the passphrase the game refused last; not sent again until it changes
+    told_off = False  # the hint "turn the telemetry on in the game" is shown once per wait
+    try:
+        while rounds is None or rounds > 0:
+            if rounds is not None:
+                rounds -= 1
+            p, src = load_passphrase(sc_dir=sc_dir)
+            if not p or p == refused:
+                write_state(state, {"verbunden": False, "grund": WHY_PASS})
+                got = ask_passphrase(ask) if interactive and src != "user.cfg" else ""
+                if got:
+                    save_passphrase(got)
+                    print(say("Passphrase gemerkt (nur auf diesem Rechner, in %APPDATA%\\SC-Cockpit\\rekorder.json).",
+                              "Passphrase saved (on this computer only, in %APPDATA%\\SC-Cockpit\\rekorder.json)."))
+                    refused = ""
+                else:
+                    sleep(10)
+                continue
+            why = ""
+            try:
+                record(target, grpc, p)
+                told_off = False
+                print(say("Spiel beendet oder Strom abgerissen – warte auf das Spiel …",
+                          "Game closed or stream lost – waiting for the game …"))
+            except grpc.RpcError as e:
+                detail = str(e.details() or "").lower() if hasattr(e, "details") else ""
+                why, told_off = explain(grpc, e.code(), detail, src, interactive, told_off)
+                if why == WHY_PASS:
+                    refused = p
+            write_state(state, {"verbunden": False, **({"grund": why} if why else {})})
+            if why != WHY_PASS:
+                sleep(10)
+    except KeyboardInterrupt:
+        write_state(state, {"verbunden": False})
+        print(say("\nBeendet.", "\nStopped."))
+    return 0
 
 
 if __name__ == "__main__":

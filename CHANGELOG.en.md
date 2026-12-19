@@ -2,6 +2,13 @@
 
 All notable changes to this project. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), versions follow [SemVer](https://semver.org/). German version: [CHANGELOG.md](CHANGELOG.md).
 
+## [1.84.0] – 2026-12-19
+
+### Changed
+- **Balance recorder 3.0.0 for Star Citizen 5.0 (required update).** Since 5.0 the telemetry only hands out data with a passphrase, so recorder 2.0.0 gets nothing any more. The new one asks for the passphrase once at its first start (hidden input) and remembers it on your computer. It takes a passphrase from `user.cfg` by itself. If the game refuses it, for example after **New Passphrase**, it asks again; it does not send a refused one again.
+- **Clear messages instead of "Waiting for the game":** the recorder says when the telemetry is not turned on in the game yet, when the passphrase is wrong, or when the game blocks for a moment after wrong tries. `zustand.json` holds the reason, so the SC Cockpit can show it. It also records the game state (menu, loading screen, in game) and the counter per snapshot.
+- **Setup and guides** name the new step in the game: **Options → Comms, FOIP, VR & Head Tracking → Game Telemetry** to **Yes**, copy the passphrase. TELEMETRY.md links CIG's official description of the telemetry; our field numbers match it.
+
 ## [1.83.0] – 2026-12-16
 
 ### Changed

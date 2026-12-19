@@ -1,6 +1,6 @@
 # Telemetry and Game.log – what we read, how to use it
 
-As of: Star Citizen LIVE 4.10.3, Trade Planner 1.78.0, SC Cockpit 0.39.0, 15 Dec 2026.
+As of: Star Citizen LIVE 5.0.0, balance recorder 3.0.0, 19 Dec 2026 (field measurements from 4.10.3).
 [Deutsche Fassung](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/TELEMETRIE.md)
 
 This guide explains which data the Trade Planner and the [SC Cockpit](https://jaegerfeld.github.io/sc-cockpit/) read from your game. It shows step by step how to set everything up and what each setting does. It keeps apart what we measured, what others document and what is only assumed.
@@ -29,9 +29,11 @@ So the Game.log alone already gets you a lot. You only need the recorder if you 
 ## What the telemetry is
 
 - Star Citizen offers a data stream on `127.0.0.1:2942`. Only your own computer can reach this address, not the network. Technically it is gRPC, service `sc.game.telemetry.v1.GameTelemetryService`, method `TelemetryStream`.
-- It comes from CIG. GameGlass documented it ([gameglass.gg/games/star-citizen/data](https://gameglass.gg/games/star-citizen/data)) and explicitly invites others to use it for their own tools. The documentation lists about 150 fields: vitals, location, ship status, weapons, game state, events. According to it, many of them are PTU-only so far.
+- It comes from CIG. With 5.0, CIG described it officially, with all fields: [Star Citizen SDK, Telemetry](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/). It covers vitals, location, ship status, weapons, game state, the tracked contract and events.
 - The stream runs only while the game runs, and it is off until you turn it on (see the tutorial).
-- **There is no published schema.** In the stream, fields only have numbers. We worked out which number means what in our own test run with 4.10.3.
+- **Since 5.0 it needs a passphrase.** The game makes it; you copy it in the game and enter it once in the recorder. Without it the game hands out no data.
+- In the stream, fields only have numbers. Our mapping comes from our own test run with 4.10.3. It matches the description CIG published with 5.0 (for example 6.2.4 = `uec_balance`, 3.2.2 = `class_name`).
+- The recorder is an independent fan tool, not endorsed by Cloud Imperium Games or Roberts Space Industries. It only reads and never triggers an action in the game.
 
 ### What arrives in LIVE 4.10.3 (measured on 29 and 30 Nov 2026)
 
@@ -40,7 +42,14 @@ So the Game.log alone already gets you a lot. You only need the recorder if you 
 - **Ship**: class name in field 3.2.2, for example `ARGO_MOLE_Teach`.
 - Vitals, stance and seat, fuel, weapons and countermeasures arrive as well. We inferred these meanings from the values; there is no documentation of the field numbers. The board in the SC Cockpit shows them (see below). So far we have checked pulse and gravity against the in-game display (1 Dec 2026: 60 bpm and 1.00 G in the mobiGlas). That showed our first mapping of these two fields was off by one place; this is fixed since cockpit 0.28.1. The other board values have not been checked one by one.
 
-### What does not arrive in 4.10.3
+### New in 5.0 (according to CIG, not used by us yet)
+
+- **Location** as a chain from the system down to the local place, plus the jurisdiction and whether you are in an armistice zone.
+- **Tracked contract** with title, giver, current objective and end time, also **CrimeStat**, **quantum travel** with destination and time left, shields and ship health.
+- **Game state** (menu, loading screen, in game) and a counter per snapshot. From 3.0.0 the recorder writes both to `zustand.json`.
+- Cargo and inventory are not in the stream in 5.0 either. They stay in the Game.log.
+
+### What did not arrive in 4.10.3
 
 - **The location.** The documentation does not list it as a PTU field, yet it was missing in our test, on foot and in the ship. So the location still comes from the Game.log.
 - **Cargo.** Neither with an empty nor with a loaded ship did any field appear that looks like cargo. Cargo is only in the Game.log.
@@ -83,8 +92,11 @@ You need Windows and Python 3.10 or newer.
 4. **Set up.** Double-click `Set_up_telemetry.bat`. The window works through three steps and reports each:
    - `[1/3]` creates a separate Python environment in `%USERPROFILE%\.venvs\sc-telemetrie`. The rest of your Python stays untouched.
    - `[2/3]` installs the package `grpcio` there, which can read the data stream. This needs internet.
-   - `[3/3]` turns the telemetry on: it sets the variable `GRPC_CLIENT_SERVER_ENABLED=true` for your Windows account.
+   - `[3/3]` sets the variable `GRPC_CLIENT_SERVER_ENABLED=true` for your Windows account. Up to 4.10 it turned the telemetry on. Whether 5.0 still needs it we have not checked; it does no harm.
 5. **Restart the launcher.** This is the step where it most often goes wrong. Only programs started afterwards see a new Windows variable. But the RSI Launcher keeps running in the background even when you close its window, and it is what starts the game. So: right-click the RSI icon in the notification area of the taskbar (bottom right, maybe behind the arrow), **Quit**, then start the launcher again. Restarting only the game is not enough.
+6. **Turn it on in the game (from 5.0).** In the game open **Options → Comms, FOIP, VR & Head Tracking**. Set **Game Telemetry** to **Yes**. **Local Services Access** stays on *Local Only*, **Game Telemetry Actions** stays off, the recorder does not need them. Below it is the **Game Telemetry Passphrase**: copy it. **New Passphrase** makes a new one; the recorder then asks for it again the next time it connects.
+
+Instead of the menu you can use the file `user.cfg` in the `LIVE` folder (according to CIG): `server.game.telemetry.enabled = 1` turns it on, `server.game.telemetry.passphrase = …` sets the passphrase. If a passphrase is set there, the recorder takes it by itself.
 
 Running `Set_up_telemetry.bat` a second time does no harm. It reports the environment as "already there" and only updates `grpcio`.
 
@@ -98,6 +110,7 @@ Running `Set_up_telemetry.bat` a second time does no harm. It reports the enviro
    Waiting for the game … (Telemetry turned on? See README.md next to this program)
    ```
    If the brackets say "fallback folder", the program did not find Star Citizen or was not allowed to write there.
+   At the first start the window asks for the **passphrase** (tutorial part 1, step 6). Paste it (right-click or Ctrl+V) and press Enter. The input stays hidden, so it does not show on a stream. The recorder remembers it on this computer. If the game refuses it later, for example after **New Passphrase**, it asks again.
 2. As soon as the game runs, "Connected – waiting for the balance …" appears. In the universe a line follows for every change, for example:
    ```
    19:42:10  1,250,000 aUEC
@@ -144,7 +157,9 @@ This part only needs the Game.log, no recorder.
 | Setting | Effect | Undo |
 |---|---|---|
 | `GRPC_CLIENT_SERVER_ENABLED=true` (set by `Set_up_telemetry.bat`, valid up to 4.10) | The game opens the data stream on `127.0.0.1:2942`, for your own computer only. Programs on your computer can read it while the game runs. We have not measured whether the stream costs noticeable game performance; we noticed nothing in our test. | See [Turning it off and removing it](#turning-it-off-and-removing-it). |
-| `server.game.telemetry.enabled = 1` in `user.cfg` (from 5.0, according to the GameGlass documentation) | Meant to replace the variable from 5.0. **Not checked by us**; 5.0 was not LIVE yet on 30 Nov 2026. | Delete the line. |
+| **Game Telemetry** = Yes (in the game: Options → Comms, FOIP, VR & Head Tracking; from 5.0) | The game opens the data stream on `127.0.0.1:2942`, for your computer only, and hands out data only with the passphrase. | Set it to No. |
+| **Game Telemetry Passphrase** / **New Passphrase** (from 5.0) | The passphrase every program has to send. A new one makes the old one invalid; open connections end. | – |
+| `server.game.telemetry.enabled = 1`, `server.game.telemetry.passphrase = …` in `user.cfg` (from 5.0, according to CIG) | The same as the two settings in the menu. The recorder takes a passphrase from there before the remembered one. We have not tried `user.cfg` ourselves. | Delete the lines. |
 
 ### Recorder
 
@@ -154,6 +169,7 @@ This part only needs the Game.log, no recorder.
 | `Choose_folder.bat` | Opens a folder picker. The choice is remembered (in `%APPDATA%\SC-Cockpit\rekorder.json`) and beats the default. If a file already exists at the old place, it is copied along. |
 | Moving the game | The tool remembers the file it wrote last. If the target is elsewhere at the next start (new LIVE folder, other chosen folder), it carries the history into the new file once, sorted by time, and says so in its window. The old file stays. If the chosen folder is gone, it writes next to the LIVE folder it finds and tells you why. In the **Sessions** tab, then use “Other balance file …” and pick the new file; if the loaded file ends long before the newest session, the page points this out. |
 | `Record_balance.bat --file D:\path\kontostand.jsonl` | Another location for this one run only, without changing the remembered choice. |
+| Passphrase (from 3.0.0) | The window asks for it at the first start and whenever the game refuses it. It is kept in `%APPDATA%\SC-Cockpit\rekorder.json`, in plain text as in the game profile. If one is set in `user.cfg`, that one counts. If the recorder runs minimised from the autostart, it waits until you open its window; it does not send a refused passphrase again. |
 | Autostart (from 1.46.0) | At the first start the window asks once whether the recording should start with Windows (minimised) [y/N]. On **y** it puts an entry into the Windows startup folder (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\SC-Kontostand-Rekorder.bat`). It starts `Record_balance.bat` minimised after you sign in; the window then waits for the game. On every start the entry points to the current folder again, also after you moved the recorder. The answer is kept in `rekorder.json`. |
 | `Autostart.bat` | Asks again and turns the autostart on or off. Without a question: `Record_balance.bat --autostart on` or `--autostart off`. |
 | Old file in `%USERPROFILE%\SC-Cockpit\` (up to version 1.35.0) | Copied once to the new place on first start. The old one stays. |
@@ -178,10 +194,10 @@ Each line is a JSON object, times in UTC (example values):
 
 Next to `kontostand.jsonl` the recorder writes `zustand.json` about every 2 seconds: the latest state from the stream for the board of the SC Cockpit. The file is replaced each time; it does not grow.
 
-- It holds only these parts of the stream, as a tree by field number: ship class, flight values (fuel, heading, warning lights), power groups, weapons, decoys, vitals, posture, balance and environment.
-- It does **not** hold the ship's object name with its ID, the seat name or anything else.
-- What the field numbers mean we worked out in a probe on 29 Nov, not from documentation. The mapping lives in the cockpit. If a patch moves a field, the board shows nothing or nonsense there until we adjust it.
-- `"verbunden": false` means the game was closed or the stream broke. If `t` is older than a few seconds, the recorder is not running.
+- It holds only these parts of the stream, as a tree by field number: ship class, flight values (fuel, heading, warning lights), power groups, weapons, decoys, vitals, posture, balance and environment. From 3.0.0 also the header of every snapshot (counter, game time) and the game state (menu, loading screen, in game, pause).
+- It does **not** hold the ship's display name, the seat name, the player name, the passphrase or anything else.
+- The mapping of the field numbers lives in the cockpit. It comes from a probe on 29 Nov and matches CIG's description for 5.0. If a patch moves a field, the board shows nothing or nonsense there until we adjust it.
+- `"verbunden": false` means the game was closed or the stream broke. With `"grund": "passphrase"` the passphrase is missing or the game refuses it. `"grund": "spiel_ohne_passphrase"` means the game runs but its telemetry is not turned on yet. If `t` is older than a few seconds, the recorder is not running.
 
 ### In the Sessions tab
 
@@ -219,7 +235,11 @@ Balance history, remembered folder, Python environment and your answer about the
 
 | Message or sign | Meaning | Fix |
 |---|---|---|
-| The recorder keeps showing "Waiting for the game …" although the game runs | The data stream is not on. | Quit the launcher from the notification area icon and start it again (tutorial part 1, step 5). Check that the variable is set: in PowerShell `[Environment]::GetEnvironmentVariable('GRPC_CLIENT_SERVER_ENABLED','User')` must show `true`. |
+| "The game runs but has no passphrase yet" | The telemetry is not turned on in the game yet. | In the game set **Game Telemetry** to **Yes** (tutorial part 1, step 6). The recorder then connects by itself. |
+| "The game refuses the passphrase" | Copied wrongly, or a new one was made in the game. | Copy the passphrase in the game again and paste it into the recorder window. If it runs minimised, open its window from the taskbar. |
+| "The game refuses the passphrase from user.cfg" | `user.cfg` holds a different one than the game. | Correct or delete the line `server.game.telemetry.passphrase` in `user.cfg`. |
+| "Too many tries with a wrong passphrase" | After several wrong tries the game blocks for a moment. | Wait, the recorder tries again after 10 seconds. |
+| The recorder keeps showing "Waiting for the game …" although the game runs | The data stream is not on. | Check **Game Telemetry** in the game (from 5.0). Up to 4.10: quit the launcher from the notification area icon and start it again (tutorial part 1, step 5), and check that the variable is set: in PowerShell `[Environment]::GetEnvironmentVariable('GRPC_CLIENT_SERVER_ENABLED','User')` must show `true`. |
 | "Balance not found (for 60 s)" | Normal in the menu or a loading screen. In the universe it means: a patch moved the field. | Wait in the menu. If it stays in the universe, the program deliberately writes nothing. Then the field number in the program has to be updated. |
 | "The recorder is not set up yet" | The program runs without the environment set up: Python or the package `grpcio` is missing. | If the window names Python, install Python first (part 1, step 1). Then run `Set_up_telemetry.bat`. |
 | "Python is missing" during setup | Neither `py` nor `python` was found. | Install Python (part 1, step 1), then run `Set_up_telemetry.bat` again. We have not walked through this path ourselves. |
@@ -232,6 +252,7 @@ Balance history, remembered folder, Python environment and your answer about the
 
 - The data stream only goes over `127.0.0.1`, that is, within your computer.
 - The recorder only writes **time, balance and ship class** to `kontostand.jsonl`, and only the parts listed above to `zustand.json`. It does not write the player name and IDs that the stream also contains. It sends nothing to the internet. Only during setup does `pip` download the `grpcio` package.
+- The recorder never shows the **passphrase** and writes it to no data file. It only keeps it in `%APPDATA%\SC-Cockpit\rekorder.json` on your computer. Do not pass this file on. Anyone with the passphrase can read the telemetry on your computer; **New Passphrase** in the game makes it invalid.
 - The web page reads Game.log and `kontostand.jsonl` only in your browser. Data is stored in the browser (ledger, measurement, session cache), not on a server.
 - If you share screenshots or files, keep in mind: the Game.log contains player name, account and server addresses.
 
@@ -239,26 +260,26 @@ Balance history, remembered folder, Python environment and your answer about the
 
 We have not walked through these steps ourselves. They undo exactly what the setup did.
 
-1. **Telemetry off:** in PowerShell
+1. **Telemetry off:** from 5.0 set **Game Telemetry** to **No** in the game. Up to 4.10 in PowerShell
    ```
    reg delete "HKCU\Environment" /v GRPC_CLIENT_SERVER_ENABLED /f
    ```
    Then quit the launcher from the notification area icon again and restart it. We have not checked whether setting the variable to `false` is enough.
 2. **Remove the Python environment:** delete the folder `%USERPROFILE%\.venvs\sc-telemetrie`.
 3. **Autostart off:** run `Autostart.bat` and answer **n**, or delete `SC-Kontostand-Rekorder.bat` from the startup folder (Windows key + R, `shell:startup`).
-4. **Remove the remembered location and autostart answer:** delete `%APPDATA%\SC-Cockpit\rekorder.json`.
+4. **Remove the remembered location, passphrase and autostart answer:** delete `%APPDATA%\SC-Cockpit\rekorder.json`.
 5. **Remove the recording:** delete `kontostand.jsonl` and `zustand.json` (location as above).
 6. **In the browser:** in the cargo ledger, **Turn off**. Discard a measurement with **Discard measurement**.
 
 ## Limits and outlook
 
 - **The balance does not say why.** We only know why money came or went for commodity trades at a terminal, because those are in the log.
-- **Field numbers can change.** CIG calls the stream "in active development". After a patch the balance may sit elsewhere. The recorder reports that instead of writing wrong numbers.
+- **Field numbers can change.** CIG reserves the right to change or retire fields. After a patch the balance may sit elsewhere. The recorder reports that instead of writing wrong numbers.
 - **Trading straight at the ship:** buy and sale lines carry a flag `autoLoading`. That `1` means "straight into or out of the ship" rests on a single sale so far. That is why the ledger always asks for such trades.
 - **Commodity ids:** we do not know whether CIG changes the ids with a patch. The table therefore gives a date and game version for every entry. After a major patch we should spot-check it.
 - **Containers on sale:** the container list in the sale line is not the amount sold. We do not use it. Sales book out large containers first in the ledger.
 - **Combined charges:** repair, ammunition, quantum and hydrogen fuel came as one single charge in our test. We assume it is a sum; it is not confirmed.
-- **From 5.0** we want to check again whether the location arrives in the stream. Then the cockpit could record where your ship is parked by itself. The tracked mission, shard name and universe time are PTU fields so far as well.
+- **From 5.0** the stream carries the location, the tracked contract and CrimeStat, according to CIG. We want to use them in later versions, for example to record where your ship is parked by itself. Shard name and universe time come only while the telemetry debug display is on in the game.
 - Tested on Windows 11 with an installation under `C:\Program Files`.
 
 ## More
@@ -266,5 +287,6 @@ We have not walked through these steps ourselves. They undo exactly what the set
 - [Quick guide “Telemetry & cargo ledger”](https://jaegerfeld.github.io/sc-guides/SC_Telemetrie_Fracht_Logbuch_Guide.html?lang=en) on the guides site, with a diagram and the key steps
 - [Trade Planner manual](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/MANUAL.md) with the tutorials on the cargo ledger and reputation
 - [README of the tools](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/werkzeuge/README.md) (short version, also in the package)
-- [GameGlass: Star Citizen data](https://gameglass.gg/games/star-citizen/data), the documentation of the data stream
+- [Star Citizen SDK: Telemetry](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/), CIG's official description (from 5.0)
+- [GameGlass: Star Citizen data](https://gameglass.gg/games/star-citizen/data), the earlier documentation of the data stream
 - [Source code of the recorder](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/werkzeuge/kontostand_aufzeichnen.py)
