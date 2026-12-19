@@ -505,26 +505,37 @@ function measureShot(cv){const W=cv.width, H=cv.height, d=cv.getContext('2d',{wi
   const gr=(x,y)=>{if(!inside(x,y)) return 0; const i=at(x,y); return d[i+1]-d[i];};
   const bright=(x,y)=>{if(!inside(x,y)) return false; const i=at(x,y); return d[i+1]>150&&d[i+1]-d[i]>60;};
   const edge=(x,y)=>inside(x,y)?Math.min(1,Math.max(0,(d[at(x,y)+1]-100)/150)):0;
-  const X0=W/2-204*s, Y0=276*s, DX=184*s, DY=186*s, BL=98.5*s;
+  const X0=W/2-204*s, DX=184*s, DY=186*s, BL=98.5*s;
+  let Y0=276*s;
   const slot=i=>[X0+(i%4)*DX, Y0+Math.floor(i/4)*DY];
   const top=i=>{const [x,y]=slot(i); let best=-1e9;
     for(let yy=Math.round(y-8*s);yy<=Math.round(y+8*s);yy++){let tt=0,n=0; for(let xx=Math.round(x+10*s);xx<x+150*s;xx++){tt+=gr(xx,yy); n++;} best=Math.max(best,tt/n);}
     return best;};
-  const sc=[0,1,2,3,4,5,6,7].map(i=>({i,v:top(i)})).sort((p,q)=>q.v-p.v), conf=sc[0].v/Math.max(1,sc[1].v);
-  if(sc[0].v<25||conf<1.6) return {err:T('Keine hervorgehobene Rang-Kachel gefunden. Ist es die mobiGlas-Seite „Ruf“ einer Organisation? Ein heller Hintergrund scheint durch das mobiGlas – dann vor dunklerem Hintergrund neu aufnehmen.','No highlighted rank tile found. Is it the mobiGlas “Reputation” page of an organisation? A bright background shows through the mobiGlas – then take it again in front of a darker one.')};
+  const rank=()=>{const r=[0,1,2,3,4,5,6,7].map(i=>({i,v:top(i)})).sort((p,q)=>q.v-p.v); return {sc:r,conf:r[0].v/Math.max(1,r[1].v)};};
+  const fits=x=>x.sc[0].v>=25&&x.conf>=1.6;
+  let oy=0, rk=rank();
+  // Tiles higher or lower than usual (Red Wind 19.12.2026: heading closer under the title, tiles 26 px higher):
+  // only when the usual place shows no highlighted tile, the grid is moved up to 40 px up or 16 px down
+  if(!fits(rk)){let best=null;
+    for(let dy=-40;dy<=16;dy+=2){if(!dy) continue; Y0=(276+dy)*s; const x=rank(); if(fits(x)&&(!best||x.conf>best.x.conf)) best={dy,x};}
+    if(best){oy=best.dy*s; rk=best.x;} Y0=276*s+oy;}
+  const sc=rk.sc, conf=rk.conf;
+  if(!fits(rk)) return {err:T('Keine hervorgehobene Rang-Kachel gefunden. Ist es die mobiGlas-Seite „Ruf“ einer Organisation? Ein heller Hintergrund scheint durch das mobiGlas – dann vor dunklerem Hintergrund neu aufnehmen.','No highlighted rank tile found. Is it the mobiGlas “Reputation” page of an organisation? A bright background shows through the mobiGlas – then take it again in front of a darker one.')};
   // Bar of a tile: starts 32 px right of the frame; the row with the most green 93..109 px below its top edge
   const barRow=i=>{const [x,y]=slot(i), bx=x+32*s; let yb=y+101*s, best=-1e9;
     for(let yy=Math.round(y+93*s);yy<=Math.round(y+109*s);yy++){let tt=0; for(let xx=Math.round(bx);xx<bx+BL;xx++) tt+=gr(xx,yy); if(tt>best){best=tt; yb=yy;}}
     return [bx,yb];};
   // Green run length from the bar start, with the partly green boundary pixels as fractions
-  const runAt=(x0,y)=>{let a=-1; for(let x=Math.floor(x0-4*s);x<x0+6*s;x++) if(bright(x,y)){a=x; break;}
+  // The start is looked for up to 14 px right of the expected place: the mobiGlas sits a few px apart from shot to
+  // shot (Adagio, Eckhart, Northrock 19.12.2026: bars began 6–10 px right and were read as empty)
+  const runAt=(x0,y)=>{let a=-1; for(let x=Math.floor(x0-4*s);x<x0+14*s;x++) if(bright(x,y)){a=x; break;}
     if(a<0) return edge(Math.round(x0),y)>.5?edge(Math.round(x0),y):0; let b=a; while(bright(b+1,y)) b++; return b-a+1+edge(a-1,y)+edge(b+1,y);};
   const cover=(x0,y)=>Math.max(runAt(x0,y-1),runAt(x0,y),runAt(x0,y+1));
   const idx=sc[0].i, [bx,yb]=barRow(idx);
   let Lc=0; for(let j=0;j<idx;j++){const [x,y]=barRow(j); Lc=Math.max(Lc,cover(x,y));}
   if(Lc<0.85*BL||Lc>1.2*BL) Lc=BL;   // no full bar before it: nominal length
   const pct=Math.max(0,Math.min(100,cover(bx,yb)/Lc*100));
-  return {idx, pct:Math.round(pct*10)/10, weak:conf<2.5, box:[bx,yb,Lc],
+  return {idx, pct:Math.round(pct*10)/10, weak:conf<2.5||!!oy, oy, box:[bx,yb,Lc],
     area:[Math.max(0,X0-40*s),Math.max(0,Y0-150*s),Math.min(W,800*s),Math.min(H,500*s)]};}
 // Tiles before the first rank in the mobiGlas ("Nicht berechtigt" for hauling, security, bounty, emergency).
 const offOf=o=>(TAB&&TAB.tiles0&&TAB.tiles0[o])||0;
@@ -553,7 +564,7 @@ async function readShot(f,form){const res=form.querySelector('.rf-res'), o=form.
     let unsure='';
     if(orgScopes(o).length){const lname=x=>x?sName(x):(mainName(o)||'Standing'); let got=null;
       try{res.textContent=T('Lese die Überschrift der Leiter …','Reading the ladder heading …'); const w=await ocrWorker();
-        const rd=await w.recognize(headCanvas(cv)); got=matchScope(o,rd.data.text.replace(/\s+/g,' ').trim());}catch(e){}
+        const rd=await w.recognize(headCanvas(cv,m.oy)); got=matchScope(o,rd.data.text.replace(/\s+/g,' ').trim());}catch(e){}
       if(got!=null&&got!==sc){res.className='rf-res bad'; res.textContent=T(`Dieser Screenshot zeigt die Leiter „${lname(got)}“, nicht „${lname(sc)}“. Bitte bei „${lname(got)}“ abgleichen; hier ist nichts eingetragen.`,`This screenshot shows the ladder “${lname(got)}”, not “${lname(sc)}”. Please align it at “${lname(got)}”; nothing was filled in here.`); return;}
       if(got==null) unsure=T(` Die Überschrift über den Kacheln war nicht lesbar – bitte prüfen, ob das Bild die Leiter „${lname(sc)}“ zeigt.`,` The heading above the tiles could not be read – please check that the image shows the ladder “${lname(sc)}”.`);}
     const r=interpret(o,m,sc);
@@ -586,7 +597,7 @@ function titleCanvas(cv){const s=cv.height/837, x=Math.max(0,cv.width/2-200*s), 
   for(let i=0;i<p.length;i+=4){const v=0.299*p[i]+0.587*p[i+1]+0.114*p[i+2]>185?0:255; p[i]=p[i+1]=p[i+2]=v;}
   g.putImageData(im,0,0); return c;}
 // Heading of the ladder above the tiles ("FRACHTTRANSPORT", "ANSEHEN"), enlarged, black on white.
-function headCanvas(cv){const s=cv.height/837, x=Math.max(0,cv.width/2-190*s), y=238*s, w=Math.min(cv.width-x,420*s), h=32*s, k=3;
+function headCanvas(cv,oy=0){const s=cv.height/837, x=Math.max(0,cv.width/2-190*s), y=238*s+oy, w=Math.min(cv.width-x,420*s), h=32*s, k=3;
   const c=document.createElement('canvas'); c.width=Math.round(w*k); c.height=Math.round(h*k); const g=c.getContext('2d',{willReadFrequently:true});
   g.drawImage(cv,x,y,w,h,0,0,c.width,c.height); const im=g.getImageData(0,0,c.width,c.height), p=im.data;
   for(let i=0;i<p.length;i+=4){const v=0.299*p[i]+0.587*p[i+1]+0.114*p[i+2]>170?0:255; p[i]=p[i+1]=p[i+2]=v;}
@@ -631,7 +642,7 @@ async function batchRead(files){const st=$r('bstat'), raw=[...files], dir=(raw[0
       try{worker=await ocrWorker();}catch(e){worker=false;}}
     let hit=null, raw='', head='';
     if(worker){try{const r=await worker.recognize(titleCanvas(cv)); raw=r.data.text.replace(/\s+/g,' ').trim(); hit=matchOrg(raw);}catch(e){}
-      try{const r=await worker.recognize(headCanvas(cv)); head=r.data.text.replace(/\s+/g,' ').trim();}catch(e){}}
+      try{const r=await worker.recognize(headCanvas(cv,m.oy)); head=r.data.text.replace(/\s+/g,' ').trim();}catch(e){}}
     const b={f,t:shotTime(f),m,org:hit?hit.o:'',raw,head,ok:false}; rowScope(b); BATCH.push(b);}
   markBatch(); renderBatch(skipped,worker===false);}
 function batchRow(b,i){const orgs=known().sort((p,q)=>p.localeCompare(q));
