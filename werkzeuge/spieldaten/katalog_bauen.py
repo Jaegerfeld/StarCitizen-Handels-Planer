@@ -78,7 +78,9 @@ TYPES = {"WeaponPersonal": "waffe", "WeaponAttachment": "waffe",
 #: Types whose sub-type to show comes from the class name (arten.karten_typ): access cards, comp-boards, drives, scrips.
 KARTEN_TYPES = {"RemovableChip", "Currency"}
 #: Containers a player carries (type Container also covers ore pods of ships, cargo racks and turrets: those stay out).
-BEHAELTER = {"carryable_2h_fl_05x05x05_inventory_argogeo", "carryable_2h_fl_05x05x05_destroyedinventory_boxextinventory"}
+#: Since 5.0 also the empty boxes of 1 to 8 SCU (Stor*All Self-Storage Container and the pirate "Salvaged Skull" ones).
+BEHAELTER = {"carryable_2h_fl_05x05x05_inventory_argogeo", "carryable_2h_fl_05x05x05_destroyedinventory_boxextinventory",
+             *(f"carryable_tbo_inventorycontainer_{n}scu{p}" for n in (1, 2, 4, 8) for p in ("", "_pirate"))}
 #: Weapon mounts and exchangeable turrets (gimbals such as VariPuck, fixed mounts, nose and ball turrets): the game
 #: files them under its turret types, next to turrets that are part of a ship. Those only carry a general name.
 HALTER = {("Turret", "GunTurret"), ("Turret", "NoseMounted"), ("Turret", "BallTurret"), ("Turret", "CanardTurret"),
