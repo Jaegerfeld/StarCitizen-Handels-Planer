@@ -179,7 +179,7 @@ The figures include everything that moved your balance: mission rewards, fuel, r
 
 1. In the **Sessions** tab, load the balance file and the log folder (see above).
 2. Before the run, click **Measure from now** in the **⏱ Measurement** box. To start at an earlier balance change instead, unfold the changes under **Last time** and click **measure from here** on that change.
-3. After the run, load the log folder again and click **Stop measuring**.
+3. After the run, load the log folder again and click **Stop measuring**. In the SC Cockpit you can also start and stop it in the overview, in the “Balance changes” tile; it is the same measurement.
 4. The measurement lists every balance change with the new balance, then the **delta** at the end. Buys and sales at a commodity terminal are labelled, e.g. "🛒 Buy 24 SCU Taranite · Samson & Son's Salvage Center". Changes without a label were not commodity trades, e.g. insurance, fuel or a reward.
 
 ### Why do the prices differ from the game?

@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.87.2] – 2026-12-20
+
+### Geändert
+- **Sitzungen: Messung auch aus dem Cockpit.** Die Übersicht des SC Cockpits kann die Messung jetzt starten und beenden. Der Kasten „⏱ Messung“ unter Sitzungen zeigt sofort denselben Stand, auch in einem anderen Tab.
+
 ## [1.87.1] – 2026-12-19
 
 ### Behoben
