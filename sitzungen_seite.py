@@ -48,7 +48,9 @@
 #   (jeder Bau nimmt sie mit) oder aus den im Logbuch gemerkten Kennnummern.
 #   Messung: Beginn bei einer gewählten Kontoänderung oder „jetzt“, Ende per
 #   Knopf; gezeigt werden alle Änderungen dazwischen und das Delta. Der Zustand
-#   liegt im localStorage (scha_messung_v1).
+#   liegt im localStorage (scha_messung_v1). Seit 1.87.2 startet und beendet
+#   auch die Übersicht des SC Cockpits sie; der Kasten liest den Zustand deshalb
+#   vor jedem Zeichnen neu (Ereignis „sc-messung“, im anderen Tab „storage“).
 #   Fürs Fracht-Logbuch (1.37.0): Die erkannten Käufe und Verkäufe gehen mit
 #   Ware, Ort, Kisten und autoLoading nach scha_logtrades_v1; das Logbuch bietet
 #   sie zum Übernehmen an. Kisten eines Kaufs = Differenz der Kistenlisten
@@ -573,8 +575,11 @@ function publishBord(s){if(!s) return; try{
   localStorage.setItem(BKEY,JSON.stringify(out)); document.dispatchEvent(new CustomEvent('sc:bord'));}catch(e){}}
 
 /* ---------- measurement: balance from a chosen reading (or now) to an end the player sets ---------- */
-let MESS=(()=>{try{return JSON.parse(localStorage.getItem(MKEY)||'null');}catch(e){return null;}})();
-function messSave(){try{if(MESS) localStorage.setItem(MKEY,JSON.stringify(MESS)); else localStorage.removeItem(MKEY);}catch(e){}}
+// The cockpit's overview starts and stops the same measurement (same key), so the box reads it anew before drawing.
+const messLoad=()=>{try{return JSON.parse(localStorage.getItem(MKEY)||'null');}catch(e){return null;}};
+let MESS=messLoad();
+function messSave(){try{if(MESS) localStorage.setItem(MKEY,JSON.stringify(MESS)); else localStorage.removeItem(MKEY);}catch(e){}
+  try{dispatchEvent(new CustomEvent('sc-messung'));}catch(e){}}
 // Start reading = last balance at or before the start; changes = every later reading up to the end.
 function messData(){if(!MESS||!KROWS) return null; const R=KROWS.filter(x=>Number.isFinite(x.auec)), a=+new Date(MESS.a), b=MESS.b?+new Date(MESS.b):Infinity;
   let base=null; const ins=[]; for(const r of R){const x=+new Date(r.t); if(x<=a) base=r; else if(x<=b) ins.push(r);}
@@ -593,15 +598,18 @@ function messHtml(){const m=messData(), run=MESS&&!MESS.b;
       :T('Käufe und Verkäufe werden beschriftet, sobald der Log-Ordner geladen ist.','Buys and sales get labelled once the log folder is loaded.')}</small></p>`:'')+messBar(run);}
 function messBar(run){return `<div class="sz-mbar">${run?`<button type="button" class="btn pri" data-mess="stop">■ ${T('Messung beenden','Stop measuring')}</button>`
   :`<button type="button" class="btn pri" data-mess="start">▶ ${T('Neue Messung ab jetzt','New measurement from now')}</button>`}<button type="button" class="btn sz-quiet" data-mess="clear">${T('Messung verwerfen','Discard measurement')}</button></div>`;}
-function messRender(){const el=$z('mess'); el.hidden=!KROWS; el.className='sz-mess'; if(KROWS) el.innerHTML=messHtml();}
-async function messAct(k,from){
+function messRender(){let el=null; try{el=$z('mess');}catch(e){} if(!el) return; MESS=messLoad(); el.hidden=!KROWS; el.className='sz-mess'; if(KROWS) el.innerHTML=messHtml();}
+// Started or stopped elsewhere: in the cockpit's overview (same page) or in another tab of the same site.
+addEventListener('sc-messung',()=>messRender());
+addEventListener('storage',e=>{if(e.key===MKEY) messRender();});
+async function messAct(k,from){MESS=messLoad();
   if(k==='start'){MESS={a:new Date().toISOString(),b:null};}
   else if(k==='from'){MESS={a:from,b:null};}
   else if(k==='stop'&&MESS){if(KFILE&&KPERM){try{KROWS=parseK(await (await KFILE.getFile()).text());}catch(e){}} MESS.b=new Date().toISOString();}
   else if(k==='clear'){MESS=null;}
   messSave(); render(); if(k==='from') $z('mess').scrollIntoView({behavior:'smooth',block:'start'});}
 // A running measurement re-reads the remembered file every 15 s and redraws only its own box.
-setInterval(async()=>{if(!MESS||MESS.b||!KFILE||!KPERM||document.hidden||!$z('mess').offsetParent) return;
+setInterval(async()=>{MESS=messLoad(); if(!MESS||MESS.b||!KFILE||!KPERM||document.hidden||!$z('mess')?.offsetParent) return;
   try{const r=parseK(await (await KFILE.getFile()).text()); if(r.length!==(KROWS||[]).length){KROWS=r; messRender();}}catch(e){}},15000);
 // Main way: the folder input works everywhere, also under C:\Program Files.
 function pick(){$z('input').click();}

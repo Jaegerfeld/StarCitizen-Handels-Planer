@@ -2,6 +2,11 @@
 
 All notable changes to this project. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), versions follow [SemVer](https://semver.org/). German version: [CHANGELOG.md](CHANGELOG.md).
 
+## [1.87.2] – 2026-12-20
+
+### Changed
+- **Sessions: measurement from the cockpit too.** The SC Cockpit's overview can now start and stop the measurement. The “⏱ Measurement” box under Sessions shows the same state at once, in another tab as well.
+
 ## [1.87.1] – 2026-12-19
 
 ### Fixed
