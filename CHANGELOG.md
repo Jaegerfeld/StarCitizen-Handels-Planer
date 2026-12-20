@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.87.3] – 2026-12-20
+
+### Behoben
+- **Leere SCU-Kisten im Inventar.** Die Kisten von 1 bis 8 SCU fehlten im Katalog und ließen sich nicht zubuchen. Jetzt stehen sie unter **Sonstiges › Behälter**: „Stor*All 1/2/4/8 SCU Self-Storage Container“ und die Piratenfassung „Salvaged Skull 1/2/4/8 SCU Container“.
+
 ## [1.87.2] – 2026-12-20
 
 ### Geändert

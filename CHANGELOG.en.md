@@ -2,6 +2,11 @@
 
 All notable changes to this project. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), versions follow [SemVer](https://semver.org/). German version: [CHANGELOG.md](CHANGELOG.md).
 
+## [1.87.3] – 2026-12-20
+
+### Fixed
+- **Empty SCU boxes in the inventory.** The boxes of 1 to 8 SCU were missing from the catalogue and could not be added. They are now under **Other › Container**: “Stor*All 1/2/4/8 SCU Self-Storage Container” and the pirate “Salvaged Skull 1/2/4/8 SCU Container”.
+
 ## [1.87.2] – 2026-12-20
 
 ### Changed
