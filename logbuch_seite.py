@@ -604,7 +604,7 @@ function renderMid0(){if(MODE==='items'){renderMidItems(); return;} const box=$l
   if(isShip&&!s||!isShip&&!p){S.sel=null; renderMid0(); return;}
   const posts=S.stock.filter(q=>q.l===loc), byW={};
   for(const q of posts)(byW[q.w]=byW[q.w]||[]).push(q);
-  const meta=isShip?`${esc(SH[s.t]?.n||'?')} · ${T('Container bis','containers up to')} ${SH[s.t]?.cs||'?'} SCU`:`${esc(p.sys)}${p.body?' · '+esc(p.body):''}${p.max?` · ${T('Aufzug bis','elevator up to')} ${p.max} SCU`:''}${p.lg?` · ${T('aus dem Game.log','from the Game.log')}`:''}`;
+  const meta=isShip?`${esc(SH[s.t]?.n||'?')} · ${T('Container bis','containers up to')} ${SH[s.t]?.cs||'?'} SCU`:`${esc(p.sys)}${p.body?' · '+esc(p.body):''}${p.max?` · ${T('Aufzug bis','elevator up to')} ${p.max} SCU`:''}${p.lg?` · ${T('aus dem Game.log','from the Game.log')}`:''}${p.sd?` · ${T('aus den Spieldaten','from the game data')}`:''}`;
   const wv=worth(posts);
   let html=`<h2>${isHome(loc)?'🏠 ':isFav(loc)?'★ ':''}${esc(isShip?s.n:p.n)}</h2><div class="lb-meta">${meta}</div>${isShip?fillBar(s,loc):''}
     ${wv.known?`<div class="lb-val">${T('Lagerwert','Cargo value')} ≈ ${nf(wv.v)} aUEC${wv.hasBp?` · ${T('Gewinn','profit')} ≈ ${profitTxt(wv.pr)}`:''}${missTxt(wv.unknown)}</div>`:''}

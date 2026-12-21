@@ -42,6 +42,9 @@ UA = {"User-Agent": "sc-tools-handels-planer (github.com/Jaegerfeld)"}
 #: Hand-kept cargo corrections confirmed by game data and FleetYards.net (same file as in the ship purchase planner).
 GAME_CARGO = HERE / "laderaum_spiel.json"
 SPECIAL = HERE / "sonderfassungen.json"
+#: Freight-elevator places on Starchitect planets (Nyx I), built from the game data by
+#: werkzeuge/spieldaten/orte_bauen.py; UEX and the game's starmap do not list them.
+GAME_PLACES = HERE / "orte_spiel.json"
 #: Local cache for ``--cache`` builds (gitignored).
 CACHE = HERE / "logbuch_cache.json"
 #: Published data of the Wikelo-Planer (built daily); its recipes name the ingredients.
@@ -168,7 +171,9 @@ def places(terminals: list[dict]) -> list[dict]:
         Places sorted by system, body and name: id (``system|name``), name, system, body,
         largest container, for stations the internal name used in game logs (``rr``), and where
         the place lies as UEX names it: planet (``pl``), moon (``mo``) and orbit (``orb``), each
-        left out when UEX gives none. The cockpit's system map is drawn from these.
+        left out when UEX gives none. Bases of Starchitect planets come from ``orte_spiel.json``
+        (``sd``: from the game data, largest container unknown). The cockpit's system map is
+        drawn from these.
     """
     out: dict = {}
     for t in terminals:
@@ -194,6 +199,11 @@ def places(terminals: list[dict]) -> list[dict]:
         rr = rr_code(t)
         if rr:
             p["rr"] = rr
+    for g in game_places():
+        key = (g["sys"], g["n"])
+        if key not in out:
+            out[key] = {"id": f"{g['sys']}|{g['n']}", "n": g["n"], "sys": g["sys"], "body": g["body"],
+                        "max": 0, "pl": g["body"], "sd": 1}
     for p in out.values():
         pl = PLACE_PLANET.get(p["id"])
         if pl and not p.get("pl"):
@@ -201,6 +211,15 @@ def places(terminals: list[dict]) -> list[dict]:
             p["body"] = p["body"] or pl
     # Stanton first (the home system), then the others alphabetically.
     return sorted(out.values(), key=lambda p: (p["sys"] != "Stanton", p["sys"], p["body"], p["n"]))
+
+
+def game_places() -> list[dict]:
+    """Places from ``orte_spiel.json`` (name, system, planet); empty if the file is missing or damaged."""
+    try:
+        got = json.loads(GAME_PLACES.read_text(encoding="utf-8")).get("places") or []
+    except (OSError, ValueError):
+        return []
+    return [g for g in got if isinstance(g, dict) and g.get("n") and g.get("sys") and g.get("body")]
 
 
 def wares(commodities: list[dict]) -> list[dict]:
