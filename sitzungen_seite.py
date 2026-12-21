@@ -192,7 +192,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 // v4: sessions also carry the commodity trades (labels for the balance changes).
 // v5: trades also carry shop, autoLoading and container sizes (cargo ledger takes them over).
 // TKEY: the recognised trades for the cargo ledger (also in the cockpit, where the ledger runs in another area).
-const MAXF=25, CKEY='scha_sessions_cache_v11', MKEY='scha_messung_v1', TKEY='scha_logtrades_v1';
+const MAXF=25, CKEY='scha_sessions_cache_v12', MKEY='scha_messung_v1', TKEY='scha_logtrades_v1';
 const DIR_OK=typeof window.showDirectoryPicker==='function';
 let FILES=[], DIR=null, PERM=false, SESS=[], BUSY=false, SRC='', INI=null;
 // Balance file (kontostand.jsonl): rows, the remembered handle (Chrome/Edge) and whether it may be read.
@@ -209,6 +209,8 @@ const RE={join:/^<([^>]+)> \[Notice\] <Join PU> address\[([^\]]*)\] port\[(\d+)\
   ship:/^<([^>]+)> .*?<Local Route Guard[^>]*>.*?\| ([A-Z]{3,5}_[A-Za-z0-9_]+?)_\d{9,}\[/gm,
   jur:/^<([^>]+)> .*?notification "(?:Rechtsgebiet von ([^:"]+?) betreten|Entered ([^:"]+?) Jurisdiction)/gm,
   ts:/^<(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z)>/gm,
+  // Starchitect planets (Nyx I since 5.0): the game names the planet's grid when it loads bases near the player.
+  grid:/^<([^>]+)> SURROGATE enabling grid surrogate tracking for [^\n]*? in grid of ([A-Za-z0-9_]+)[ \t]*$/gm,
   // Own ships destroyed: the character's geid from the login line, then <Vehicle Destroyed> with that owner.
   geid:/<AccountLoginCharacterStatus_Character> Character: .*? - geid (\d+)/,
   vdes:/^<([^>]+)> .*?<Vehicle Destroyed> Vehicle '([^']+)' \[\d+\] class '([^']+)' \(owner player \[(\d+)\][^)]*\) destroyed: reason \[(\w+)\] level \[\d\] -> \[(\d)\]/gm,
@@ -233,7 +235,29 @@ function parse(text,name){
   const locs=all(RE.loc,text).filter(m=>m[2]!=='INVALID_LOCATION_ID'), ships=all(RE.ship,text), jurs=all(RE.jur,text);
   const last=a=>a.length?a[a.length-1]:null, lo=last(locs), sh=last(ships), ju=last(jurs);
   return {name,start:ts[0]?.[1]||'',end:tail.length?tail[tail.length-1][1]:'',ended:crash?'crash':normal?'ok':'open',joins,
-    loc:lo?{t:lo[1],raw:lo[2]}:null, ship:sh?{t:sh[1],raw:sh[2]}:null, jur:ju?{t:ju[1],n:ju[2]||ju[3]}:null, mis:missions(text), lost:losses(text), tr:trades(text,locs), it:itemEvents(text,locs)};}
+    loc:lo?{t:lo[1],raw:lo[2]}:null, ship:sh?{t:sh[1],raw:sh[2]}:null, jur:ju?{t:ju[1],n:ju[2]||ju[3]}:null, mis:missions(text), lost:losses(text), tr:trades(text,locs), it:itemEvents(text,locs),
+    lp:logPlaces(locs,all(RE.grid,text))};}
+// Places the master data cannot know (since 1.88.0): Starchitect planets make their bases at run time and give each
+// a name ("Shubin Center FTK-723"); the log writes it in brackets behind the internal name when the freight
+// elevator asks for the storage: Location[location_ht_a_extraction_xl_002_hub_core_low (Shubin Center FTK-723)].
+// The planet is the grid named last before that ("… in grid of nyx1"). One entry per name, the first time it was seen.
+const LOGNAME=/^\s*\S+ \(([^()]+)\)\s*$/;
+const logName=raw=>{const m=LOGNAME.exec(String(raw||'')); return m?m[1].trim():'';};
+function logPlaces(locs,grids){const out=[], seen=new Set(); let gi=-1;
+  for(const m of locs){const n=logName(m[2]); while(gi+1<grids.length&&grids[gi+1][1]<=m[1]) gi++;
+    if(!n||seen.has(n)) continue; seen.add(n); out.push({t:m[1],n,raw:m[2],g:gi>=0?grids[gi][2].toLowerCase():''});}
+  return out;}
+// Grid name -> system and body as the map and the cargo ledger name them; other grids: "nyx2" -> Nyx, Nyx II.
+const GRID={stanton1:['Stanton','Hurston'],stanton2:['Stanton','Crusader'],stanton3:['Stanton','ArcCorp'],stanton4:['Stanton','microTech'],
+  pyro2:['Pyro','Monox'],pyro3:['Pyro','Bloom'],pyro6:['Pyro','Terminus']};
+const ROMAN=['','I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
+function gridBody(g){if(GRID[g]) return GRID[g]; const m=/^([a-z]+?)(\d{1,2})$/.exec(g||''); if(!m||!ROMAN[+m[2]]) return null;
+  const sys=m[1][0].toUpperCase()+m[1].slice(1); return [sys,`${sys} ${ROMAN[+m[2]]}`];}
+// Hand the learned places to the cargo ledger, which keeps them with its own state (file, phone) and lists them.
+function learnPlaces(){if(typeof LB==='undefined'||!LB.learnPlaces) return; const list=[], seen=new Set();
+  for(const s of SESS.slice().reverse()) for(const p of s.lp||[]){const b=gridBody(p.g); if(!b||seen.has(p.n)) continue; seen.add(p.n);
+    list.push({n:p.n,sys:b[0],body:b[1],raw:p.raw,t:p.t});}
+  if(list.length) LB.learnPlaces(list);}
 // Commodity buys and sells of one log. The buy/sell line only has a resource GUID; the name comes from the shop's
 // commodity list shown just before (one second's block of LoadShopInventoryData lines): one entry = that commodity,
 // several = candidates. Place = last RequestLocationInventory before the trade.
@@ -370,6 +394,8 @@ const STOP=new Set(['stanton','nyx','pyro','outpost','station','the','and','von'
 // Check this on every patch (Game.log: Location[RR_JP_…]).
 const ALIAS={GrimHEX:'Green Imperial Housing Exchange',RR_JP_NyxCastra:'RR_JP_NyxStanton',RR_JP_StantonMagnus:'RR_JP_StantonNyx'};
 function placeOf(raw){const P=(typeof LB!=='undefined'&&LB.places)||[]; if(!raw) return null;
+  // A named base of a Starchitect planet: only its own name counts (the internal name is the building type).
+  const ln=logName(raw); if(ln) return P.find(p=>p.n===ln)||null;
   const al=ALIAS[raw]; if(al){const hit=P.find(p=>p.rr===al||p.n===al); if(hit) return hit;}
   const byRR=P.find(p=>p.rr===raw); if(byRR) return byRR;
   // Drop system/planet prefixes such as "Stanton1b" or "Nyx": their digits are no part of the place name.
@@ -383,7 +409,7 @@ function placeOf(raw){const P=(typeof LB!=='undefined'&&LB.places)||[]; if(!raw)
     if(s>score){score=s; best=p;}}
   // At least one shared word (a number alone never counts); two if the internal name has many words.
   return score>=1&&(score>=2||txt.length<=2)?best:null;}
-function prettyLoc(raw){return String(raw).replace(/^RR_/,'').replace(/_/g,' ').replace(/([a-z])([A-Z])/g,'$1 $2');}
+function prettyLoc(raw){const ln=logName(raw); if(ln) return ln; return String(raw).replace(/^RR_/,'').replace(/_/g,' ').replace(/([a-z])([A-Z])/g,'$1 $2');}
 
 /* ---------- reading the folder ---------- */
 function cacheGet(){try{return JSON.parse(localStorage.getItem(CKEY)||'{}');}catch(e){return {};}}
@@ -455,7 +481,7 @@ async function readFilesNow(files,label,once){
   stat(T(`✓ Geladen: Ordner „${label}“ – ${what()} · ${SESS.length} ${SESS.length===1?'Sitzung':'Sitzungen'} · ${hm('de-DE')}`,`✓ Loaded: folder “${label}” – ${what()} · ${SESS.length} ${SESS.length===1?'session':'sessions'} · ${hm('en-GB')}`)+(bad?T(` · ${bad} ${bad===1?'Datei':'Dateien'} gerade nicht lesbar, nächster Versuch gleich`,` · ${bad} ${bad===1?'file':'files'} not readable right now, next try shortly`):'')+(once?T(' · beim nächsten Besuch erneut laden (Ordner wird nicht gemerkt)',' · load again on your next visit (folder is not remembered)'):'')); render(); loaded();}
 function stat(t){$z('stat').textContent=t;}
 // Tell other tabs (reputation) that the sessions changed.
-function loaded(){publishTrades(); publishItems(); document.dispatchEvent(new CustomEvent('sz:loaded'));}
+function loaded(){learnPlaces(); publishTrades(); publishItems(); document.dispatchEvent(new CustomEvent('sz:loaded'));}
 // Hand the item events to the inventory (same browser storage as the trades); the place as ledger id when known.
 const IKEY='scha_logitems_v1';
 function publishItems(){const ev=[];
