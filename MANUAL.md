@@ -12,7 +12,7 @@ The Trade Planner shows you which commodity to buy where and where to sell it at
 - **By sell location** and **By buy location:** per place, what you can sell or load there at a profit.
 - **Cargo ledger:** which commodity sits in which containers at which station or on which of your ships, with its value.
 - **Sessions:** reads the game logs and shows per session the server (shard), last place, last ship and whether the game crashed.
-  **Places on Nyx I** (since 1.88.0): no data source knows the bases on Nyx I (and future planets built the same way) in advance. Open a freight elevator there and read the log afterwards: the tab adds the place to the cargo ledger (“from the Game.log”), with its planet. From then on you book there like at any station.
+  **Places on Nyx I:** since 1.89.0 the 36 bases with a freight elevator on Nyx I are in the cargo ledger from the game data (“from the game data”). If a patch brings new bases the page does not know yet and you open a freight elevator there, the tab adds the place after reading the log (“from the Game.log”, since 1.88.0).
 - **Game.log:** shows the content of the game logs: search, filter by errors and category, follow live. **🎥 Streamer mode** hides server and names here and in the sessions.
 - **Reputation:** estimates your reputation per organisation as a bar to the next rank, after aligning it with your mobiGlas.
 

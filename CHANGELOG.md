@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.89.0] – 2026-12-21
+
+### Neu
+- **Alle 36 Basen mit Frachtaufzug auf Nyx I von Anfang an.** Die Namen stehen fest in den Spieldaten (`nyx1.socpak`), mit demselben Rohnamen wie im Game.log. Das Fracht-Logbuch kennt sie jetzt ohne Besuch, mit Planet Nyx I und dem Zusatz „aus den Spieldaten“. Darunter sind 8 Covalex-Logistikstandorte und 3 feindliche Orte (Bloodthirst Storage, Shortspear Depot, Moraine Depot of Strength-IX). Die größte Kiste je Aufzug steht nicht in den Daten; es gilt bis auf Weiteres 32 SCU. Neues Bauskript `werkzeuge/spieldaten/orte_bauen.py` schreibt `orte_spiel.json` und erfasst künftige Starchitect-Planeten ohne Codeänderung. Basen, die ein Patch neu bringt, lernt das Logbuch weiter aus dem Game.log.
+
 ## [1.88.0] – 2026-12-21
 
 ### Neu

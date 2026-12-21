@@ -2,6 +2,11 @@
 
 All notable changes to this project. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), versions follow [SemVer](https://semver.org/). German version: [CHANGELOG.md](CHANGELOG.md).
 
+## [1.89.0] – 2026-12-21
+
+### Added
+- **All 36 bases with a freight elevator on Nyx I from the start.** Their names are fixed in the game data (`nyx1.socpak`), with the same raw name as in the Game.log. The cargo ledger now knows them without a visit, with the planet Nyx I and the note “from the game data”. They include 8 Covalex logistics sites and 3 hostile places (Bloodthirst Storage, Shortspear Depot, Moraine Depot of Strength-IX). The largest container per elevator is not in the data; 32 SCU applies for now. The new build script `werkzeuge/spieldaten/orte_bauen.py` writes `orte_spiel.json` and covers future Starchitect planets without code changes. Bases added by a later patch are still learned from the Game.log.
+
 ## [1.88.0] – 2026-12-21
 
 ### Added

@@ -1,0 +1,223 @@
+{
+"stand": "2026-12-21",
+"quelle": "Spieldaten 5.0.0-LIVE sc-alpha-5.0.0 5.0.205.33738 (Fri Dec 18 2026) (Starchitect-Kacheln mit Frachtaufzug und benannte Orte der Planeten-socpaks)",
+"quelle_en": "game data 5.0.0-LIVE sc-alpha-5.0.0 5.0.205.33738 (Fri Dec 18 2026) (Starchitect tiles with a freight elevator and named places of the planet socpaks)",
+"places": [
+{
+"n": "Baltz's Main Site",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_habitation_xl_hub_001"
+},
+{
+"n": "Barraclough's Main Site",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_habitation_m_hubremote_001"
+},
+{
+"n": "Bloodthirst Storage",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_logistics_l_001b_hostile"
+},
+{
+"n": "Burchard's Main Site",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_surveyance_m_hubremote_002"
+},
+{
+"n": "Covalex Admin G4JW94",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_logistics_l_001"
+},
+{
+"n": "Covalex Center R1YW67",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_logistics_m_hubremote_001"
+},
+{
+"n": "Covalex Center W9IG05",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_habitation_xl_hub_001"
+},
+{
+"n": "Covalex Central N0UY29",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_logistics_m_hubremote_001"
+},
+{
+"n": "Covalex Complex L2EO13",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_logistics_xl_hub_002_core"
+},
+{
+"n": "Covalex Complex U3QN17",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_logistics_m_hubremote_001"
+},
+{
+"n": "Covalex Depot S4MB34",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_logistics_l_001"
+},
+{
+"n": "Covalex Depot Y4YG32",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_logistics_l_001"
+},
+{
+"n": "Covalex Hub G7DD04",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_logistics_xl_hub_002_core"
+},
+{
+"n": "Covalex Hub T4UC27",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_logistics_m_hubremote_001"
+},
+{
+"n": "Covalex Logistics Center K0FJ31",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_logistics_l_001"
+},
+{
+"n": "Covalex Logistics Center S0KD16",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_logistics_yard_m_001"
+},
+{
+"n": "Covalex Main Site I2EE57",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_logistics_m_hubremote_001"
+},
+{
+"n": "Covalex Main Site J6IT41",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_logistics_xl_hub_002_core"
+},
+{
+"n": "Covalex Shipping J9ND20",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_logistics_l_001"
+},
+{
+"n": "Covalex Storage H4UL32",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_logistics_yard_m_001"
+},
+{
+"n": "Covalex Transport W1ZW93",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_logistics_l_001"
+},
+{
+"n": "Devera's Square",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_habitation_xl_hub_001"
+},
+{
+"n": "Dohm's Complex",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_habitation_m_hubremote_001"
+},
+{
+"n": "Drury's Capital",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_surveyance_l_hub_001"
+},
+{
+"n": "Martucci's Main Site",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_agriculture_m_002_hubremote"
+},
+{
+"n": "Moraine Depot of Strength-IX",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_logistics_yard_m_001b_hostile"
+},
+{
+"n": "Nam's Hub",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_habitation_m_hubremote_001"
+},
+{
+"n": "Rayari Embleton Hub",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_agriculture_xl_001_hub_core"
+},
+{
+"n": "Rayari Fakier Complex",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_agriculture_xl_001_hub_core"
+},
+{
+"n": "Shortspear Depot",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_logistics_l_001b_hostile"
+},
+{
+"n": "Shubin Center FTK-723",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_extraction_xl_002_hub_core_low"
+},
+{
+"n": "Shubin Complex FOE-759",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_surveyance_m_hubremote_002"
+},
+{
+"n": "Shubin Hub EBN-082",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_extraction_xl_001_hub_core"
+},
+{
+"n": "Shubin Hub MGB-229",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_extraction_xl_001_hub_core"
+},
+{
+"n": "Shubin Operations SIO-397",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_habitation_m_hubremote_001"
+},
+{
+"n": "Spooner's Operations",
+"sys": "Nyx",
+"body": "Nyx I",
+"raw": "location_ht_a_extraction_m_hubremote_001"
+}
+]
+}

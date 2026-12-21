@@ -12,7 +12,7 @@ Der Handels-Planer zeigt dir, welche Ware du wo kaufst und wo du sie mit Gewinn 
 - **Nach Verkaufsort** und **Nach Kaufort:** je Ort, was du dort mit Gewinn verkaufen oder einladen kannst.
 - **Fracht-Logbuch:** welche Ware in welchen Containern an welcher Station oder auf welchem deiner Schiffe liegt, mit Lagerwert.
 - **Sitzungen:** liest die Spiel-Logs und zeigt je Sitzung Server (Shard), letzten Ort, letztes Schiff und ob das Spiel abgestürzt ist.
-  **Orte auf Nyx I** (ab 1.88.0): Basen auf Nyx I (und künftig weiteren so gebauten Planeten) kennt keine Datenquelle vorher. Öffnest du dort einen Frachtaufzug und liest danach das Log ein, legt der Reiter den Ort im Fracht-Logbuch an („aus dem Game.log“), mit Planet. Ab dann buchst du dort wie an jeder Station.
+  **Orte auf Nyx I:** Die 36 Basen mit Frachtaufzug auf Nyx I stehen ab 1.89.0 aus den Spieldaten im Fracht-Logbuch („aus den Spieldaten“). Bringt ein Patch neue Basen, die die Seite noch nicht kennt, und öffnest du dort einen Frachtaufzug, legt der Reiter den Ort nach dem Einlesen des Logs an („aus dem Game.log“, ab 1.88.0).
 - **Game.log:** zeigt den Inhalt der Spiel-Logs zum Durchsehen: suchen, nach Fehlern und Kategorie filtern, live mitlesen. **🎥 Streamer-Modus** verbirgt hier und in den Sitzungen Server und Namen.
 - **Ruf:** schätzt deinen Ruf je Organisation als Balken zum nächsten Rang, nach einem Abgleich mit deinem mobiGlas.
 
