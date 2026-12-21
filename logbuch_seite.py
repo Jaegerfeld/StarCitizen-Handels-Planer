@@ -323,13 +323,28 @@ const nf=n=>Number(n||0).toLocaleString(L()==='en'?'en-US':'de-DE');
 if(!M){return {places:[], openLoc(){}, render(){const b=document.getElementById('view-ledger');
   if(b) b.innerHTML=`<p class="lb-empty">${T('Die Stammdaten (Orte, Waren, Schiffe) waren beim letzten Bau nicht erreichbar. Der nächste Bau holt sie neu.','The master data (places, commodities, ships) was unavailable at the last build. The next build fetches it again.')}</p>`;}};}
 const PL={}; for(const p of M.places) PL[p.id]=p;
+// Places learned from the Game.log (since 1.88.0): Starchitect planets (Nyx I since 5.0) make their bases at run
+// time, so no master data names them; the sessions tab reads each name from the log when a freight elevator is
+// opened there. Kept in the ledger (S.lp), so they travel with the storage file and the phone, and listed like any
+// other place (lg marks them). A place the master data knows by the same id stays as it is.
+const cleanLp=a=>Array.isArray(a)?a.filter(p=>p&&typeof p.n==='string'&&p.n.trim()&&typeof p.sys==='string'&&p.sys.trim()).slice(0,500)
+  .map(p=>({n:p.n.trim().slice(0,100),sys:p.sys.trim().slice(0,40),body:String(p.body||'').slice(0,40),...(p.raw?{raw:String(p.raw).slice(0,160)}:{}),t:typeof p.t==='string'?p.t:''})):[];
+const placeKey=p=>[p.sys!=='Stanton'?1:0,p.sys,p.body||'',p.n];
+const byPlace=(a,b)=>{const x=placeKey(a), y=placeKey(b); for(let i=0;i<4;i++){if(x[i]<y[i]) return -1; if(x[i]>y[i]) return 1;} return 0;};
+// Add learned places to the place list; returns those that were new (already known ids are skipped).
+function mergeLp(a){const add=[];
+  for(const p of cleanLp(a)){const id=`${p.sys}|${p.n}`; if(PL[id]) continue;
+    const q={id,n:p.n,sys:p.sys,body:p.body,max:0,lg:1,...(p.body?{pl:p.body}:{})}; M.places.push(q); PL[id]=q; add.push(p);}
+  if(add.length) M.places.sort(byPlace);
+  return add;}
+function addLp(a){const add=mergeLp(a); if(add.length) S.lp=(S.lp||[]).concat(add); return add;}
 const WA={}; for(const w of M.wares) WA[w.id]=w;
 const SH={}; for(const s of M.ships) SH[s.id]=s;
 
 /* ---------- state ---------- */
 // The whole ledger: own ships, stock posts (location, commodity, container size, count), journal,
 // free-text notes per location ('p:<id>', 's:<id>', '*' = general).
-let S={v:1,ships:[],stock:[],log:[],sel:null,notes:{},items:[],home:null,fav:[],at:{},lg:{on:null,auto:false,done:{}}};
+let S={v:1,ships:[],stock:[],log:[],sel:null,notes:{},items:[],home:null,fav:[],at:{},lp:[],lg:{on:null,auto:false,done:{}}};
 const NOTE_ALL='*';
 const cleanNotes=o=>{const out={}; if(o&&typeof o==='object') for(const k in o) if(typeof o[k]==='string'&&o[k].trim()) out[k]=o[k].slice(0,4000); return out;};
 // Items (see "important items"): keep only complete entries, texts cut to a sane length.
@@ -367,7 +382,7 @@ const cleanLg=o=>{const out={on:null,auto:false,done:{},inv:{},box:{},watch:{v:1
   if(o.done&&typeof o.done==='object') for(const k in o.done) if(k>=lim&&(o.done[k]==='u'||o.done[k]==='x')) out.done[k]=o.done[k];
   return out;};
 const UNDO=[];
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY)||'null'); if(s&&s.v===1) S=Object.assign(S,s);}catch(e){} S.notes=cleanNotes(S.notes); S.items=cleanItems(S.items); S.home=cleanHome(S.home); S.fav=cleanFav(S.fav); S.at=cleanAt(S.at); S.lg=cleanLg(S.lg); if(S.lg.on&&S.lg.iv!==2){S.lg.ion=new Date(Math.max(Date.parse(S.lg.on)||0,Date.now()-864e5)).toISOString(); S.lg.iv=2;}}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY)||'null'); if(s&&s.v===1) S=Object.assign(S,s);}catch(e){} S.lp=cleanLp(S.lp); mergeLp(S.lp); S.notes=cleanNotes(S.notes); S.items=cleanItems(S.items); S.home=cleanHome(S.home); S.fav=cleanFav(S.fav); S.at=cleanAt(S.at); S.lg=cleanLg(S.lg); if(S.lg.on&&S.lg.iv!==2){S.lg.ion=new Date(Math.max(Date.parse(S.lg.on)||0,Date.now()-864e5)).toISOString(); S.lg.iv=2;}}
 function save(){S.saved=new Date().toISOString(); try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){} pushFleet(); pubInv(); if(FH&&FPERM) scheduleWrite();}
 /* ---------- inventory for the other planners (G3, since 1.51.0) ---------- */
 // Blueprint and Wikelo planner (same origin, also inside the cockpit) read the stock from here: English catalogue
@@ -410,11 +425,11 @@ let FH=null, FPERM=false, FLAST=0, FTIMER=null, FSTATE='';
 function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('scha_ledger_fs',1); r.onupgradeneeded=()=>r.result.createObjectStore('h'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error);});}
 async function idbSet(v){try{const db=await idb(); await new Promise((res,rej)=>{const tx=db.transaction('h','readwrite'); if(v) tx.objectStore('h').put(v,'file'); else tx.objectStore('h').delete('file'); tx.oncomplete=res; tx.onerror=()=>rej(tx.error);});}catch(e){}}
 async function idbGet(){try{const db=await idb(); return await new Promise(res=>{const r=db.transaction('h').objectStore('h').get('file'); r.onsuccess=()=>res(r.result||null); r.onerror=()=>res(null);});}catch(e){return null;}}
-const fileText=()=>JSON.stringify({app:'sc-fracht-logbuch',v:1,saved:S.saved,ships:S.ships,stock:S.stock,log:S.log,notes:S.notes,items:S.items,home:S.home,fav:S.fav,at:S.at},null,1);
+const fileText=()=>JSON.stringify({app:'sc-fracht-logbuch',v:1,saved:S.saved,ships:S.ships,stock:S.stock,log:S.log,notes:S.notes,items:S.items,home:S.home,fav:S.fav,at:S.at,lp:S.lp},null,1);
 async function readFile(h){const f=await h.getFile(); const txt=await f.text(); const o=txt.trim()?JSON.parse(txt):null;
   if(o&&(o.app!=='sc-fracht-logbuch'||o.v!==1||!Array.isArray(o.ships)||!Array.isArray(o.stock))) throw new Error('format');
   return {o,mod:f.lastModified};}
-function applyData(o){S.ships=o.ships; S.stock=o.stock.filter(p=>p&&p.l&&p.n>0); S.log=Array.isArray(o.log)?o.log:[]; if(o.notes) S.notes=cleanNotes(o.notes); if(Array.isArray(o.items)) S.items=cleanItems(o.items); if('home' in o) S.home=cleanHome(o.home); if('fav' in o) S.fav=cleanFav(o.fav); if('at' in o) S.at=cleanAt(o.at); if('lg' in o) S.lg=cleanLg(o.lg); if(o.saved) S.saved=o.saved;}
+function applyData(o){if(Array.isArray(o.lp)) addLp(o.lp); S.ships=o.ships; S.stock=o.stock.filter(p=>p&&p.l&&p.n>0); S.log=Array.isArray(o.log)?o.log:[]; if(o.notes) S.notes=cleanNotes(o.notes); if(Array.isArray(o.items)) S.items=cleanItems(o.items); if('home' in o) S.home=cleanHome(o.home); if('fav' in o) S.fav=cleanFav(o.fav); if('at' in o) S.at=cleanAt(o.at); if('lg' in o) S.lg=cleanLg(o.lg); if(o.saved) S.saved=o.saved;}
 async function writeFile(force){if(!FH||!FPERM) return;
   try{const f=await FH.getFile(); if(!force&&FLAST&&f.lastModified>FLAST+1000){FSTATE='conflict'; storeInfo(); return;}
     const w=await FH.createWritable(); await w.write(fileText()); await w.close(); FLAST=(await FH.getFile()).lastModified; FSTATE=''; storeInfo();}
@@ -589,7 +604,7 @@ function renderMid0(){if(MODE==='items'){renderMidItems(); return;} const box=$l
   if(isShip&&!s||!isShip&&!p){S.sel=null; renderMid0(); return;}
   const posts=S.stock.filter(q=>q.l===loc), byW={};
   for(const q of posts)(byW[q.w]=byW[q.w]||[]).push(q);
-  const meta=isShip?`${esc(SH[s.t]?.n||'?')} · ${T('Container bis','containers up to')} ${SH[s.t]?.cs||'?'} SCU`:`${esc(p.sys)}${p.body?' · '+esc(p.body):''}${p.max?` · ${T('Aufzug bis','elevator up to')} ${p.max} SCU`:''}`;
+  const meta=isShip?`${esc(SH[s.t]?.n||'?')} · ${T('Container bis','containers up to')} ${SH[s.t]?.cs||'?'} SCU`:`${esc(p.sys)}${p.body?' · '+esc(p.body):''}${p.max?` · ${T('Aufzug bis','elevator up to')} ${p.max} SCU`:''}${p.lg?` · ${T('aus dem Game.log','from the Game.log')}`:''}`;
   const wv=worth(posts);
   let html=`<h2>${isHome(loc)?'🏠 ':isFav(loc)?'★ ':''}${esc(isShip?s.n:p.n)}</h2><div class="lb-meta">${meta}</div>${isShip?fillBar(s,loc):''}
     ${wv.known?`<div class="lb-val">${T('Lagerwert','Cargo value')} ≈ ${nf(wv.v)} aUEC${wv.hasBp?` · ${T('Gewinn','profit')} ≈ ${profitTxt(wv.pr)}`:''}${missTxt(wv.unknown)}</div>`:''}
@@ -1234,19 +1249,29 @@ let dlgAct=null;
 /* ---------- export / import ---------- */
 function download(name,blob){const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},500);}
 const stamp=()=>new Date().toISOString().slice(0,10);
-function exportJson(){download(`SC_Fracht_Logbuch_${stamp()}.json`,new Blob([JSON.stringify({app:'sc-fracht-logbuch',v:1,exported:new Date().toISOString(),ships:S.ships,stock:S.stock,log:S.log,notes:S.notes,items:S.items,home:S.home,fav:S.fav,at:S.at},null,1)],{type:'application/json'})); toast(T('JSON gespeichert.','JSON saved.'));}
+function exportJson(){download(`SC_Fracht_Logbuch_${stamp()}.json`,new Blob([JSON.stringify({app:'sc-fracht-logbuch',v:1,exported:new Date().toISOString(),ships:S.ships,stock:S.stock,log:S.log,notes:S.notes,items:S.items,home:S.home,fav:S.fav,at:S.at,lp:S.lp},null,1)],{type:'application/json'})); toast(T('JSON gespeichert.','JSON saved.'));}
 // Ships and cargo for the phone (no journal, it is not needed there).
-function handyData(){return {t:new Date().toISOString(),ships:S.ships,stock:S.stock,notes:S.notes,items:S.items,home:S.home,fav:S.fav,at:S.at};}
+function handyData(){return {t:new Date().toISOString(),ships:S.ships,stock:S.stock,notes:S.notes,items:S.items,home:S.home,fav:S.fav,at:S.at,lp:S.lp};}
+// From the sessions tab: places named in the Game.log. New ones go into the ledger with a journal line and a note
+// (quiet: no note, when the cockpit's sessions area has shown it already and hands the places over by 'sc-lp').
+function learnPlaces(list,quiet){const add=addLp(list); if(!add.length) return [];
+  const txt=add.map(p=>`${p.n}${p.body?` (${p.body})`:''}`).join(', ');
+  log(T(`${add.length===1?'Neuer Ort':'Neue Orte'} aus dem Game.log: ${txt}`,`${add.length===1?'New place':'New places'} from the Game.log: ${txt}`)); save();
+  // Quiet = handed over while the cockpit shows another area: its cargo view is not mounted, it renders when shown.
+  if(quiet) return add; render();
+  toast(T(`${add.length===1?'Neuer Ort':`${add.length} neue Orte`} aus dem Game.log: ${txt}`,`${add.length===1?'New place':`${add.length} new places`} from the Game.log: ${txt}`));
+  return add;}
+window.addEventListener('sc-lp',e=>{if(Array.isArray(e.detail)) learnPlaces(e.detail,true);});
 // Take over a ledger sent from the PC; asks before replacing a non-empty ledger.
 function fromHandy(d){if(!d||!Array.isArray(d.ships)||!Array.isArray(d.stock)) throw new Error('format');
   const when=new Date(d.t||Date.now()).toLocaleString(L()==='en'?'en-GB':'de-DE',{dateStyle:'short',timeStyle:'short'});
   if((S.ships.length||S.stock.length)&&!confirm(T(`Logbuch vom PC (Stand ${when}) übernehmen? Es ersetzt den Stand auf diesem Gerät (${S.ships.length} Schiffe, ${S.stock.length} Posten). Rückgängig ist möglich.`,`Take over the ledger from the PC (as of ${when})? It replaces the state on this device (${S.ships.length} ships, ${S.stock.length} posts). Undo is possible.`))) return;
-  snap(true); S.ships=d.ships; S.stock=d.stock.filter(p=>p&&p.l&&p.n>0); if(d.notes) S.notes=cleanNotes(d.notes); if(Array.isArray(d.items)) S.items=cleanItems(d.items); if('home' in d) S.home=cleanHome(d.home); if('fav' in d) S.fav=cleanFav(d.fav); if('at' in d) S.at=cleanAt(d.at); S.sel=null;
+  snap(true); if(Array.isArray(d.lp)) addLp(d.lp); S.ships=d.ships; S.stock=d.stock.filter(p=>p&&p.l&&p.n>0); if(d.notes) S.notes=cleanNotes(d.notes); if(Array.isArray(d.items)) S.items=cleanItems(d.items); if('home' in d) S.home=cleanHome(d.home); if('fav' in d) S.fav=cleanFav(d.fav); if('at' in d) S.at=cleanAt(d.at); S.sel=null;
   commit(T(`Vom PC übernommen (Stand ${when}): ${S.ships.length} Schiffe, ${S.stock.length} Posten`,`Taken over from the PC (as of ${when}): ${S.ships.length} ships, ${S.stock.length} posts`));}
 function importJson(file){const r=new FileReader(); r.onload=()=>{try{const o=JSON.parse(r.result);
     if(o.app!=='sc-fracht-logbuch'||o.v!==1||!Array.isArray(o.ships)||!Array.isArray(o.stock)) throw new Error('format');
     if(!confirm(T(`Logbuch aus „${file.name}“ einlesen? Es ersetzt den Stand in diesem Browser (${S.ships.length} Schiffe, ${S.stock.length} Posten). Rückgängig ist möglich.`,`Import the ledger from “${file.name}”? It replaces the state in this browser (${S.ships.length} ships, ${S.stock.length} posts). Undo is possible.`))) return;
-    snap(true); S.ships=o.ships; S.stock=o.stock.filter(p=>p&&p.l&&p.n>0); S.log=Array.isArray(o.log)?o.log:[]; if(o.notes) S.notes=cleanNotes(o.notes); if(Array.isArray(o.items)) S.items=cleanItems(o.items); if('home' in o) S.home=cleanHome(o.home); if('fav' in o) S.fav=cleanFav(o.fav); if('at' in o) S.at=cleanAt(o.at); S.sel=null;
+    snap(true); if(Array.isArray(o.lp)) addLp(o.lp); S.ships=o.ships; S.stock=o.stock.filter(p=>p&&p.l&&p.n>0); S.log=Array.isArray(o.log)?o.log:[]; if(o.notes) S.notes=cleanNotes(o.notes); if(Array.isArray(o.items)) S.items=cleanItems(o.items); if('home' in o) S.home=cleanHome(o.home); if('fav' in o) S.fav=cleanFav(o.fav); if('at' in o) S.at=cleanAt(o.at); S.sel=null;
     try{localStorage.setItem(IMPKEY,JSON.stringify({n:file.name,t:new Date().toISOString(),s:S.ships.length,p:S.stock.length}));}catch(e){}
     commit(T(`Eingelesen: ${file.name} (${S.ships.length} Schiffe, ${S.stock.length} Posten)`,`Imported: ${file.name} (${S.ships.length} ships, ${S.stock.length} posts)`));}
   catch(e){toast(T(`„${file.name}“ nicht lesbar: keine Logbuch-JSON dieses Tools.`,`“${file.name}” not readable: not a ledger JSON of this tool.`));}}; r.readAsText(file);}
@@ -1571,6 +1596,6 @@ function openLoc(loc){S.sel=loc; save(); mode('cargo'); showView('ledger'); wind
 // Take over fleet changes made in this page by another module (cockpit: component planner).
 function sync(){if(pullFleet()) save();}
 // ships: ledger ships with model name and cargo on board (the sessions tab names them after a loss).
-return {render, openLoc, sync, mode, findItem, waresJump, places:M.places, ships:()=>S.ships.map(s=>({id:s.id,n:s.n,m:SH[s.t]?.n||'',scu:used('s:'+s.id)})), handyData, fromHandy, shopPlace, _state:()=>S, _lgState:lgState, _parseBoxes:parseBoxes, _sheets:ledgerSheets, _xlsx:xlsx, _pack:pack};
+return {render, openLoc, sync, mode, findItem, waresJump, places:M.places, learnPlaces, ships:()=>S.ships.map(s=>({id:s.id,n:s.n,m:SH[s.t]?.n||'',scu:used('s:'+s.id)})), handyData, fromHandy, shopPlace, _state:()=>S, _lgState:lgState, _parseBoxes:parseBoxes, _sheets:ledgerSheets, _xlsx:xlsx, _pack:pack};
 })();
 """.replace("/*__EINZELSTUECKE__*/", ES_JS)

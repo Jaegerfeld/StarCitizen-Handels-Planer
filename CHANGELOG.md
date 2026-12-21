@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.88.0] – 2026-12-21
+
+### Neu
+- **Orte auf Nyx I aus dem Game.log.** Nyx I baut seine Basen beim Spielen selbst („Starchitect“) und gibt ihnen Namen wie „Shubin Center FTK-723“. Keine Datenquelle kennt sie vorher. Öffnest du dort einen Frachtaufzug, schreibt das Spiel den Namen ins Log. Der Reiter **Sitzungen** legt den Ort dann im **Fracht-Logbuch** an, mit Planet aus dem Log (z. B. Nyx I), meldet das und vermerkt es im Journal. Der Ort steht danach in allen Ortslisten wie eine Station, mit dem Zusatz „aus dem Game.log“, und wandert mit Speicherdatei und Handy-Abgleich mit. Einlagern, Fracht und Inventar an diesem Ort ordnet die Seite ihm zu. Künftige Planeten werden genauso gebaut; sie kommen auf demselben Weg ins Logbuch.
+
 ## [1.87.3] – 2026-12-20
 
 ### Behoben

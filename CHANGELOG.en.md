@@ -2,6 +2,11 @@
 
 All notable changes to this project. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), versions follow [SemVer](https://semver.org/). German version: [CHANGELOG.md](CHANGELOG.md).
 
+## [1.88.0] – 2026-12-21
+
+### Added
+- **Places on Nyx I from the Game.log.** Nyx I builds its bases while you play (“Starchitect”) and gives them names such as “Shubin Center FTK-723”. No data source knows them in advance. When you open a freight elevator there, the game writes the name into the log. The **Sessions** tab then adds the place to the **cargo ledger**, with the planet from the log (e.g. Nyx I), shows a note and adds a journal line. The place then appears in every place list like a station, marked “from the Game.log”, and travels with the storage file and the phone sync. Storing, cargo and inventory at this place are assigned to it. Future planets are built the same way; they reach the ledger by the same route.
+
 ## [1.87.3] – 2026-12-20
 
 ### Fixed
