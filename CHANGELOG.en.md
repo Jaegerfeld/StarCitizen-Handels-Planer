@@ -2,6 +2,11 @@
 
 All notable changes to this project. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), versions follow [SemVer](https://semver.org/). German version: [CHANGELOG.md](CHANGELOG.md).
 
+## [1.89.1] – 2026-12-23
+
+### Changed
+- **Shard names for 5.0.** The **Sessions** tab now also shows the name the game displays when joining for shards of the new build (5.0), such as “gracious_transport”. These are 6 shards from screenshots taken from 19 to 23 December, plus 2 shards from the old build (15 and 16 December). One shard (`pub_apse2a_13459838_020`) showed two different names within two hours on 21 December. It stays without a name until the cause is clear.
+
 ## [1.89.0] – 2026-12-21
 
 ### Added
