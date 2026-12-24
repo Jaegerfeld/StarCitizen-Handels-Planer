@@ -172,6 +172,8 @@ Dieser Teil braucht nur das Game.log, keinen Rekorder.
 | Passphrase (ab 3.0.0) | Fragt das Fenster beim ersten Start und immer dann, wenn das Spiel sie ablehnt. Gemerkt wird sie in `%APPDATA%\SC-Cockpit\rekorder.json`, im Klartext wie im Spielprofil. Steht eine in der `user.cfg`, gilt die. Läuft der Rekorder minimiert per Autostart, wartet er, bis du sein Fenster öffnest; eine abgelehnte Passphrase schickt er nicht noch einmal. |
 | Autostart (ab 1.46.0) | Beim ersten Start fragt das Fenster einmal: „Soll die Aufzeichnung künftig automatisch mit Windows starten (minimiert)? [j/N]“. Bei **j** legt es im Autostart-Ordner von Windows (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\SC-Kontostand-Rekorder.bat`) einen Eintrag an. Er startet `Kontostand_aufzeichnen.bat` nach dem Anmelden minimiert, das Fenster wartet dann auf das Spiel. Bei jedem Start zeigt der Eintrag wieder auf den aktuellen Ordner, auch wenn du den Rekorder verschoben hast. Die Antwort steht in `rekorder.json`. |
 | `Rekorder_Autostart.bat` | Fragt erneut und schaltet den Autostart an oder ab. Ohne Rückfrage geht es mit `Kontostand_aufzeichnen.bat --autostart an` oder `--autostart aus`. |
+| Positionen (ab 3.1.0) | Beim ersten Start fragt das Fenster einmal, ob Positionen aus `/showlocation` für die Rohstoffkarte Nyx I erfasst werden sollen (**t** = Fund nur mit Fund-Taste Strg+Alt+Umschalt+F, **a** = alle als Fund, sonst aus). Ein Hintergrund-Faden liest die Zwischenablage nur, wenn Windows eine Änderung meldet, und behält nur Text der Form `Coordinates: x:… y:… z:…`. Er schreibt `positionen_nyx1.json` neben `kontostand.jsonl` (Zeit, Breite, Länge, Höhe, `fund` oder `weg`, letzte 24 Stunden). Braucht keine Telemetrie. Die Antwort und eine eigene Fund-Taste (`fund_taste`) stehen in `rekorder.json`. |
+| `Positionen_erfassen.bat` | Fragt erneut. Ohne Rückfrage: `Kontostand_aufzeichnen.bat --positionen aus`, `taste` oder `alle`. |
 | Alte Datei unter `%USERPROFILE%\SC-Cockpit\` (bis Version 1.35.0) | Wird beim ersten Start einmal an den neuen Ort kopiert. Die alte bleibt liegen. |
 
 Die Reihenfolge ist: `--datei`, dann der gewählte Ordner, dann neben LIVE, dann `%LOCALAPPDATA%`.
@@ -267,8 +269,8 @@ Diese Schritte haben wir nicht selbst durchgespielt. Sie kehren aber genau um, w
    Danach den Launcher wieder über das Infobereich-Symbol beenden und neu starten. Die Variable nur auf `false` zu setzen, haben wir nicht geprüft.
 2. **Python-Umgebung entfernen:** den Ordner `%USERPROFILE%\.venvs\sc-telemetrie` löschen.
 3. **Autostart aus:** `Rekorder_Autostart.bat` und mit **n** antworten, oder `SC-Kontostand-Rekorder.bat` aus dem Autostart-Ordner löschen (Windows-Taste + R, `shell:startup`).
-4. **Gemerkten Speicherort, Passphrase und Autostart-Antwort entfernen:** `%APPDATA%\SC-Cockpit\rekorder.json` löschen.
-5. **Aufzeichnung entfernen:** `kontostand.jsonl` und `zustand.json` löschen (Ort wie oben).
+4. **Gemerkten Speicherort, Passphrase, Autostart- und Positionen-Antwort entfernen:** `%APPDATA%\SC-Cockpit\rekorder.json` löschen.
+5. **Aufzeichnung entfernen:** `kontostand.jsonl`, `zustand.json` und `positionen_nyx1.json` löschen (Ort wie oben).
 6. **Im Browser:** Im Fracht-Logbuch **Abgleich ausschalten**. Die Messung verwirfst du mit **Messung verwerfen**.
 
 ## Grenzen und Ausblick

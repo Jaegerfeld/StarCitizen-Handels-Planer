@@ -172,6 +172,8 @@ This part only needs the Game.log, no recorder.
 | Passphrase (from 3.0.0) | The window asks for it at the first start and whenever the game refuses it. It is kept in `%APPDATA%\SC-Cockpit\rekorder.json`, in plain text as in the game profile. If one is set in `user.cfg`, that one counts. If the recorder runs minimised from the autostart, it waits until you open its window; it does not send a refused passphrase again. |
 | Autostart (from 1.46.0) | At the first start the window asks once whether the recording should start with Windows (minimised) [y/N]. On **y** it puts an entry into the Windows startup folder (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\SC-Kontostand-Rekorder.bat`). It starts `Record_balance.bat` minimised after you sign in; the window then waits for the game. On every start the entry points to the current folder again, also after you moved the recorder. The answer is kept in `rekorder.json`. |
 | `Autostart.bat` | Asks again and turns the autostart on or off. Without a question: `Record_balance.bat --autostart on` or `--autostart off`. |
+| Positions (from 3.1.0) | At the first start the window asks once whether to capture positions from `/showlocation` for the Nyx I resource map (**k** = finds only with the find key Ctrl+Alt+Shift+F, **a** = all as finds, otherwise off). A background thread reads the clipboard only when Windows reports a change and keeps only text of the form `Coordinates: x:… y:… z:…`. It writes `positionen_nyx1.json` next to `kontostand.jsonl` (time, latitude, longitude, height, `fund` or `weg`, last 24 hours). No telemetry needed. The answer and an own find key (`fund_taste`) are kept in `rekorder.json`. |
+| `Capture_positions.bat` | Asks again. Without a question: `Record_balance.bat --positions off`, `key` or `all`. |
 | Old file in `%USERPROFILE%\SC-Cockpit\` (up to version 1.35.0) | Copied once to the new place on first start. The old one stays. |
 
 The order is: `--file`, then the chosen folder, then next to LIVE, then `%LOCALAPPDATA%`.
@@ -267,8 +269,8 @@ We have not walked through these steps ourselves. They undo exactly what the set
    Then quit the launcher from the notification area icon again and restart it. We have not checked whether setting the variable to `false` is enough.
 2. **Remove the Python environment:** delete the folder `%USERPROFILE%\.venvs\sc-telemetrie`.
 3. **Autostart off:** run `Autostart.bat` and answer **n**, or delete `SC-Kontostand-Rekorder.bat` from the startup folder (Windows key + R, `shell:startup`).
-4. **Remove the remembered location, passphrase and autostart answer:** delete `%APPDATA%\SC-Cockpit\rekorder.json`.
-5. **Remove the recording:** delete `kontostand.jsonl` and `zustand.json` (location as above).
+4. **Remove the remembered location, passphrase, autostart and positions answers:** delete `%APPDATA%\SC-Cockpit\rekorder.json`.
+5. **Remove the recording:** delete `kontostand.jsonl`, `zustand.json` and `positionen_nyx1.json` (location as above).
 6. **In the browser:** in the cargo ledger, **Turn off**. Discard a measurement with **Discard measurement**.
 
 ## Limits and outlook

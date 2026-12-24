@@ -37,14 +37,14 @@ HERE = Path(__file__).resolve().parent
 PROGRAM = "kontostand_aufzeichnen.py"
 SUFFIXES = {".bat", ".py", ".md", ".txt", ".json"}
 #: Data of the player that may lie in the same folder; never copied.
-DATA = {rec.FILE_NAME, rec.STATE_NAME, "rekorder.json"}
+DATA = {rec.FILE_NAME, rec.STATE_NAME, "rekorder.json", "positionen_nyx1.json"}
 #: Lists the running recorders: the program itself and the window (cmd.exe) of its start file.
 PS_LIST = (
     "[Console]::OutputEncoding=[Text.Encoding]::UTF8; "
     "ConvertTo-Json -Compress @(Get-CimInstance Win32_Process -Filter "
     "\"Name='python.exe' OR Name='py.exe' OR Name='cmd.exe'\" | Select-Object ProcessId,Name,CommandLine)"
 )
-RE_PROGRAM = re.compile(r'"([^"]*kontostand_aufzeichnen\.py)"(?!.*--(?:waehlen|choose|autostart))', re.I)
+RE_PROGRAM = re.compile(r'"([^"]*kontostand_aufzeichnen\.py)"(?!.*--(?:waehlen|choose|autostart|positionen|positions))', re.I)
 RE_WINDOW = re.compile(r'"*([^"]*(?:Kontostand_aufzeichnen|Record_balance)\.bat)"*', re.I)
 RE_START = re.compile(r'/min "([^"]+)"', re.I)
 
@@ -189,6 +189,11 @@ def update() -> int:
         rec.autostart_on(bat=start)
     print(rec.say(f"Fertig: {n} Dateien ersetzt. Kontostand und Einstellungen sind unverändert.",
                   f"Done: {n} files replaced. Balance history and settings are unchanged."))
+    if sys.stdin is not None and sys.stdin.isatty():
+        try:  # since 3.1.0: ask about the positions here, the recorder may run minimised by autostart
+            rec.positions("erst")
+        except (AttributeError, ImportError, OSError):
+            pass
     if procs:
         os.startfile(start)
         print(rec.say("Der Rekorder läuft wieder.", "The recorder has been started again."))

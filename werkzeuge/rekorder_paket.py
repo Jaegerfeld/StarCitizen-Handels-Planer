@@ -3,7 +3,7 @@
 # Repository:     https://github.com/Jaegerfeld/StarCitizen-Handels-Planer
 # KI-Unterstützung: Erstellt mit Unterstützung von Claude (Anthropic)
 # Erstellt:       30.11.2026
-# Geändert:       16.12.2026 (eigene Fassung des Rekorders, Prüfung --pruefen)
+# Geändert:       24.12.2026 (positionen.py und Positionen_erfassen.bat im Paket, Rekorder 3.1.0)
 # Lizenz:         BSD-3-Clause (siehe LICENSE)
 #
 # Fachliche Funktion:
@@ -37,8 +37,10 @@ FILES_DE = {
     "Kontostand_aufzeichnen.bat": HERE / "Kontostand_aufzeichnen.bat",
     "Kontostand_Speicherort_waehlen.bat": HERE / "Kontostand_Speicherort_waehlen.bat",
     "Rekorder_Autostart.bat": HERE / "Rekorder_Autostart.bat",
+    "Positionen_erfassen.bat": HERE / "Positionen_erfassen.bat",
     "Aktualisieren.bat": HERE / "Aktualisieren.bat",
     "kontostand_aufzeichnen.py": HERE / "kontostand_aufzeichnen.py",
+    "positionen.py": HERE / "positionen.py",
     "rekorder_aktualisieren.py": HERE / "rekorder_aktualisieren.py",
     "rekorder_version.json": HERE / "rekorder_version.json",
     "README.md": HERE / "README.md",
@@ -50,8 +52,10 @@ FILES_EN = {
     "Record_balance.bat": HERE / "Record_balance.bat",
     "Choose_folder.bat": HERE / "Choose_folder.bat",
     "Autostart.bat": HERE / "Autostart.bat",
+    "Capture_positions.bat": HERE / "Capture_positions.bat",
     "Update.bat": HERE / "Update.bat",
     "kontostand_aufzeichnen.py": HERE / "kontostand_aufzeichnen.py",
+    "positionen.py": HERE / "positionen.py",
     "rekorder_aktualisieren.py": HERE / "rekorder_aktualisieren.py",
     "rekorder_version.json": HERE / "rekorder_version.json",
     "README.md": HERE / "README_recorder.en.md",
