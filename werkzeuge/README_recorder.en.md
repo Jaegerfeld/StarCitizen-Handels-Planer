@@ -38,7 +38,7 @@ At the first start the window asks once whether to start with Windows. Answer **
 - **k (find key):** a position counts as a find if you press **Ctrl+Alt+Shift+F** at most 10 seconds before, otherwise as a waypoint. That keeps `/showlocation` for other tools (such as VerseGuide) off the map as finds. Handy as a Stream Deck or VoiceAttack key: first the combination, then `/showlocation`. If the combination is taken, the window says so; put another one into `rekorder.json` as `"fund_taste": "Ctrl+Alt+F9"`.
 - **a (all):** every `/showlocation` on Nyx I counts as a find.
 
-Change it any time with `Capture_positions.bat`. The file keeps the last 24 hours. Nyx I only: the recorder does not save other places. The conversion comes from our own measurements (24 December 2026, less than 0.05° from VerseGuide); whether it holds across patches is still open.
+If the recorder starts minimised with Windows, it does not ask (nobody would see the window); `Update.bat` asks instead when you move to 3.1.0. Change it any time with `Capture_positions.bat`. The file keeps the last 24 hours. Nyx I only: the recorder does not save other places. The conversion comes from our own measurements (24 December 2026, less than 0.05° from VerseGuide); whether it holds across patches is still open.
 
 ## Good to know
 

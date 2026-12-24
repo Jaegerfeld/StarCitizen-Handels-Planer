@@ -189,6 +189,11 @@ def update() -> int:
         rec.autostart_on(bat=start)
     print(rec.say(f"Fertig: {n} Dateien ersetzt. Kontostand und Einstellungen sind unverändert.",
                   f"Done: {n} files replaced. Balance history and settings are unchanged."))
+    if sys.stdin is not None and sys.stdin.isatty():
+        try:  # since 3.1.0: ask about the positions here, the recorder may run minimised by autostart
+            rec.positions("erst")
+        except (AttributeError, ImportError, OSError):
+            pass
     if procs:
         os.startfile(start)
         print(rec.say("Der Rekorder läuft wieder.", "The recorder has been started again."))

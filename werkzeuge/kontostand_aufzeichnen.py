@@ -642,6 +642,7 @@ def positions(mode: str, config: Path | None = None, ask=input) -> str:
     """Ask once (mode "erst"), ask again ("fragen") or set it ("aus"/"taste"/"alle"). Returns the new mode."""
     import positionen
     cur, key = positions_setting(config)
+    key = key_name(key)
     if mode == "erst" and cur is not None:
         return cur
     if mode in positionen.MODI:
@@ -662,7 +663,7 @@ def positions(mode: str, config: Path | None = None, ask=input) -> str:
                             f"Capture positions? Currently: {state}. [k/a/N] ")).strip().lower()
         except EOFError:
             return cur or "aus"
-        want = {"t": "taste", "k": "taste", "a": "alle"}.get(reply[:1], "aus")
+        want = {"t": "taste", "k": "taste", "j": "taste", "y": "taste", "a": "alle"}.get(reply[:1], "aus")
     _save_config({"positionen": want}, config)
     if want == "aus":
         print(say("Positionen aus.", "Positions off.") + (say(f" Ändern jederzeit mit {BAT_POSITIONS[0]}.",
@@ -672,6 +673,14 @@ def positions(mode: str, config: Path | None = None, ask=input) -> str:
     return want
 
 
+def key_name(key: str) -> str:
+    """The find key as written in the window's language (Strg+Alt+Umschalt+F / Ctrl+Alt+Shift+F)."""
+    names = {"strg": "Ctrl", "ctrl": "Ctrl", "umschalt": "Shift", "shift": "Shift", "alt": "Alt", "win": "Win"}
+    if LANG != "en":
+        names = {k: {"Ctrl": "Strg", "Shift": "Umschalt"}.get(v, v) for k, v in names.items()}
+    return "+".join(names.get(p.strip().lower(), p.strip().upper()) for p in key.split("+"))
+
+
 def start_positions(target: Path) -> None:
     """Start the /showlocation capture next to the balance file if it is turned on, and say so."""
     import positionen
@@ -679,6 +688,7 @@ def start_positions(target: Path) -> None:
     if mode not in ("taste", "alle"):
         return
     st = positionen.starten(target.with_name(positionen.FILE_NAME), mode, key, sprache=LANG)
+    key = key_name(key)
     print(say("Positionen →", "Positions →"), target.with_name(positionen.FILE_NAME))
     if mode == "taste" and st.get("taste") is False:
         print(say(f"  Fund-Taste {key} nicht verfügbar (belegt oder ungültig) – alle Positionen kommen als Wegpunkt. "
@@ -791,8 +801,15 @@ def main(argv: list[str]) -> int:
     if a.waehlen:
         return choose_folder(target)
     if sys.stdin is not None and sys.stdin.isatty():
+        by_autostart = _load_config().get("autostart") is True
         autostart("erst")
-        positions("erst")
+        # With autostart the window is minimised: a question there would stop the recording until someone looks.
+        # Those users are asked by the update; here only a hint.
+        if by_autostart and positions_setting()[0] is None:
+            print(say(f"Neu ab 3.1.0: Positionen für die Rohstoffkarte Nyx I – einschalten mit {BAT_POSITIONS[0]}.",
+                      f"New in 3.1.0: positions for the Nyx I resource map – turn them on with {BAT_POSITIONS[1]}."))
+        else:
+            positions("erst")
     if a.datei is None:
         carry_history(target)
     try:

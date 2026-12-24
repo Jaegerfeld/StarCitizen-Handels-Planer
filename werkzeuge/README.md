@@ -45,7 +45,7 @@ Von Hand geht es auch: `py -m pip install grpcio` und `setx GRPC_CLIENT_SERVER_E
 - **t (Fund-Taste):** Eine Position zählt als Fund, wenn du höchstens 10 Sekunden vorher **Strg+Alt+Umschalt+F** drückst, sonst als Wegpunkt. So kommen `/showlocation` für andere Werkzeuge (etwa VerseGuide) nicht als Fund auf die Karte. Bequem als Stream-Deck- oder VoiceAttack-Taste: erst die Kombination, dann `/showlocation`. Ist die Kombination schon belegt, sagt es das Fenster; eine andere trägst du in `rekorder.json` als `"fund_taste": "Strg+Alt+F9"` ein.
 - **a (alle):** Jede `/showlocation` auf Nyx I zählt als Fund.
 
-Ändern jederzeit mit `Positionen_erfassen.bat`. Die Datei hält die letzten 24 Stunden. Nur Nyx I: Andere Orte speichert der Rekorder nicht. Die Umrechnung stammt aus einer eigenen Messreihe (24.12.2026, Abweichung zu VerseGuide unter 0,05°); ob sie über Patches hält, ist noch offen.
+Startet der Rekorder per Autostart minimiert, fragt er nicht (das Fenster sähe niemand); dann fragt `Aktualisieren.bat` beim Wechsel auf 3.1.0. Ändern jederzeit mit `Positionen_erfassen.bat`. Die Datei hält die letzten 24 Stunden. Nur Nyx I: Andere Orte speichert der Rekorder nicht. Die Umrechnung stammt aus einer eigenen Messreihe (24.12.2026, Abweichung zu VerseGuide unter 0,05°); ob sie über Patches hält, ist noch offen.
 
 **Neue Fassung:** Neues Paket irgendwo entpacken und darin `Aktualisieren.bat` starten. Es findet den bisherigen Ordner, schließt den Rekorder nach Rückfrage, ersetzt die Programmdateien und lässt Kontostand und Einstellungen unberührt. Die Fassung steht in `rekorder_version.json`.
 

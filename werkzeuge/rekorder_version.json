@@ -1,7 +1,7 @@
 {
   "version": "3.1.0",
   "noetig_ab": "3.0.0",
-  "stand": "0befa6e58351d0dc",
+  "stand": "841038ac77c6051f",
   "neu": {
     "de": "Neu und freiwillig: Positionen aus /showlocation für die Rohstoffkarte Nyx I. Der Rekorder fragt einmal, ob er den Text von /showlocation aus der Zwischenablage lesen darf (sonst nichts), rechnet auf Breite/Länge um und legt positionen_nyx1.json neben kontostand.jsonl. Mit der Fund-Taste (Strg+Alt+Umschalt+F kurz vor /showlocation) wird eine Position zum Fund, sonst zum Wegpunkt. Ändern mit Positionen_erfassen.bat.",
     "en": "New and optional: positions from /showlocation for the Nyx I resource map. The recorder asks once whether it may read the /showlocation text from the clipboard (nothing else), converts it to latitude/longitude and puts positionen_nyx1.json next to kontostand.jsonl. With the find key (Ctrl+Alt+Shift+F shortly before /showlocation) a position becomes a find, otherwise a waypoint. Change it with Capture_positions.bat."
