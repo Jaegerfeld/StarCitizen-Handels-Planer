@@ -2,6 +2,11 @@
 
 All notable changes to this project. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), versions follow [SemVer](https://semver.org/). German version: [CHANGELOG.md](CHANGELOG.md).
 
+## [1.90.0] – 2026-12-24
+
+### Added
+- **Recorder 3.1.0: positions for the Nyx I resource map.** Optional, the recorder asks once. It reads the `/showlocation` text from the clipboard (nothing else), converts it to latitude, longitude and height above Nyx I and writes `positionen_nyx1.json` next to `kontostand.jsonl`. The resource map shows the positions live. With the find key (Ctrl+Alt+Shift+F at most 10 s before `/showlocation`) a position becomes a find, otherwise a waypoint, so `/showlocation` for other tools does not count as a find. No telemetry needed. New in the package: `positionen.py`, `Capture_positions.bat` (German `Positionen_erfassen.bat`). The conversion comes from our own measurements (less than 0.05° from VerseGuide); whether it holds across patches is open.
+
 ## [1.89.1] – 2026-12-23
 
 ### Changed

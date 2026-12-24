@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.90.0] – 2026-12-24
+
+### Neu
+- **Rekorder 3.1.0: Positionen für die Rohstoffkarte Nyx I.** Freiwillig, der Rekorder fragt einmal. Er liest den Text von `/showlocation` aus der Zwischenablage (sonst nichts), rechnet auf Breite, Länge und Höhe über Nyx I um und schreibt `positionen_nyx1.json` neben `kontostand.jsonl`. Die Rohstoffkarte zeigt die Positionen live. Mit der Fund-Taste (Strg+Alt+Umschalt+F höchstens 10 s vor `/showlocation`) wird eine Position zum Fund, sonst zum Wegpunkt, damit `/showlocation` für andere Werkzeuge nicht als Fund zählt. Braucht keine Telemetrie. Neu im Paket: `positionen.py`, `Positionen_erfassen.bat` (englisch `Capture_positions.bat`). Die Umrechnung stammt aus einer eigenen Messreihe (Abweichung zu VerseGuide unter 0,05°); ob sie über Patches hält, ist offen.
+
 ## [1.89.1] – 2026-12-23
 
 ### Geändert

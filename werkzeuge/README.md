@@ -16,7 +16,7 @@ Ausführlich mit Tutorial, allen Einstellungen, Fehlerhilfe und Ausschalten: [TE
 
 Schreibt deinen aUEC-Kontostand mit, während du spielst: eine Zeile je Änderung in `kontostand.jsonl`, mit Uhrzeit, Stand und Schiffsklasse. Daraus zeigt der Reiter **Sitzungen**, wie sich dein Konto in jeder Sitzung tatsächlich entwickelt hat, also mit Verkauf, Tanken, Reparatur, Strafen und Prämien.
 
-**Herunterladen:** [SC_Kontostand_Rekorder.zip](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/SC_Kontostand_Rekorder.zip) (Windows) enthält alles in einem Ordner: `Telemetrie_einrichten.bat`, `Kontostand_aufzeichnen.bat`, `Kontostand_Speicherort_waehlen.bat`, `Rekorder_Autostart.bat`, das Programm `kontostand_aufzeichnen.py`, diese Anleitung, die ausführliche Beschreibung `TELEMETRIE.md` und die Lizenz. Auf Englisch gibt es dasselbe Programm als [SC_Balance_Recorder.zip](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/SC_Balance_Recorder.zip); beide Pakete schreiben in dieselben Dateien. Den Link gibt es auch im Reiter **Sitzungen** (Handels-Planer und SC Cockpit, Bereich Pilot). Entpack den Ordner an einen festen Platz, zum Beispiel unter Dokumente.
+**Herunterladen:** [SC_Kontostand_Rekorder.zip](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/SC_Kontostand_Rekorder.zip) (Windows) enthält alles in einem Ordner: `Telemetrie_einrichten.bat`, `Kontostand_aufzeichnen.bat`, `Kontostand_Speicherort_waehlen.bat`, `Rekorder_Autostart.bat`, `Positionen_erfassen.bat`, das Programm `kontostand_aufzeichnen.py` mit `positionen.py`, diese Anleitung, die ausführliche Beschreibung `TELEMETRIE.md` und die Lizenz. Auf Englisch gibt es dasselbe Programm als [SC_Balance_Recorder.zip](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/SC_Balance_Recorder.zip); beide Pakete schreiben in dieselben Dateien. Den Link gibt es auch im Reiter **Sitzungen** (Handels-Planer und SC Cockpit, Bereich Pilot). Entpack den Ordner an einen festen Platz, zum Beispiel unter Dokumente.
 
 **Einmal einrichten**
 
@@ -40,6 +40,13 @@ Von Hand geht es auch: `py -m pip install grpcio` und `setx GRPC_CLIENT_SERVER_E
 
 **Autostart:** Beim ersten Start fragt das Fenster einmal, ob die Aufzeichnung mit Windows starten soll. Bei **j** legt es einen Eintrag im Autostart-Ordner an (minimiert, zeigt bei jedem Start auf den aktuellen Ordner). Ändern jederzeit mit `Rekorder_Autostart.bat`.
 
+**Positionen für die Rohstoffkarte Nyx I (ab Rekorder 3.1.0, freiwillig):** Beim ersten Start fragt das Fenster einmal, ob der Rekorder Positionen aus `/showlocation` erfassen soll. Der Spielbefehl `/showlocation` legt deine Position in die Zwischenablage. Der Rekorder liest die Zwischenablage nur, wenn sie sich ändert, und behält nur diesen Text; alles andere verwirft er. Er rechnet auf Breite, Länge und Höhe über Nyx I um und schreibt `positionen_nyx1.json` neben `kontostand.jsonl`. Die [Rohstoffkarte Nyx I](https://jaegerfeld.github.io/sc-guides/SC_Nyx_I_Rohstoffkarte_Guide.html) zeigt die Positionen, sobald du dort die Datei verbindest (Chrome oder Edge). Das braucht keine Telemetrie.
+
+- **t (Fund-Taste):** Eine Position zählt als Fund, wenn du höchstens 10 Sekunden vorher **Strg+Alt+Umschalt+F** drückst, sonst als Wegpunkt. So kommen `/showlocation` für andere Werkzeuge (etwa VerseGuide) nicht als Fund auf die Karte. Bequem als Stream-Deck- oder VoiceAttack-Taste: erst die Kombination, dann `/showlocation`. Ist die Kombination schon belegt, sagt es das Fenster; eine andere trägst du in `rekorder.json` als `"fund_taste": "Strg+Alt+F9"` ein.
+- **a (alle):** Jede `/showlocation` auf Nyx I zählt als Fund.
+
+Ändern jederzeit mit `Positionen_erfassen.bat`. Die Datei hält die letzten 24 Stunden. Nur Nyx I: Andere Orte speichert der Rekorder nicht. Die Umrechnung stammt aus einer eigenen Messreihe (24.12.2026, Abweichung zu VerseGuide unter 0,05°); ob sie über Patches hält, ist noch offen.
+
 **Neue Fassung:** Neues Paket irgendwo entpacken und darin `Aktualisieren.bat` starten. Es findet den bisherigen Ordner, schließt den Rekorder nach Rückfrage, ersetzt die Programmdateien und lässt Kontostand und Einstellungen unberührt. Die Fassung steht in `rekorder_version.json`.
 
 **Live für die Bordanzeige:** Neben `kontostand.jsonl` entsteht `zustand.json` mit dem letzten Stand aus dem Datenstrom (Schiff, Treibstoff, Waffen, Täuschkörper, Vitalwerte, Umgebung, Kontostand), etwa alle 2 Sekunden ersetzt. Die Übersicht des SC Cockpits zeigt sie live an, wenn du dort unter **📡 Datenquellen** den Ordner `StarCitizen` verbindest.
@@ -50,7 +57,7 @@ Bis 1.35.0 lag die Datei unter `%USERPROFILE%\SC-Cockpit\`. Beim ersten Start ko
 
 - Der Kontostand sagt nicht, wofür Geld kam oder ging. Auftragsprämien und Schiffskäufe zählen mit.
 - Die Feldnummern stammen aus einem eigenen Probelauf mit 4.10.3 und stimmen mit der Beschreibung überein, die CIG mit 5.0 veröffentlicht hat. Verschiebt ein Patch das Feld, meldet das Programm „Kontostand nicht gefunden“ und schreibt nichts Falsches.
-- In `kontostand.jsonl` stehen nur Uhrzeit, Kontostand und Schiffsklasse, in `zustand.json` nur die oben genannten Bordwerte und der Spielzustand. Spielername, Kennungen und die Passphrase kommen in keine der beiden Dateien, und das Programm sendet nichts nach außen. `rekorder.json` mit der Passphrase nicht weitergeben.
+- In `kontostand.jsonl` stehen nur Uhrzeit, Kontostand und Schiffsklasse, in `zustand.json` nur die oben genannten Bordwerte und der Spielzustand, in `positionen_nyx1.json` nur Zeit, Breite, Länge, Höhe und Fund oder Wegpunkt. Spielername, Kennungen und die Passphrase kommen in keine der beiden Dateien, und das Programm sendet nichts nach außen. `rekorder.json` mit der Passphrase nicht weitergeben.
 - Unabhängiges Fan-Werkzeug, nicht von Cloud Imperium Games oder Roberts Space Industries unterstützt. Es liest nur die Telemetrie auf deinem Rechner und löst nie eine Aktion im Spiel aus.
 - Fragen, Fehler und Datenschutz: [Issues im Repo](https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/issues).
 

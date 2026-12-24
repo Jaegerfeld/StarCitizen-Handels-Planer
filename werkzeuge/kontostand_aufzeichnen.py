@@ -3,7 +3,7 @@
 # Repository:     https://github.com/Jaegerfeld/StarCitizen-Handels-Planer
 # KI-Unterstützung: Erstellt mit Unterstützung von Claude (Anthropic)
 # Erstellt:       29.11.2026
-# Geändert:       19.12.2026 (Rekorder 3.0.0: Passphrase der Telemetrie ab Star Citizen 5.0)
+# Geändert:       24.12.2026 (Rekorder 3.1.0: Positionen aus /showlocation für die Rohstoffkarte Nyx I)
 # Lizenz:         BSD-3-Clause (siehe LICENSE)
 #
 # Fachliche Funktion:
@@ -72,6 +72,14 @@
 #   setzen en. Dateinamen und Inhalt der beiden Datendateien sind in beiden
 #   Sprachen gleich, damit Handels-Planer und Cockpit sie lesen.
 #
+#   Positionen (ab 3.1.0, nur mit Zustimmung): Mit „taste“ oder „alle“ liest ein
+#   Hintergrund-Faden die Zwischenablage, sobald sie sich ändert, und behält nur
+#   den Text von /showlocation. Er rechnet auf Nyx I um und schreibt
+#   positionen_nyx1.json neben kontostand.jsonl (Modul positionen.py). Braucht
+#   keine Telemetrie. Beim ersten Start fragt das Programm einmal; ändern mit
+#   Positionen_erfassen.bat (--positionen fragen|aus|taste|alle). Fund-Taste in
+#   rekorder.json „fund_taste“ (Vorgabe Strg+Alt+Umschalt+F).
+#
 #   Datenschutz: geschrieben werden nur Uhrzeit, Kontostand, Schiffsklasse und
 #   die Felder des Live-Zustands. Kein Spielername, keine Objekt-Kennungen,
 #   kein Sitzname; das Programm sendet nichts nach außen. Die Passphrase liegt
@@ -136,6 +144,7 @@ BAT_SETUP = ("Telemetrie_einrichten.bat", "Set_up_telemetry.bat")
 BAT_RECORD = ("Kontostand_aufzeichnen.bat", "Record_balance.bat")
 BAT_FOLDER = ("Kontostand_Speicherort_waehlen.bat", "Choose_folder.bat")
 BAT_AUTOSTART = ("Rekorder_Autostart.bat", "Autostart.bat")
+BAT_POSITIONS = ("Positionen_erfassen.bat", "Capture_positions.bat")
 #: Language of the window, set by --sprache.
 LANG = "de"
 #: Usual install folders below a drive root; the one that contains LIVE wins.
@@ -619,6 +628,68 @@ def autostart(mode: str, config: Path | None = None, folder: Path | None = None,
     return want
 
 
+def positions_setting(config: Path | None = None) -> tuple[str | None, str]:
+    """(mode or None if never asked, find key) from rekorder.json."""
+    import positionen
+    d = _load_config(config)
+    mode = d.get("positionen")
+    key = d.get("fund_taste")
+    return (mode if mode in positionen.MODI else None,
+            key if isinstance(key, str) and key.strip() else positionen.STANDARD_TASTE)
+
+
+def positions(mode: str, config: Path | None = None, ask=input) -> str:
+    """Ask once (mode "erst"), ask again ("fragen") or set it ("aus"/"taste"/"alle"). Returns the new mode."""
+    import positionen
+    cur, key = positions_setting(config)
+    if mode == "erst" and cur is not None:
+        return cur
+    if mode in positionen.MODI:
+        want = mode
+    else:
+        print(say("Positionen für die Rohstoffkarte Nyx I: Der Rekorder kann den Text von /showlocation aus der "
+                  "Zwischenablage lesen (sonst nichts), auf Breite/Länge umrechnen und neben kontostand.jsonl "
+                  "speichern. Es wird nichts versendet.",
+                  "Positions for the Nyx I resource map: the recorder can read the /showlocation text from the "
+                  "clipboard (nothing else), convert it to latitude/longitude and save it next to kontostand.jsonl. "
+                  "Nothing is sent anywhere."))
+        print(say(f"  t = nur mit Fund-Taste ({key} kurz vor /showlocation) als Fund, sonst als Wegpunkt",
+                  f"  k = finds only with the find key ({key} shortly before /showlocation), others as waypoints"))
+        print(say("  a = jede /showlocation als Fund", "  a = every /showlocation as a find"))
+        state = {"aus": say("aus", "off"), "taste": say("Fund-Taste", "find key"), "alle": say("alle", "all")}.get(cur or "", say("noch nicht festgelegt", "not set"))
+        try:
+            reply = ask(say(f"Positionen erfassen? Derzeit: {state}. [t/a/N] ",
+                            f"Capture positions? Currently: {state}. [k/a/N] ")).strip().lower()
+        except EOFError:
+            return cur or "aus"
+        want = {"t": "taste", "k": "taste", "a": "alle"}.get(reply[:1], "aus")
+    _save_config({"positionen": want}, config)
+    if want == "aus":
+        print(say("Positionen aus.", "Positions off.") + (say(f" Ändern jederzeit mit {BAT_POSITIONS[0]}.",
+              f" Change it any time with {BAT_POSITIONS[1]}.") if mode != "aus" else ""))
+    else:
+        print(say("Positionen an:", "Positions on:"), say("mit Fund-Taste", "with find key") if want == "taste" else say("alle als Fund", "all as finds"))
+    return want
+
+
+def start_positions(target: Path) -> None:
+    """Start the /showlocation capture next to the balance file if it is turned on, and say so."""
+    import positionen
+    mode, key = positions_setting()
+    if mode not in ("taste", "alle"):
+        return
+    st = positionen.starten(target.with_name(positionen.FILE_NAME), mode, key, sprache=LANG)
+    print(say("Positionen →", "Positions →"), target.with_name(positionen.FILE_NAME))
+    if mode == "taste" and st.get("taste") is False:
+        print(say(f"  Fund-Taste {key} nicht verfügbar (belegt oder ungültig) – alle Positionen kommen als Wegpunkt. "
+                  "Andere Taste in rekorder.json unter \"fund_taste\" eintragen.",
+                  f"  Find key {key} not available (taken or invalid) – every position becomes a waypoint. "
+                  "Put another key into rekorder.json as \"fund_taste\"."))
+    elif mode == "taste":
+        print(say(f"  Fund-Taste: {key}, dann /showlocation (höchstens {positionen.FUND_FENSTER:.0f} s später)",
+                  f"  Find key: {key}, then /showlocation (at most {positionen.FUND_FENSTER:.0f} s later)"))
+
+
 def now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -678,8 +749,11 @@ def parse(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("--waehlen", "--choose", action="store_true", help="Pick and remember the target folder")
     ap.add_argument("--autostart", choices=("fragen", "an", "aus", "ask", "on", "off"), default=None,
                     help="Start with Windows: ask again (fragen/ask) or set it (an/on, aus/off)")
+    ap.add_argument("--positionen", "--positions", choices=("fragen", "aus", "taste", "alle", "ask", "off", "key", "all"),
+                    default=None, help="Capture /showlocation positions: ask again or set it (off, key, all)")
     a = ap.parse_args(argv)
     a.autostart = {"ask": "fragen", "on": "an", "off": "aus"}.get(a.autostart, a.autostart)
+    a.positionen = {"ask": "fragen", "off": "aus", "key": "taste", "all": "alle"}.get(a.positionen, a.positionen)
     return a
 
 
@@ -710,11 +784,15 @@ def main(argv: list[str]) -> int:
     if a.autostart:
         autostart(a.autostart)
         return 0
+    if a.positionen:
+        positions(a.positionen)
+        return 0
     target, why = resolve(a.datei)
     if a.waehlen:
         return choose_folder(target)
     if sys.stdin is not None and sys.stdin.isatty():
         autostart("erst")
+        positions("erst")
     if a.datei is None:
         carry_history(target)
     try:
@@ -727,6 +805,7 @@ def main(argv: list[str]) -> int:
     print(say(f"  ({why}; ändern mit {BAT_FOLDER[0]})", f"  ({why}; change it with {BAT_FOLDER[1]})"))
     print(say("Beenden mit Strg+C. Das Fenster darf offen bleiben, während du spielst.",
               "Stop with Ctrl+C. Keep this window open while you play."))
+    start_positions(target)
     print(say("Warte auf das Spiel … (Telemetrie eingeschaltet? Siehe README.md neben diesem Programm)",
               "Waiting for the game … (Telemetry turned on? See README.md next to this program)"))
     return listen(target, grpc, sc_dir=find_sc_dir())
