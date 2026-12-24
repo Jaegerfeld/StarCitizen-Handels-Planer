@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.89.1] – 2026-12-23
+
+### Geändert
+- **Shard-Namen für 5.0.** Der Reiter **Sitzungen** zeigt jetzt auch für Shards des neuen Builds (5.0) den Namen, den das Spiel beim Beitritt anzeigt, etwa „gracious_transport“. Das sind 6 Shards aus Screenshots vom 19. bis 23.12. Dazu kommen 2 Shards aus dem alten Build (15. und 16.12.). Ein Shard (`pub_apse2a_13459838_020`) zeigte am 21.12. innerhalb von zwei Stunden zwei verschiedene Namen. Er bleibt ohne Namen, bis klar ist, woran das liegt.
+
 ## [1.89.0] – 2026-12-21
 
 ### Neu
