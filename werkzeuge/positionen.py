@@ -23,8 +23,10 @@
 #   Wegpunkte nur auf Wunsch. Einstellung „alle“: jede Position ist ein Fund.
 #
 #   Fund-Taste (ab 3.1.1): über einen Low-Level-Tastaturhook (WH_KEYBOARD_LL),
-#   der nur prüft, ob die Kombination gedrückt wurde, und jede Taste
-#   unverändert weitergibt. RegisterHotKey (3.1.0) kam nicht an, solange Star
+#   der nur prüft, ob die Kombination gedrückt wurde. Die Haupttaste der
+#   Kombination (F) behält er für sich, sonst öffnet das Spiel mit Alt+F das
+#   Kreismenü und /showlocation landet nicht im Chat (Roberts Test 28.12.);
+#   alle anderen Tasten gibt er unverändert weiter. RegisterHotKey (3.1.0) kam nicht an, solange Star
 #   Citizen im Vordergrund war (Messung 28.12.2026, fund_diagnose.py: Hook sieht
 #   die Tasten, Hotkey nicht). Der Hook merkt sich keine anderen Tasten.
 #
@@ -239,12 +241,22 @@ def _laufen(erf: Erfassung, taste: tuple[int, int] | None, bereit: threading.Eve
     if taste is not None:
         kombi = Kombi(*taste)
 
-        # Runs for every key in the system: decide quickly, keep nothing, pass every key on unchanged.
+        geschluckt = [False]
+
+        # Runs for every key in the system: decide quickly, keep nothing. The main key of the combination is
+        # kept from the game (down and its up), every other key passes on unchanged.
         def haken(code, w, l):
             if code == 0:
                 vk = ctypes.cast(l, ctypes.POINTER(wintypes.DWORD))[0]
-                if kombi.ereignis(vk, w in (0x100, 0x104)):  # WM_KEYDOWN, WM_SYSKEYDOWN
+                runter = w in (0x100, 0x104)  # WM_KEYDOWN, WM_SYSKEYDOWN
+                if kombi.ereignis(vk, runter):
                     erf.taste()
+                    geschluckt[0] = True
+                    return 1
+                if vk == kombi.vk and geschluckt[0]:
+                    if not runter:
+                        geschluckt[0] = False
+                    return 1
             return u.CallNextHookEx(None, code, w, l)
 
         proc = hookproc(haken)

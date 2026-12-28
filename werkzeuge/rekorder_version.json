@@ -1,9 +1,9 @@
 {
   "version": "3.1.1",
   "noetig_ab": "3.0.0",
-  "stand": "d70744657701e641",
+  "stand": "d5d8f5db15491841",
   "neu": {
-    "de": "Fehlerbehebung: Die Fund-Taste (Strg+Alt+Umschalt+F vor /showlocation) kam nicht an, solange Star Citizen im Vordergrund war – alle Positionen landeten als Wegpunkt. Der Rekorder erkennt die Taste jetzt über einen Tastaturhook, der nur auf diese Kombination achtet und jede Taste unverändert weitergibt. Positionen aus /showlocation sind freiwillig (Positionen_erfassen.bat).",
-    "en": "Fix: the find key (Ctrl+Alt+Shift+F before /showlocation) did not arrive while Star Citizen was in front – every position became a waypoint. The recorder now notices the key through a keyboard hook that only looks for this combination and passes every key on unchanged. Positions from /showlocation are optional (Capture_positions.bat)."
+    "de": "Fehlerbehebung: Die Fund-Taste (Strg+Alt+Umschalt+F vor /showlocation) kam nicht an, solange Star Citizen im Vordergrund war – alle Positionen landeten als Wegpunkt. Der Rekorder erkennt die Taste jetzt über einen Tastaturhook, der nur auf diese Kombination achtet: Ihr F bekommt das Spiel nicht mehr (sonst öffnete Alt+F das Kreismenü), alle anderen Tasten gehen unverändert weiter. Positionen aus /showlocation sind freiwillig (Positionen_erfassen.bat).",
+    "en": "Fix: the find key (Ctrl+Alt+Shift+F before /showlocation) did not arrive while Star Citizen was in front – every position became a waypoint. The recorder now notices the key through a keyboard hook that only looks for this combination: the game no longer gets its F (Alt+F opened the radial menu), every other key passes on unchanged. Positions from /showlocation are optional (Capture_positions.bat)."
   }
 }
