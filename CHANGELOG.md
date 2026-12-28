@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.91.1] – 2026-12-28
+
+### Behoben
+- **Rekorder 3.1.1: Die Fund-Taste kam im Spiel nicht an.** Strg+Alt+Umschalt+F (z. B. als erster Schritt einer Stream-Deck-Taste vor /showlocation) wurde über `RegisterHotKey` registriert. Solange Star Citizen im Vordergrund war, löste Windows sie nicht aus, und alle Positionen landeten als Wegpunkt. Der Rekorder erkennt die Kombination jetzt über einen Tastaturhook, der nur auf sie achtet. Das F der Kombination bekommt das Spiel nicht mehr, sonst öffnete Alt+F das Kreismenü statt des Chats; alle anderen Tasten gehen unverändert weiter. Aktualisieren mit `Aktualisieren.bat`.
+
 ## [1.91.0] – 2026-12-28
 
 ### Neu

@@ -2,6 +2,11 @@
 
 All notable changes to this project. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), versions follow [SemVer](https://semver.org/). German version: [CHANGELOG.md](CHANGELOG.md).
 
+## [1.91.1] – 2026-12-28
+
+### Fixed
+- **Recorder 3.1.1: the find key did not arrive in the game.** Ctrl+Alt+Shift+F (e.g. as the first step of a Stream Deck key before /showlocation) was registered with `RegisterHotKey`. While Star Citizen was in front, Windows did not fire it, and every position became a waypoint. The recorder now notices the combination through a keyboard hook that only looks for it. The game no longer gets the combination's F, which opened the radial menu instead of the chat; every other key passes on unchanged. Update with `Aktualisieren.bat`.
+
 ## [1.91.0] – 2026-12-28
 
 ### Added
