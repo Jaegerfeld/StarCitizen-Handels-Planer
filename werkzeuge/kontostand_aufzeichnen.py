@@ -3,7 +3,7 @@
 # Repository:     https://github.com/Jaegerfeld/StarCitizen-Handels-Planer
 # KI-Unterstützung: Erstellt mit Unterstützung von Claude (Anthropic)
 # Erstellt:       29.11.2026
-# Geändert:       24.12.2026 (Rekorder 3.1.0: Positionen aus /showlocation für die Rohstoffkarte Nyx I)
+# Geändert:       28.12.2026 (Rekorder 3.1.1: Hinweistext Fund-Taste)
 # Lizenz:         BSD-3-Clause (siehe LICENSE)
 #
 # Fachliche Funktion:
@@ -691,10 +691,10 @@ def start_positions(target: Path) -> None:
     key = key_name(key)
     print(say("Positionen →", "Positions →"), target.with_name(positionen.FILE_NAME))
     if mode == "taste" and st.get("taste") is False:
-        print(say(f"  Fund-Taste {key} nicht verfügbar (belegt oder ungültig) – alle Positionen kommen als Wegpunkt. "
-                  "Andere Taste in rekorder.json unter \"fund_taste\" eintragen.",
-                  f"  Find key {key} not available (taken or invalid) – every position becomes a waypoint. "
-                  "Put another key into rekorder.json as \"fund_taste\"."))
+        print(say(f"  Fund-Taste {key} nicht verfügbar (ungültig, oder Windows lässt den Tastaturhook nicht zu) – "
+                  "alle Positionen kommen als Wegpunkt. Andere Taste in rekorder.json unter \"fund_taste\" eintragen.",
+                  f"  Find key {key} not available (invalid, or Windows refuses the keyboard hook) – "
+                  "every position becomes a waypoint. Put another key into rekorder.json as \"fund_taste\"."))
     elif mode == "taste":
         print(say(f"  Fund-Taste: {key}, dann /showlocation (höchstens {positionen.FUND_FENSTER:.0f} s später)",
                   f"  Find key: {key}, then /showlocation (at most {positionen.FUND_FENSTER:.0f} s later)"))

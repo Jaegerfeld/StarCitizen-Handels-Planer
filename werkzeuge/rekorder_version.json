@@ -1,9 +1,9 @@
 {
-  "version": "3.1.0",
+  "version": "3.1.1",
   "noetig_ab": "3.0.0",
-  "stand": "841038ac77c6051f",
+  "stand": "d70744657701e641",
   "neu": {
-    "de": "Neu und freiwillig: Positionen aus /showlocation für die Rohstoffkarte Nyx I. Der Rekorder fragt einmal, ob er den Text von /showlocation aus der Zwischenablage lesen darf (sonst nichts), rechnet auf Breite/Länge um und legt positionen_nyx1.json neben kontostand.jsonl. Mit der Fund-Taste (Strg+Alt+Umschalt+F kurz vor /showlocation) wird eine Position zum Fund, sonst zum Wegpunkt. Ändern mit Positionen_erfassen.bat.",
-    "en": "New and optional: positions from /showlocation for the Nyx I resource map. The recorder asks once whether it may read the /showlocation text from the clipboard (nothing else), converts it to latitude/longitude and puts positionen_nyx1.json next to kontostand.jsonl. With the find key (Ctrl+Alt+Shift+F shortly before /showlocation) a position becomes a find, otherwise a waypoint. Change it with Capture_positions.bat."
+    "de": "Fehlerbehebung: Die Fund-Taste (Strg+Alt+Umschalt+F vor /showlocation) kam nicht an, solange Star Citizen im Vordergrund war – alle Positionen landeten als Wegpunkt. Der Rekorder erkennt die Taste jetzt über einen Tastaturhook, der nur auf diese Kombination achtet und jede Taste unverändert weitergibt. Positionen aus /showlocation sind freiwillig (Positionen_erfassen.bat).",
+    "en": "Fix: the find key (Ctrl+Alt+Shift+F before /showlocation) did not arrive while Star Citizen was in front – every position became a waypoint. The recorder now notices the key through a keyboard hook that only looks for this combination and passes every key on unchanged. Positions from /showlocation are optional (Capture_positions.bat)."
   }
 }

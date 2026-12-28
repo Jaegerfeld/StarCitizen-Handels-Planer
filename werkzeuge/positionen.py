@@ -3,6 +3,7 @@
 # Repository:     https://github.com/Jaegerfeld/StarCitizen-Handels-Planer
 # KI-Unterstützung: Erstellt mit Unterstützung von Claude (Anthropic)
 # Erstellt:       24.12.2026
+# Geändert:       28.12.2026 (3.1.1: Fund-Taste über Tastaturhook, RegisterHotKey kam im Spiel nicht an)
 # Lizenz:         BSD-3-Clause (siehe LICENSE)
 #
 # Fachliche Funktion:
@@ -20,6 +21,12 @@
 #   Fund-Taste kam (Vorgabe Strg+Alt+Umschalt+F, z. B. als erster Schritt einer
 #   Stream-Deck-Taste vor /showlocation); alle anderen als „weg“. Die Karte zeigt
 #   Wegpunkte nur auf Wunsch. Einstellung „alle“: jede Position ist ein Fund.
+#
+#   Fund-Taste (ab 3.1.1): über einen Low-Level-Tastaturhook (WH_KEYBOARD_LL),
+#   der nur prüft, ob die Kombination gedrückt wurde, und jede Taste
+#   unverändert weitergibt. RegisterHotKey (3.1.0) kam nicht an, solange Star
+#   Citizen im Vordergrund war (Messung 28.12.2026, fund_diagnose.py: Hook sieht
+#   die Tasten, Hotkey nicht). Der Hook merkt sich keine anderen Tasten.
 #
 #   Umrechnung (Messreihe 24.12.2026, Konzept_Fundmeldungen §11): Mitte von
 #   Nyx I in Systemkoordinaten, Radius 1 000 km, z = Drehachse; Länge aus der
@@ -65,6 +72,8 @@ MODI = ("aus", "taste", "alle")
 STANDARD_TASTE = "Strg+Alt+Umschalt+F"
 _MOD = {"strg": 2, "ctrl": 2, "alt": 1, "umschalt": 4, "shift": 4, "win": 8}
 MOD_NOREPEAT = 0x4000
+#: Virtual keys of the modifiers (generic, left, right) per modifier bit of _MOD.
+_MOD_VK = {2: (0x11, 0xA2, 0xA3), 1: (0x12, 0xA4, 0xA5), 4: (0x10, 0xA0, 0xA1), 8: (0x5B, 0x5C)}
 WM_HOTKEY = 0x0312
 #: Language of the window messages (set by starten).
 SPRACHE = "de"
@@ -106,6 +115,27 @@ def taste_lesen(text: str) -> tuple[int, int] | None:
         else:
             return None
     return (mods, key) if key is not None and mods else None
+
+
+class Kombi:
+    """Tells from single key events whether a key combination such as Strg+Alt+Umschalt+F was pressed."""
+
+    def __init__(self, mods: int, vk: int):
+        self.mods, self.vk = mods, vk
+        self.unten: set[int] = set()
+
+    def ereignis(self, vk: int, runter: bool) -> bool:
+        """Feed one key event; True when the main key goes down with exactly the wanted modifiers held."""
+        if vk != self.vk:
+            (self.unten.add if runter else self.unten.discard)(vk)
+            return False
+        if not runter:
+            return False
+        held = 0
+        for bit, vks in _MOD_VK.items():
+            if self.unten & set(vks):
+                held |= bit
+        return held == self.mods
 
 
 def schreiben(datei: Path, lage: dict, art: str, uhr: float) -> bool:
@@ -196,13 +226,35 @@ def _clipboard_text() -> str:
 def _laufen(erf: Erfassung, taste: tuple[int, int] | None, bereit: threading.Event, status: dict) -> None:
     import ctypes
     from ctypes import wintypes
-    u = ctypes.windll.user32
+    u = ctypes.WinDLL("user32", use_last_error=True)
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    hookproc = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
+    u.SetWindowsHookExW.argtypes = [ctypes.c_int, hookproc, wintypes.HINSTANCE, wintypes.DWORD]
+    u.SetWindowsHookExW.restype = wintypes.HHOOK
+    u.CallNextHookEx.argtypes = [wintypes.HHOOK, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM]
+    u.CallNextHookEx.restype = ctypes.c_ssize_t
+    u.MsgWaitForMultipleObjects.argtypes = [wintypes.DWORD, ctypes.c_void_p, wintypes.BOOL, wintypes.DWORD, wintypes.DWORD]
+    k.GetModuleHandleW.restype = wintypes.HMODULE
+    proc = None
     if taste is not None:
-        status["taste"] = bool(u.RegisterHotKey(None, 1, taste[0] | MOD_NOREPEAT, taste[1]))
+        kombi = Kombi(*taste)
+
+        # Runs for every key in the system: decide quickly, keep nothing, pass every key on unchanged.
+        def haken(code, w, l):
+            if code == 0:
+                vk = ctypes.cast(l, ctypes.POINTER(wintypes.DWORD))[0]
+                if kombi.ereignis(vk, w in (0x100, 0x104)):  # WM_KEYDOWN, WM_SYSKEYDOWN
+                    erf.taste()
+            return u.CallNextHookEx(None, code, w, l)
+
+        proc = hookproc(haken)
+        status["taste"] = bool(u.SetWindowsHookExW(13, proc, k.GetModuleHandleW(None), 0))  # WH_KEYBOARD_LL
     bereit.set()
     msg = wintypes.MSG()
     seq = u.GetClipboardSequenceNumber()
     while True:
+        # Wake at once for input, so the hook never holds up the keyboard; otherwise every 0.1 s for the clipboard.
+        u.MsgWaitForMultipleObjects(0, None, False, 100, 0x04FF)  # QS_ALLINPUT
         while u.PeekMessageW(ctypes.byref(msg), None, 0, 0, 1):  # PM_REMOVE
             if msg.message == WM_HOTKEY:
                 erf.taste()
@@ -214,7 +266,6 @@ def _laufen(erf: Erfassung, taste: tuple[int, int] | None, bereit: threading.Eve
                 erf.text(_clipboard_text())
             except OSError:
                 pass
-        time.sleep(0.1)
 
 
 def starten(datei: Path, modus: str, taste_text: str = STANDARD_TASTE, melden=print, sprache: str = "de") -> dict:
