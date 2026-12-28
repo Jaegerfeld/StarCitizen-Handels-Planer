@@ -28,18 +28,18 @@ Mit der Taste **FUND** markierst du auf Nyx I einen Rohstoff-Fund mit einem Tast
 
 ## Weg 2: Taste von Hand anlegen (jedes Gerät)
 
-1. In der Stream-Deck-Software aus **System** die Aktion **Multi-Aktion** auf ein freies Feld ziehen.
-2. In die Multi-Aktion nacheinander einfügen:
+1. In der Stream-Deck-Software die Aktion **Multi-Aktion** (Gruppe „Multi-Aktion“) auf ein freies Feld ziehen.
+2. In die Multi-Aktion nacheinander einfügen (Hotkey und Text stehen in der Gruppe „System“, Verzögerung bietet die Multi-Aktion selbst an):
 
 | Nr. | Aktion | Einstellung |
 |---|---|---|
-| 1 | System → **Tastenkombination** | Strg+Alt+Umschalt+F |
-| 2 | Multi-Aktion → **Verzögerung** | 200 ms |
-| 3 | System → **Tastenkombination** | Enter |
-| 4 | Multi-Aktion → **Verzögerung** | 1000 ms |
-| 5 | System → **Text** | `/showlocation` (ohne „Enter senden“) |
-| 6 | Multi-Aktion → **Verzögerung** | 300 ms |
-| 7 | System → **Tastenkombination** | Enter |
+| 1 | **Hotkey** | Strg+Alt+Umschalt+F |
+| 2 | **Verzögerung** | 200 ms |
+| 3 | **Hotkey** | Enter (Haupttastatur) |
+| 4 | **Verzögerung** | 1000 ms |
+| 5 | **Text** | `/showlocation`, ohne Enter danach |
+| 6 | **Verzögerung** | 300 ms |
+| 7 | **Hotkey** | Enter (Haupttastatur) |
 
 3. Als Symbol `FUND_Taste.png` aus diesem Ordner wählen (Klick auf das Bild der Taste → **Vom Datenträger auswählen**).
 
@@ -52,9 +52,11 @@ Mit der Taste **FUND** markierst du auf Nyx I einen Rohstoff-Fund mit einem Tast
 
 ## Wenn etwas nicht klappt
 
-- **Kreismenü statt Chat:** Rekorder läuft nicht oder ist älter als 3.1.1. Dann bekommt das Spiel Alt+F zu sehen. Rekorder mit `Aktualisieren.bat` auf den neuesten Stand bringen und starten.
-- **Im Rekorder steht „Wegpunkt“ statt „Fund“:** Positionen stehen auf „alle“ oder „aus“, oder die Fund-Taste ist anders eingestellt. `Positionen_erfassen.bat` starten und `t` antworten.
+- **Kreismenü statt Chat:** Das Spiel bekommt Alt+F zu sehen. Das passiert, wenn der Rekorder nicht läuft, älter als 3.1.1 ist oder die Positionen nicht auf `t` (Fund-Taste) stehen; nur dann hält der Rekorder das F zurück. Rekorder mit `Aktualisieren.bat` auf den neuesten Stand bringen, `Positionen_erfassen.bat` starten, `t` antworten, Rekorder starten.
+- **Im Rekorder steht „Wegpunkt“ statt „Fund“:** Der Rekorder hat die Kombination nicht gesehen oder zu früh. Prüfen: In `rekorder.json` steht unter `fund_taste` eine andere Kombination; Star Citizen läuft als Administrator; zwischen Kombination und `/showlocation` lagen mehr als 10 Sekunden.
 - **Chat öffnet sich nicht:** Die Verzögerungen etwas verlängern (z. B. Schritt 4 auf 1500 ms).
 - **Import geht nicht:** Stream-Deck-Software aktualisieren oder Weg 2 nehmen.
+
+**Rekorder schon installiert?** `Aktualisieren.bat` holt nur die Programmdateien, nicht diesen Ordner. Hol dir den Ordner `StreamDeck` dann aus dem aktuellen Paket: [SC_Kontostand_Rekorder.zip](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/SC_Kontostand_Rekorder.zip).
 
 Die Taste enthält nur Bordmittel der Stream-Deck-Software (kein Plugin) und keine Daten von dir.

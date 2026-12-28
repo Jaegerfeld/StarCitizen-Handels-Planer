@@ -28,18 +28,18 @@ With the key **FUND** you mark a resource find on Nyx I with one press. The key 
 
 ## Way 2: build the key by hand (any device)
 
-1. In the Stream Deck software drag **Multi Action** from **System** onto a free key.
-2. Add these steps in this order:
+1. In the Stream Deck software drag the action **Multi Action** (group "Multi Action") onto a free key.
+2. Add these steps in this order (Hotkey and Text are in the group "System"; the Multi Action offers Delay itself):
 
 | No. | Action | Setting |
 |---|---|---|
-| 1 | System → **Hotkey** | Ctrl+Alt+Shift+F |
-| 2 | Multi Action → **Delay** | 200 ms |
-| 3 | System → **Hotkey** | Enter |
-| 4 | Multi Action → **Delay** | 1000 ms |
-| 5 | System → **Text** | `/showlocation` (without "send Enter") |
-| 6 | Multi Action → **Delay** | 300 ms |
-| 7 | System → **Hotkey** | Enter |
+| 1 | **Hotkey** | Ctrl+Alt+Shift+F |
+| 2 | **Delay** | 200 ms |
+| 3 | **Hotkey** | Enter (main keyboard) |
+| 4 | **Delay** | 1000 ms |
+| 5 | **Text** | `/showlocation`, no Enter after it |
+| 6 | **Delay** | 300 ms |
+| 7 | **Hotkey** | Enter (main keyboard) |
 
 3. Choose `FUND_Taste.png` from this folder as the icon (click the key's picture → **Select from file**).
 
@@ -52,9 +52,11 @@ With the key **FUND** you mark a resource find on Nyx I with one press. The key 
 
 ## If something does not work
 
-- **Radial menu instead of the chat:** the recorder is not running or older than 3.1.1, so the game sees Alt+F. Update the recorder with `Update.bat` and start it.
-- **The recorder says "Waypoint" instead of "Find":** positions are set to "all" or "off", or the find key is set differently. Run `Capture_positions.bat` and answer `k`.
+- **Radial menu instead of the chat:** the game sees Alt+F. That happens when the recorder is not running, is older than 3.1.1, or positions are not set to `k` (find key); only then does the recorder hold back the F. Update the recorder with `Update.bat`, run `Capture_positions.bat`, answer `k`, start the recorder.
+- **The recorder says "Waypoint" instead of "Find":** the recorder did not see the combination, or saw it too early. Check: `rekorder.json` has another combination under `fund_taste`; Star Citizen runs as administrator; more than 10 seconds passed between the combination and `/showlocation`.
 - **The chat does not open:** make the delays a little longer (e.g. step 4 to 1500 ms).
 - **Import fails:** update the Stream Deck software or use way 2.
+
+**Recorder already installed?** `Update.bat` fetches only the program files, not this folder. Get the `StreamDeck` folder from the current package: [SC_Balance_Recorder.zip](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/SC_Balance_Recorder.zip).
 
 The key uses only built-in Stream Deck actions (no plugin) and contains no data of yours.

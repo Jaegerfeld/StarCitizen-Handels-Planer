@@ -17,7 +17,9 @@
 #
 #   Die Schritte sind Roberts erprobter Taste (Stream Deck + XL, 24.12.2026)
 #   nachgebaut; Geräte-Seriennummern und eigene Kennungen sind nicht enthalten.
-#   Format: Profil-Fassung 3.0 wie im Ordner ProfilesV3 des Stream Deck.
+#   Format: Profil-Paket Fassung 3.0 wie die Profile, die Elgato selbst
+#   mitliefert (StreamDeck/DefaultProfiles, Plugin-Profile ab 7.3):
+#   package.json + Profiles/<UUID>.sdProfile/…
 #
 #   Aufruf:  python werkzeuge/streamdeck_fund.py   (schreibt werkzeuge/streamdeck/)
 # =============================================================================
@@ -48,6 +50,11 @@ MODELLE = {
 #: Models with dials (Encoder controller) or an info bar (Neo controller).
 ENCODER = {"20GBD9901", "20GBX9901"}
 NEO = {"20GBJ9901"}
+#: package.json: app version the package claims to come from (as in Elgato's own packages from 7.3 on;
+#: tested here with Stream Deck 8.0) and the built-in plugins the key uses.
+APP_VERSION = "7.3.0.22513"
+PLUGINS = ["com.elgato.streamdeck.multiactions", "com.elgato.streamdeck.system.hotkey",
+           "com.elgato.streamdeck.system.text"]
 #: Fixed namespace, so every build gives the same ids (reproducible files).
 NS = uuid.UUID("6f1d3c52-9a7e-4b0e-8f61-2b4f0c9a1d11")
 
@@ -107,19 +114,32 @@ def profil(modell: str) -> bytes:
         return c
 
     manifest = {"Device": {"Model": modell, "UUID": ""}, "Name": NAME,
-                "Pages": {"Current": seite, "Default": start, "Pages": [seite]}, "Version": "3.0"}
+                "Pages": {"Current": "00000000-0000-0000-0000-000000000000", "Default": start, "Pages": [seite]},
+                "Version": "3.0"}
     seite_m = {"Controllers": ctrl({"0,0": taste(modell, bild)}), "Icon": "", "Name": "FUND"}
     start_m = {"Controllers": ctrl(None), "Icon": "", "Name": ""}
+    paket = {"AppVersion": APP_VERSION, "DeviceModel": modell, "DeviceSettings": None, "FormatVersion": 1,
+             "OSType": "Windows", "OSVersion": "10.0.26200", "RequiredPlugins": PLUGINS}
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        def put(name: str, data: bytes) -> None:
+        def put(name: str, data: bytes | None = None) -> None:
             info = zipfile.ZipInfo(name, date_time=(2026, 12, 28, 0, 0, 0))
+            if data is None:  # folder entry, as in the packages Stream Deck writes
+                z.writestr(info, b"")
+                return
             info.compress_type = zipfile.ZIP_DEFLATED
             z.writestr(info, data)
-        put(f"{root}/manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2).encode())
-        put(f"{root}/Profiles/{seite.upper()}/manifest.json", json.dumps(seite_m, ensure_ascii=False, indent=2).encode())
-        put(f"{root}/Profiles/{seite.upper()}/{bild}", ICON.read_bytes())
-        put(f"{root}/Profiles/{start.upper()}/manifest.json", json.dumps(start_m, ensure_ascii=False, indent=2).encode())
+        dump = lambda d: json.dumps(d, ensure_ascii=False, indent=2).encode()  # noqa: E731
+        put("package.json", dump(paket))
+        put("Profiles/")
+        put(f"Profiles/{root}/")
+        put(f"Profiles/{root}/manifest.json", dump(manifest))
+        put(f"Profiles/{root}/Profiles/")
+        for pg, m in ((start, start_m), (seite, seite_m)):
+            put(f"Profiles/{root}/Profiles/{pg.upper()}/")
+            put(f"Profiles/{root}/Profiles/{pg.upper()}/Images/")
+            put(f"Profiles/{root}/Profiles/{pg.upper()}/manifest.json", dump(m))
+        put(f"Profiles/{root}/Profiles/{seite.upper()}/{bild}", ICON.read_bytes())
     return buf.getvalue()
 
 
