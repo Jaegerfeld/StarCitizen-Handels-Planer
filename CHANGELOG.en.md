@@ -6,6 +6,7 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ### Added
 - **Server events for the SC Cockpit's automatic backup.** The **Sessions** tab now also finds in the Game.log when you leave a server (back to the main menu) and when you close the game, next to the join. Nothing visible changes here; the SC Cockpit uses the events to load the latest backup when you join and to back up when a session ends.
+
 ## [1.90.1] – 2026-12-28
 
 ### Changed
