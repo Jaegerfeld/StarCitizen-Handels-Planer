@@ -6,6 +6,10 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ### Added
 - **Server events for the SC Cockpit's automatic backup.** The **Sessions** tab now also finds in the Game.log when you leave a server (back to the main menu) and when you close the game, next to the join. Nothing visible changes here; the SC Cockpit uses the events to load the latest backup when you join and to back up when a session ends.
+## [1.90.1] – 2026-12-28
+
+### Changed
+- **Six more shard names under 5.0** from Robert's login screenshots (23–28 Dec), the table now knows 62 shards. `pub_apse2a_13459838_020` is `organized_geocentric` (seen so three times, once otherwise).
 
 ## [1.90.0] – 2026-12-24
 

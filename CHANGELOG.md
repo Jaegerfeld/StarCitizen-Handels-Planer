@@ -6,6 +6,10 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 
 ### Neu
 - **Server-Ereignisse für die automatische Sicherung des SC Cockpits.** Der Reiter **Sitzungen** erkennt im Game.log jetzt auch, wann du einen Server verlässt (zurück ins Hauptmenü) und wann du das Spiel beendest, neben dem Beitritt. Für dich sichtbar ändert sich hier nichts; das SC Cockpit nutzt die Ereignisse, um beim Beitritt die letzte Sicherung zu laden und am Sitzungsende zu sichern.
+## [1.90.1] – 2026-12-28
+
+### Geändert
+- **Sechs weitere Shard-Namen unter 5.0** aus Roberts Login-Screenshots (23.–28.12.), die Tabelle kennt jetzt 62 Shards. `pub_apse2a_13459838_020` heißt `organized_geocentric` (dreimal so gesehen, einmal anders).
 
 ## [1.90.0] – 2026-12-24
 
