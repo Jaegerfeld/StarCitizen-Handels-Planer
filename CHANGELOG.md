@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.92.0] – 2026-12-28
+
+### Neu
+- **Stream-Deck-Taste FUND zum Herunterladen.** Im Rekorder-Paket liegt jetzt der Ordner `StreamDeck`: je ein importierbares Profil „SC Nyx I – FUND“ für Stream Deck MK.2, XL, +, + XL, Mini, Neo, Mobile und das virtuelle Stream Deck, das Symbol und eine Anleitung (DE/EN) mit Import und Nachbau von Hand. Die Taste sendet die Fund-Taste und `/showlocation`, der Rekorder (ab 3.1.1) speichert die Position als Fund. Gebaut von `werkzeuge/streamdeck_fund.py`.
+
 ## [1.91.1] – 2026-12-28
 
 ### Behoben

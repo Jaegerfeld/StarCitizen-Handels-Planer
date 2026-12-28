@@ -2,6 +2,11 @@
 
 All notable changes to this project. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), versions follow [SemVer](https://semver.org/). German version: [CHANGELOG.md](CHANGELOG.md).
 
+## [1.92.0] – 2026-12-28
+
+### Added
+- **Stream Deck key FUND to download.** The recorder package now has a `StreamDeck` folder: an importable profile "SC Nyx I – FUND" each for Stream Deck MK.2, XL, +, + XL, Mini, Neo, Mobile and the virtual Stream Deck, the icon and a guide (DE/EN) for importing or building the key by hand. The key sends the find key and `/showlocation`; the recorder (3.1.1 and later) saves the position as a find. Built by `werkzeuge/streamdeck_fund.py`.
+
 ## [1.91.1] – 2026-12-28
 
 ### Fixed
