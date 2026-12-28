@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.90.1] – 2026-12-28
+
+### Geändert
+- **Sechs weitere Shard-Namen unter 5.0** aus Roberts Login-Screenshots (23.–28.12.), die Tabelle kennt jetzt 62 Shards. `pub_apse2a_13459838_020` heißt `organized_geocentric` (dreimal so gesehen, einmal anders).
+
 ## [1.90.0] – 2026-12-24
 
 ### Neu

@@ -2,6 +2,11 @@
 
 All notable changes to this project. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), versions follow [SemVer](https://semver.org/). German version: [CHANGELOG.md](CHANGELOG.md).
 
+## [1.90.1] – 2026-12-28
+
+### Changed
+- **Six more shard names under 5.0** from Robert's login screenshots (23–28 Dec), the table now knows 62 shards. `pub_apse2a_13459838_020` is `organized_geocentric` (seen so three times, once otherwise).
+
 ## [1.90.0] – 2026-12-24
 
 ### Added
