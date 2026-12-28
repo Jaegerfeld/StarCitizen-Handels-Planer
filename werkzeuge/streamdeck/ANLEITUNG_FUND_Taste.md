@@ -10,18 +10,18 @@ Mit der Taste **FUND** markierst du auf Nyx I einen Rohstoff-Fund mit einem Tast
 
 ## Weg 1: Profil importieren (am schnellsten)
 
-1. Nimm die Datei für dein Gerät:
+1. Lade die Datei für dein Gerät herunter (Klick auf den Link; die Datei landet in deinem Download-Ordner). Hast du das Rekorder-Zip, liegen dieselben Dateien dort im Ordner `StreamDeck`:
 
-| Gerät | Datei |
+| Gerät | Herunterladen |
 |---|---|
-| Stream Deck MK.2 (15 Tasten) | `SC_FUND_Stream_Deck_MK2.streamDeckProfile` |
-| Stream Deck XL (32 Tasten) | `SC_FUND_Stream_Deck_XL.streamDeckProfile` |
-| Stream Deck + (8 Tasten, 4 Drehregler) | `SC_FUND_Stream_Deck_Plus.streamDeckProfile` |
-| Stream Deck + XL | `SC_FUND_Stream_Deck_Plus_XL.streamDeckProfile` |
-| Stream Deck Mini | `SC_FUND_Stream_Deck_Mini.streamDeckProfile` |
-| Stream Deck Neo | `SC_FUND_Stream_Deck_Neo.streamDeckProfile` |
-| Stream Deck Mobile | `SC_FUND_Stream_Deck_Mobile.streamDeckProfile` |
-| Virtuelles Stream Deck | `SC_FUND_Stream_Deck_Virtual.streamDeckProfile` |
+| Stream Deck MK.2 (15 Tasten) | [SC_FUND_Stream_Deck_MK2.streamDeckProfile](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/streamdeck/SC_FUND_Stream_Deck_MK2.streamDeckProfile) |
+| Stream Deck XL (32 Tasten) | [SC_FUND_Stream_Deck_XL.streamDeckProfile](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/streamdeck/SC_FUND_Stream_Deck_XL.streamDeckProfile) |
+| Stream Deck + (8 Tasten, 4 Drehregler) | [SC_FUND_Stream_Deck_Plus.streamDeckProfile](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/streamdeck/SC_FUND_Stream_Deck_Plus.streamDeckProfile) |
+| Stream Deck + XL | [SC_FUND_Stream_Deck_Plus_XL.streamDeckProfile](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/streamdeck/SC_FUND_Stream_Deck_Plus_XL.streamDeckProfile) |
+| Stream Deck Mini | [SC_FUND_Stream_Deck_Mini.streamDeckProfile](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/streamdeck/SC_FUND_Stream_Deck_Mini.streamDeckProfile) |
+| Stream Deck Neo | [SC_FUND_Stream_Deck_Neo.streamDeckProfile](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/streamdeck/SC_FUND_Stream_Deck_Neo.streamDeckProfile) |
+| Stream Deck Mobile | [SC_FUND_Stream_Deck_Mobile.streamDeckProfile](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/streamdeck/SC_FUND_Stream_Deck_Mobile.streamDeckProfile) |
+| Virtuelles Stream Deck | [SC_FUND_Stream_Deck_Virtual.streamDeckProfile](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/streamdeck/SC_FUND_Stream_Deck_Virtual.streamDeckProfile) |
 
 2. Doppelklick auf die Datei. Die Stream-Deck-Software fragt, ob sie das Profil **„SC Nyx I – FUND“** importieren soll → **Importieren**.
 3. Das Profil hat eine Seite mit der Taste FUND oben links. Willst du die Taste lieber in deinem eigenen Profil haben: Profil „SC Nyx I – FUND“ öffnen, Taste mit **Strg+C** kopieren, in dein Profil wechseln, freies Feld anklicken, **Strg+V**. Danach kannst du das Profil „SC Nyx I – FUND“ wieder löschen.
@@ -41,7 +41,7 @@ Mit der Taste **FUND** markierst du auf Nyx I einen Rohstoff-Fund mit einem Tast
 | 6 | **Verzögerung** | 300 ms |
 | 7 | **Hotkey** | Enter (Haupttastatur) |
 
-3. Als Symbol `FUND_Taste.png` aus diesem Ordner wählen (Klick auf das Bild der Taste → **Vom Datenträger auswählen**).
+3. Als Symbol [FUND_Taste.png](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/streamdeck/FUND_Taste.png) wählen (herunterladen, dann Klick auf das Bild der Taste → **Vom Datenträger auswählen**).
 
 ## Ausprobieren
 

@@ -10,18 +10,18 @@ With the key **FUND** you mark a resource find on Nyx I with one press. The key 
 
 ## Way 1: import a profile (quickest)
 
-1. Take the file for your device:
+1. Download the file for your device (click the link; the file goes to your downloads folder). If you have the recorder zip, the same files are in its `StreamDeck` folder:
 
-| Device | File |
+| Device | Download |
 |---|---|
-| Stream Deck MK.2 (15 keys) | `SC_FUND_Stream_Deck_MK2.streamDeckProfile` |
-| Stream Deck XL (32 keys) | `SC_FUND_Stream_Deck_XL.streamDeckProfile` |
-| Stream Deck + (8 keys, 4 dials) | `SC_FUND_Stream_Deck_Plus.streamDeckProfile` |
-| Stream Deck + XL | `SC_FUND_Stream_Deck_Plus_XL.streamDeckProfile` |
-| Stream Deck Mini | `SC_FUND_Stream_Deck_Mini.streamDeckProfile` |
-| Stream Deck Neo | `SC_FUND_Stream_Deck_Neo.streamDeckProfile` |
-| Stream Deck Mobile | `SC_FUND_Stream_Deck_Mobile.streamDeckProfile` |
-| Virtual Stream Deck | `SC_FUND_Stream_Deck_Virtual.streamDeckProfile` |
+| Stream Deck MK.2 (15 keys) | [SC_FUND_Stream_Deck_MK2.streamDeckProfile](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/streamdeck/SC_FUND_Stream_Deck_MK2.streamDeckProfile) |
+| Stream Deck XL (32 keys) | [SC_FUND_Stream_Deck_XL.streamDeckProfile](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/streamdeck/SC_FUND_Stream_Deck_XL.streamDeckProfile) |
+| Stream Deck + (8 keys, 4 dials) | [SC_FUND_Stream_Deck_Plus.streamDeckProfile](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/streamdeck/SC_FUND_Stream_Deck_Plus.streamDeckProfile) |
+| Stream Deck + XL | [SC_FUND_Stream_Deck_Plus_XL.streamDeckProfile](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/streamdeck/SC_FUND_Stream_Deck_Plus_XL.streamDeckProfile) |
+| Stream Deck Mini | [SC_FUND_Stream_Deck_Mini.streamDeckProfile](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/streamdeck/SC_FUND_Stream_Deck_Mini.streamDeckProfile) |
+| Stream Deck Neo | [SC_FUND_Stream_Deck_Neo.streamDeckProfile](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/streamdeck/SC_FUND_Stream_Deck_Neo.streamDeckProfile) |
+| Stream Deck Mobile | [SC_FUND_Stream_Deck_Mobile.streamDeckProfile](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/streamdeck/SC_FUND_Stream_Deck_Mobile.streamDeckProfile) |
+| Virtual Stream Deck | [SC_FUND_Stream_Deck_Virtual.streamDeckProfile](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/streamdeck/SC_FUND_Stream_Deck_Virtual.streamDeckProfile) |
 
 2. Double-click the file. The Stream Deck software asks whether to import the profile **"SC Nyx I – FUND"** → **Import**.
 3. The profile has one page with the key FUND top left. To have the key in your own profile: open "SC Nyx I – FUND", copy the key with **Ctrl+C**, switch to your profile, click a free key, **Ctrl+V**. Then you can delete the profile "SC Nyx I – FUND".
@@ -41,7 +41,7 @@ With the key **FUND** you mark a resource find on Nyx I with one press. The key 
 | 6 | **Delay** | 300 ms |
 | 7 | **Hotkey** | Enter (main keyboard) |
 
-3. Choose `FUND_Taste.png` from this folder as the icon (click the key's picture → **Select from file**).
+3. Choose [FUND_Taste.png](https://jaegerfeld.github.io/StarCitizen-Handels-Planer/streamdeck/FUND_Taste.png) as the icon (download it, then click the key's picture → **Select from file**).
 
 ## Try it
 

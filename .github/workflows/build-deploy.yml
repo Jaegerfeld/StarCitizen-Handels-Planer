@@ -41,6 +41,9 @@ jobs:
           cp data.json SC_Waren_Top_Handelsrouten.md SC_Waren_Handelsuebersicht.xlsx gegenstaende_katalog.js _site/
           # Download-Pakete der Kontostand-Aufzeichnung, deutsch und englisch (verlinkt im Reiter Sitzungen, auch im Cockpit).
           python werkzeuge/rekorder_paket.py _site
+          # Stream-Deck-Taste FUND einzeln zum Herunterladen (Anleitung werkzeuge/streamdeck/, Rohstoffkarte Nyx I).
+          mkdir -p _site/streamdeck
+          cp werkzeuge/streamdeck/*.streamDeckProfile werkzeuge/streamdeck/FUND_Taste.png _site/streamdeck/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
