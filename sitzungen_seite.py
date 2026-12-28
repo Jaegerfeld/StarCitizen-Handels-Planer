@@ -3,7 +3,7 @@
 # Repository:     https://github.com/Jaegerfeld/StarCitizen-Handels-Planer
 # KI-Unterstützung: Erstellt mit Unterstützung von Claude (Anthropic)
 # Erstellt:       19.11.2026
-# Geändert:       13.12.2026
+# Geändert:       28.12.2026 (Server-Ereignisse join/leave/quit für die automatische Sicherung des Cockpits)
 # Lizenz:         BSD-3-Clause (siehe LICENSE)
 #
 # Fachliche Funktion:
@@ -204,7 +204,13 @@ let KF2=null, SIG='', KMOD=0, LASTREAD='';
 
 /* ---------- parsing ---------- */
 // One session per log file: start, end, how it ended, server joins, last place, ship, jurisdiction.
-const RE={join:/^<([^>]+)> \[Notice\] <Join PU> address\[([^\]]*)\] port\[(\d+)\] shard\[([^\]]*)\]/gm,
+const RE={
+  // Leaving a server (since 1.91.0, for the cockpit's automatic backup): the game drops the channel with the
+  // game rules of the universe (SC_Default) and goes back to the main menu. The same line with SC_Frontend
+  // comes at every join (leaving the menu) and does not count. The game writes it twice (Replicant, GameClient).
+  leave:/^<([^>]+)> \[Notice\] <Channel Disconnected> [^\n]*?gamerules="SC_Default"/gm,
+  quit:/^<([^>]+)> \[Notice\] <SystemQuit>/gm,
+  join:/^<([^>]+)> \[Notice\] <Join PU> address\[([^\]]*)\] port\[(\d+)\] shard\[([^\]]*)\]/gm,
   loc:/^<([^>]+)> .*?<RequestLocationInventory> Player\[[^\]]*\] requested inventory for Location\[([^\]]+)\]/gm,
   ship:/^<([^>]+)> .*?<Local Route Guard[^>]*>.*?\| ([A-Z]{3,5}_[A-Za-z0-9_]+?)_\d{9,}\[/gm,
   jur:/^<([^>]+)> .*?notification "(?:Rechtsgebiet von ([^:"]+?) betreten|Entered ([^:"]+?) Jurisdiction)/gm,
@@ -236,7 +242,15 @@ function parse(text,name){
   const last=a=>a.length?a[a.length-1]:null, lo=last(locs), sh=last(ships), ju=last(jurs);
   return {name,start:ts[0]?.[1]||'',end:tail.length?tail[tail.length-1][1]:'',ended:crash?'crash':normal?'ok':'open',joins,
     loc:lo?{t:lo[1],raw:lo[2]}:null, ship:sh?{t:sh[1],raw:sh[2]}:null, jur:ju?{t:ju[1],n:ju[2]||ju[3]}:null, mis:missions(text), lost:losses(text), tr:trades(text,locs), it:itemEvents(text,locs),
-    lp:logPlaces(locs,all(RE.grid,text))};}
+    lp:logPlaces(locs,all(RE.grid,text)), srv:serverEvents(joins,text)};}
+// Server events in time order for the cockpit's automatic backup (since 1.91.0): join, leave (back to the menu),
+// quit (game closed). The doubled leave line counts once.
+function serverEvents(joins,text){
+  const ev=joins.map(j=>({t:j.t,k:'join'})), ms=s=>+new Date(s)||0;
+  let lastLeave=-1e15;
+  for(const m of all(RE.leave,text)){const x=ms(m[1]); if(x-lastLeave>5000) ev.push({t:m[1],k:'leave'}); lastLeave=x;}
+  for(const m of all(RE.quit,text)) ev.push({t:m[1],k:'quit'});
+  return ev.sort((a,b)=>ms(a.t)-ms(b.t));}
 // Places the master data cannot know (since 1.88.0): Starchitect planets make their bases at run time and give each
 // a name ("Shubin Center FTK-723"); the log writes it in brackets behind the internal name when the freight
 // elevator asks for the storage: Location[location_ht_a_extraction_xl_002_hub_core_low (Shubin Center FTK-723)].
