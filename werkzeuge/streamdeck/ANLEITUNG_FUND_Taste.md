@@ -5,7 +5,7 @@ Mit der Taste **FUND** markierst du auf Nyx I einen Rohstoff-Fund mit einem Tast
 ## Voraussetzungen
 
 - Kontostand-Rekorder **ab 3.1.1** mit eingeschalteten Positionen, Einstellung **Fund-Taste** (`Positionen_erfassen.bat`, Antwort `t`).
-- Stream-Deck-Software, aktuelle Fassung (Profile hier sind im Format der Stream-Deck-Software 6.8 und neuer).
+- Stream-Deck-Software in aktueller Fassung (die Profile haben das Profilformat 3.0 der heutigen Software; ältere Fassungen lesen es womöglich nicht, dann Weg 2).
 - Star Citizen **nicht** als Administrator starten, sonst sieht der Rekorder die Taste nicht.
 
 ## Weg 1: Profil importieren (am schnellsten)
@@ -48,7 +48,7 @@ Mit der Taste **FUND** markierst du auf Nyx I einen Rohstoff-Fund mit einem Tast
 1. Rekorder starten. Im Fenster steht: `Fund-Taste: Strg+Alt+Umschalt+F, dann /showlocation …`
 2. Im Spiel auf Nyx I **FUND** drücken. Der Chat öffnet sich, `/showlocation` wird gesendet.
 3. Im Rekorder-Fenster erscheint: `⌖ Fund Nyx I <Breite>° / <Länge>° <Höhe> m`.
-4. Auf der Rohstoffkarte (Guide oder SC Cockpit → Karte) erscheint der Fund unter „Deine Funde“.
+4. Die Rohstoffkarte Nyx I zeigt den Fund, sobald dort die Datei `positionen_nyx1.json` verbunden ist (liegt neben `kontostand.jsonl`).
 
 ## Wenn etwas nicht klappt
 

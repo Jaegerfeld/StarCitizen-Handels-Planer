@@ -5,7 +5,7 @@ With the key **FUND** you mark a resource find on Nyx I with one press. The key 
 ## What you need
 
 - Balance recorder **3.1.1 or later** with positions turned on, setting **find key** (`Capture_positions.bat`, answer `k`).
-- Stream Deck software, current version (the profiles here use the format of Stream Deck 6.8 and later).
+- Stream Deck software, current version (the profiles use the profile format 3.0 of today's software; older versions may not read it, then use way 2).
 - Do **not** run Star Citizen as administrator, or the recorder cannot see the key.
 
 ## Way 1: import a profile (quickest)
@@ -48,7 +48,7 @@ With the key **FUND** you mark a resource find on Nyx I with one press. The key 
 1. Start the recorder. The window says: `Find key: Ctrl+Alt+Shift+F, then /showlocation …`
 2. In the game on Nyx I press **FUND**. The chat opens and `/showlocation` is sent.
 3. The recorder window shows: `⌖ Find Nyx I <latitude>° / <longitude>° <height> m`.
-4. The resource map (guide or SC Cockpit → Map) shows the find under "Your finds".
+4. The Nyx I resource map shows the find once you connect the file `positionen_nyx1.json` there (it sits next to `kontostand.jsonl`).
 
 ## If something does not work
 
