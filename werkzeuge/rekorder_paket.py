@@ -46,6 +46,7 @@ FILES_DE = {
     "README.md": HERE / "README.md",
     "TELEMETRIE.md": ROOT / "TELEMETRIE.md",
     "LICENSE.txt": ROOT / "LICENSE",
+    "StreamDeck/ANLEITUNG_FUND_Taste.md": HERE / "streamdeck" / "ANLEITUNG_FUND_Taste.md",
 }
 FILES_EN = {
     "Set_up_telemetry.bat": HERE / "Set_up_telemetry.bat",
@@ -61,7 +62,12 @@ FILES_EN = {
     "README.md": HERE / "README_recorder.en.md",
     "TELEMETRY.md": ROOT / "TELEMETRY.md",
     "LICENSE.txt": ROOT / "LICENSE",
+    "StreamDeck/GUIDE_FIND_key.en.md": HERE / "streamdeck" / "GUIDE_FIND_key.en.md",
 }
+#: Stream Deck key FUND (streamdeck_fund.py): the same profiles and icon in both packages.
+for _f in sorted((HERE / "streamdeck").glob("*")):
+    if _f.suffix in (".streamDeckProfile", ".png"):
+        FILES_DE[f"StreamDeck/{_f.name}"] = FILES_EN[f"StreamDeck/{_f.name}"] = _f
 #: Zip name, folder in the zip, files, name of the project in VERSION.txt.
 PACKAGES = (
     ("SC_Kontostand_Rekorder.zip", "SC-Kontostand-Rekorder", FILES_DE, "Handels-Planer"),

@@ -30,12 +30,13 @@ At the first start the window asks once whether to start with Windows. Answer **
 | `Choose_folder.bat` | Picks and remembers another folder for the files. |
 | `Autostart.bat` | Turns starting with Windows on or off. |
 | `Capture_positions.bat` | Turns capturing `/showlocation` positions for the Nyx I resource map on or off. |
+| `StreamDeck/` | Stream Deck key FUND: profiles per device, icon, guide `GUIDE_FIND_key.en.md`. |
 | `Update.bat` | Replaces an installed recorder with the version in this folder. |
 | `kontostand_aufzeichnen.py`, `positionen.py`, `rekorder_aktualisieren.py` | The programs behind the start files. |
 
 **Positions for the Nyx I resource map (recorder 3.1.0 and later, optional):** at the first start the window asks once whether the recorder should capture positions from `/showlocation`. The game command `/showlocation` puts your position into the clipboard. The recorder reads the clipboard only when it changes and keeps only that text; it drops everything else. It converts it to latitude, longitude and height above Nyx I and writes `positionen_nyx1.json` next to `kontostand.jsonl`. The [Nyx I resource map](https://jaegerfeld.github.io/sc-guides/SC_Nyx_I_Rohstoffkarte_Guide.html?lang=en) shows the positions once you connect the file there (Chrome or Edge). No telemetry needed.
 
-- **k (find key):** a position counts as a find if you press **Ctrl+Alt+Shift+F** at most 10 seconds before, otherwise as a waypoint. That keeps `/showlocation` for other tools (such as VerseGuide) off the map as finds. Handy as a Stream Deck or VoiceAttack key: first the combination, then `/showlocation`. If the combination is taken, the window says so; put another one into `rekorder.json` as `"fund_taste": "Ctrl+Alt+F9"`.
+- **k (find key):** a position counts as a find if you press **Ctrl+Alt+Shift+F** at most 10 seconds before, otherwise as a waypoint. That keeps `/showlocation` for other tools (such as VerseGuide) off the map as finds. Handy as a Stream Deck or VoiceAttack key: first the combination, then `/showlocation`. **Ready-made Stream Deck key FUND** in the package's `StreamDeck` folder: one profile per device to import, the icon and the guide `GUIDE_FIND_key.en.md` (also for building it by hand). From 3.1.1 the recorder keeps the combination's F to itself, so the game opens no radial menu. Put another combination into `rekorder.json` as `"fund_taste": "Ctrl+Alt+F9"`.
 - **a (all):** every `/showlocation` on Nyx I counts as a find.
 
 If the recorder starts minimised with Windows, it does not ask (nobody would see the window); `Update.bat` asks instead when you move to 3.1.0. Change it any time with `Capture_positions.bat`. The file keeps the last 24 hours. Nyx I only: the recorder does not save other places. The conversion comes from our own measurements (24 December 2026, less than 0.05° from VerseGuide); whether it holds across patches is still open.
