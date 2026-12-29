@@ -2,6 +2,11 @@
 
 All notable changes to this project. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), versions follow [SemVer](https://semver.org/). German version: [CHANGELOG.md](CHANGELOG.md).
 
+## [1.93.1] – 2026-12-29
+
+### Fixed
+- **Inventory entries with game class names find their catalogue entry.** An entry like “Carryable 1H SQ Pyro Serverblade 7” now shows as “DCHS-07 Engineering Maintenance Comp-Board” under Other, as do entries whose class from the Game.log carries an appended entity number (`…_Serverblade_7_981730389886`). The page matches such entries once on load; own names without a catalogue entry stay as they are.
+
 ## [1.93.0] – 2026-12-29
 
 ### New
