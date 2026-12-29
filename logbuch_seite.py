@@ -663,11 +663,16 @@ const kItem=k=>k&&KBY?KBY.get(String(k).toLowerCase())||null:null;
 // the catalogue (x[2]) only helps the search, so that typing it still finds the item.
 const kName=x=>x?x[1]:'';
 const kGroup=g=>KAT&&KAT.gruppen&&KAT.gruppen[g]?T(KAT.gruppen[g][0],KAT.gruppen[g][1]):'';
-// What a catalogue entry is, in a few words: group, sub-type or size, grade (raw number from the game data).
-function kMeta(x){if(!x) return ''; const b=[kGroup(x[3])];
-  if(x[3]==='komponente'){if(x[5]) b.push('S'+x[5]); if(x[6]) b.push(T('Güte ','grade ')+x[6]);}
-  else if(x[4]) b.push(x[4]);
-  return b.filter(Boolean).join(' · ');}
+// What a catalogue entry is, in a few words. Ship parts and weapons: type · size · class · grade, from the item's
+// description in the game data (catalogue "merkmale"; missing parts are left out). Other entries: group and sub-type.
+// German type of ship components from the sub-kind (the game's German text calls a power plant "Triebwerk").
+function kMeta(x){if(!x) return ''; const m=KAT&&KAT.merkmale&&KAT.merkmale[String(x[0]).toLowerCase()];
+  if(x[3]==='komponente'||x[3]==='waffe'){const ua=x[8]||'', uaEn=(KAT.unterarten||{})[ua]||ua;
+    const art=T(String(x[7])==='8'&&ua?ua:(m&&(m[1]||m[0]))||ua, (m&&m[0])||uaEn)||kGroup(x[3]);
+    const b=[art]; if(x[3]==='komponente'&&x[5]) b.push('S'+x[5]);
+    if(m&&m[2]) b.push(m[2]); if(m&&m[3]) b.push(m[3]==='Bespoke'?'Bespoke':T('Güte ','grade ')+m[3]);
+    return b.filter(Boolean).join(' · ');}
+  return [kGroup(x[3]),x[4]].filter(Boolean).join(' · ');}
 // A typed name -> catalogue entry: exact name (DE or EN, any case), else null. Several with the same name: the one that
 // can be crafted (the others are fixed to a ship or a station), else the first.
 const kByName=n=>{const a=KNAME&&KNAME.get(String(n||'').trim().toLowerCase()); return a&&a.length?a.find(x=>cPart(x[0]))||a[0]:null;};

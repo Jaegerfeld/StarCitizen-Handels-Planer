@@ -21,6 +21,10 @@
 #   Auswahl „Was wird überwacht?“. Nur neu einteilen, ohne Spieldaten:
 #     py werkzeuge/spieldaten/katalog_bauen.py --nur-arten
 #
+#   Seit 1.91.0 dazu „merkmale“: Art, Klasse und Güte von Schiffskomponenten,
+#   Schiffswaffen und Handwaffen aus ihrem Beschreibungstext (Item Type, Class,
+#   Grade; deutsche Art aus „Gegenstand:“). Für die Unterzeile im Inventar.
+#
 #   Aufruf:
 #     py werkzeuge/spieldaten/katalog_bauen.py --p4k "F:\...\StarCitizen\LIVE\Data.p4k"
 #     py werkzeuge/spieldaten/katalog_bauen.py --ordner "E:\ssc data\_claude_extrakt"
@@ -53,7 +57,11 @@ INFO = ("Gegenstands-Katalog für das Inventar, aus den Spieldaten gelesen (werk
         "Wikelo 0/1]; Schlüssel = Klassenname wie im Game.log, bei Ressourcen 'res:<ResourceType>'. "
         "arten: Art -> [DE, EN]; unterarten: Unterart DE -> EN (werkzeuge/spieldaten/arten.py). "
         "baender: Qualitätsbänder 0–1000 der Ressourcen in mit_band (Abweichungen in baender_abw). "
+        "merkmale: Schlüssel (klein) -> [Art EN, Art DE (leer = wie EN), Klasse, Güte] aus dem Beschreibungstext "
+        "(Schiffskomponenten, Schiffswaffen, Handwaffen; leere Felder = steht nicht im Text). "
         "Bei jedem neuen Patch neu bauen.")
+#: Groups whose items get type, class and grade from their description (``merkmale``).
+MERKMAL_GROUPS = {"komponente", "waffe"}
 #: Groups of the inventory: key -> (German, English).
 GROUPS = {
     "waffe": ("Waffen & Zubehör", "Weapons & attachments"),
@@ -201,6 +209,31 @@ def _attach(db, r) -> dict | None:
     return None
 
 
+#: Classes of ship components in the game; personal weapons name their damage type as class instead.
+SCHIFF_KLASSEN = {"Military", "Civilian", "Industrial", "Stealth", "Competition"}
+
+
+def _feld(text: str, keys: str) -> str:
+    """Value of a line ``Key: value`` in a description of global.ini (lines are separated by a literal \\n)."""
+    m = re.search(r"(?:^|\\n)\s*(?:" + keys + r")\s*:\s*([^\\]+?)\s*(?:\\n|$)", text)
+    return re.sub(r"\s+", " ", m.group(1)).strip() if m and m.group(1) else ""
+
+
+def merkmal(en_desc: str, de_desc: str, grade: int) -> list | None:
+    """[type EN, type DE, class, grade] of an item from its descriptions, or None if none is known.
+
+    The grade letter comes from the text (A–D, sometimes "Bespoke"); without it from AttachDef.Grade (1 = A …
+    4 = D) only for ship-part classes (Military …), so that items the game shows without grade (weapons) get none.
+    """
+    typ, typ_de, kl = _feld(en_desc, "Item Type"), _feld(de_desc, "Gegenstand|Gegenstandstyp|Typ"), _feld(en_desc, "Class")
+    gr = _feld(en_desc, "Grade")
+    if not gr and kl in SCHIFF_KLASSEN and 1 <= grade <= 4:
+        gr = "ABCD"[grade - 1]
+    if not (typ or kl or gr):
+        return None
+    return [typ, "" if typ_de == typ else typ_de, kl, gr]
+
+
 def _laeufe(recs, items: list) -> list:
     """Barrels of ship weapons. The game gives them no name, but the class name tells the weapon they belong to
     (BEHR_BallisticRepeater_Barrel_S3 -> BEHR_BallisticRepeater_S3): they are called "<weapon> Barrel". Barrels whose
@@ -250,7 +283,7 @@ def build(db, en: dict, de: dict) -> dict:
         return e, (g if g and g != e else "")
 
     recs = list(db.records())
-    items, seen = [], set()
+    items, seen, merk = [], set(), {}
     for r in recs:
         if r["sname"] != "EntityClassDefinition" or not r["file"].startswith("libs/foundry/records/entities/scitem"):
             continue
@@ -271,6 +304,11 @@ def build(db, en: dict, de: dict) -> dict:
         if t in KARTEN_TYPES or teil in TEILE_SUBS:
             e = e.strip()
         sub = teil or sub_of(t, sub, cls)
+        if g in MERKMAL_GROUPS:
+            dk = (a.get("Localization") or {}).get("Description", "").lstrip("@").lower()
+            mk = merkmal(en.get(dk, ""), de.get(dk, ""), a.get("Grade") or 0)
+            if mk:
+                merk[cls.lower()] = mk
         items.append([cls, e, gde, g, "" if sub == "UNDEFINED" else sub, a.get("Size") or 0, a.get("Grade") or 0])
     items = _teile_sort(items + _laeufe(recs, items))
     bands = _bands(db, recs)
@@ -294,7 +332,8 @@ def build(db, en: dict, de: dict) -> dict:
                 other[key] = b
     items.sort(key=lambda x: (x[3], x[1].lower()))
     return {"gruppen": {k: list(v) for k, v in GROUPS.items()}, "baender": default, "baender_abw": other,
-            "mit_band": sorted(with_band), "items": items}
+            "mit_band": sorted(with_band), "items": items,
+            "merkmale": {k: v for k, v in sorted(merk.items()) if k in {str(x[0]).lower() for x in items}}}
 
 
 def zuordnen(cat: dict, wikelo_file: Path = WIKELO, alt: dict | None = None) -> str:
