@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.93.1] – 2026-12-29
+
+### Behoben
+- **Inventar-Einträge mit Spiel-Klassennamen finden ihren Katalogeintrag.** Ein Eintrag wie „Carryable 1H SQ Pyro Serverblade 7“ steht jetzt als „DCHS-07 Engineering Maintenance Comp-Board“ unter Sonstiges. Ebenso Einträge, deren Klasse aus dem Game.log eine angehängte Objektnummer trägt (`…_Serverblade_7_981730389886`). Die Seite ordnet solche Einträge beim Laden einmal zu; eigene Namen ohne Katalogeintrag bleiben unverändert.
+
 ## [1.93.0] – 2026-12-29
 
 ### Neu

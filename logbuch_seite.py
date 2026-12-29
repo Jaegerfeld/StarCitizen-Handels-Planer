@@ -658,7 +658,8 @@ function katLoad(){if(KATP) return KATP;
     for(const x of k.items) for(const nm of [x[1],x[2]]) if(nm){const l=nm.toLowerCase(); if(!KNAME.has(l)) KNAME.set(l,[]); if(!KNAME.get(l).includes(x)) KNAME.get(l).push(x);}
     katMigrate(); if(MODE==='items') render(); return k;});
   return KATP;}
-const kItem=k=>k&&KBY?KBY.get(String(k).toLowerCase())||null:null;
+// Game.log sometimes appends the entity id to the class (Carryable_1H_SQ_Pyro_Serverblade_7_981730389886): without it.
+const kItem=k=>{if(!k||!KBY) return null; const l=String(k).toLowerCase(); return KBY.get(l)||KBY.get(l.replace(/_\d{9,}$/,''))||null;};
 // Item names are proper names: always the English original of the game (Robert, 10.12.2026). The German name of
 // the catalogue (x[2]) only helps the search, so that typing it still finds the item.
 const kName=x=>x?x[1]:'';
@@ -684,7 +685,10 @@ const bandTxt=b=>`${b[0]}–${b[1]}`;
 const KAT_RENAMED={'res:plasmafuel':'res:HydrogenFuel'};   // Star Citizen 5.0
 // Old free-text entries: give them their catalogue entry where the name is unique there.
 // Entries with a renamed key move to the new key.
-function katMigrate(){let n=0; for(const x of S.items){const r=x.k&&KAT_RENAMED[String(x.k).toLowerCase()]; if(r&&kItem(r)){x.k=r; n++; continue;} if(x.k) continue; const a=KNAME.get(x.n.toLowerCase()); if(a&&a.length===1){x.k=a[0][0]; n++;}} if(n) save();}
+// Entries named after a class ("Carryable 1H SQ Pyro Serverblade 7") or keyed with an entity id get the catalogue class.
+function katMigrate(){let n=0; for(const x of S.items){const r=x.k&&KAT_RENAMED[String(x.k).toLowerCase()]; if(r&&kItem(r)){x.k=r; n++; continue;}
+  if(!x.k||!KBY.has(String(x.k).toLowerCase())){const c=kItem(x.k)||kItem(x.n.trim().replace(/\s+/g,'_')); if(c){x.k=c[0]; n++; continue;}}
+  if(x.k) continue; const a=KNAME.get(x.n.toLowerCase()); if(a&&a.length===1){x.k=a[0][0]; n++;}} if(n) save();}
 const dispName=x=>{const c=kItem(x.k); return c?kName(c):x.n;};
 const nameCell=x=>{const c=kItem(x.k), m=kMeta(c); return `<b>${esc(dispName(x))}</b>${m?`<small class="lb-imeta">${esc(m)}</small>`:''}`;};
 // Kind, sub-kind and Wikelo mark of an entry, the same as in the selection of what is watched; 'frei' = not in the catalogue.
