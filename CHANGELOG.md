@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.93.0] – 2026-12-29
+
+### Neu
+- **Inventar zeigt, was ein Teil ist.** Unter Schiffskomponenten und Waffen stehen jetzt Art, Größe, Klasse und Güte, zum Beispiel „Bolide – Kraftwerk · S2 · Military · Güte B“, „GVSR Repeater – Laser-Repetierer · S2“ oder bei Handwaffen „Sniper Rifle · Energy (Laser)“. Die Angaben stammen aus den Beschreibungstexten der Spieldaten (neuer Katalogteil `merkmale`, gebaut von `katalog_bauen.py`); fehlt eine Angabe im Spiel, entfällt sie. Die Güte steht als Buchstabe wie im Spiel statt der Rohzahl, Klassen stehen englisch. Die Suche im Inventar findet auch diese Angaben (z. B. „Military“).
+
 ## [1.92.0] – 2026-12-28
 
 ### Neu

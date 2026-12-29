@@ -2,6 +2,11 @@
 
 All notable changes to this project. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), versions follow [SemVer](https://semver.org/). German version: [CHANGELOG.md](CHANGELOG.md).
 
+## [1.93.0] – 2026-12-29
+
+### New
+- **The inventory shows what a part is.** Ship components and weapons now show type, size, class and grade, for example “Bolide – Power Plant · S2 · Military · grade B”, “GVSR Repeater – Laser Repeater · S2” or for personal weapons “Sniper Rifle · Energy (Laser)”. The details come from the item descriptions in the game data (new catalogue part `merkmale`, built by `katalog_bauen.py`); a detail the game does not give is left out. The grade is a letter as in the game instead of the raw number. The inventory search finds these details too (e.g. “Military”).
+
 ## [1.92.0] – 2026-12-28
 
 ### Added
