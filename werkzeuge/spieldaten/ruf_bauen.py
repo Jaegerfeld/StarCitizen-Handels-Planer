@@ -41,6 +41,9 @@
 #     sshown     Organisation -> [Leiter]: zweite Leitern, die das mobiGlas
 #                zeigt, ohne dass ein Auftrag der Spieldaten darauf einzahlt
 #                (Foxwell: Security, Roberts Screenshots vom 19.12.2026)
+#     okeys      Organisation -> Textschlüssel ihres Namens; damit erkennt der
+#                Screenshot-Abgleich auch übersetzte Namen aus der Sprachdatei
+#                des Spielers („Vereinten Ressourcenarbeiter“, Robert 30.12.2026)
 #     scopes, tiles0  wie bisher (Roberts mobiGlas-Screenshots vom 21.11.2026;
 #                Northrock seit 05.12.2026 Kopfgeldjagd, die oben steht; die
 #                Gilden von 5.0 seit 19.12.2026 auf reputationscope_guild:
@@ -282,6 +285,20 @@ def org_names(rd: Reader, en: dict[str, str]) -> dict[str, str]:
         if en.get(k):
             out[r["file"].rsplit("/", 1)[-1][:-4]] = en[k].strip()
     return out
+
+
+def org_keys(rd: Reader, en: dict[str, str]) -> dict[str, str]:
+    """English display name -> text key of the organisation's name ("Interstellar Transport Guild" ->
+    "transportguild_repui_name"), so that the page can read the name from the player's translation."""
+    out = {}
+    for r in rd.recs:
+        if "/factionreputation/" not in r["file"]:
+            continue
+        o = rd.db.read(r["struct"], r["inst"])
+        k = str(o.get("displayName") or "").lstrip("@").lower()
+        if en.get(k):
+            out.setdefault(en[k].strip(), k)
+    return dict(sorted(out.items()))
 
 
 _LADDERS: dict = {}
@@ -564,6 +581,8 @@ def main(argv: list[str]) -> int:
         **table,
         "scopes": old.get("scopes", {}),
         "tiles0": old.get("tiles0", {}),
+        # Name keys of the organisations: the screenshot alignment reads translated names (Robert 30.12.2026)
+        "okeys": org_keys(rd, en),
     }
     a.aus.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8", newline="\n")
     write_texts(table["missions"], en, PATCH)
