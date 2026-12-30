@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.93.2] – 2026-12-30
+
+### Behoben
+- **Screenshot-Abgleich im Reiter „Ruf“ erkennt übersetzte Fraktionsnamen.** Mit deutscher Übersetzung steht im mobiGlas „VEREINTEN RESSOURCENARBEITER“ statt „United Resource Workers“; solche Bilder blieben bisher „nicht erkannt“. Der Abgleich vergleicht jetzt auch mit dem Namen aus der Sprachdatei, die du unter „Missionstexte anzeigen“ gewählt hast oder die im geladenen Log-Ordner liegt. Die Textschlüssel der Namen stehen neu in `ruf_tabelle.json` (`okeys`, gebaut von `ruf_bauen.py`). Ohne Sprachdatei nennt die Zeile „nicht erkannt“ diesen Weg. Eine früher gewählte Sprachdatei einmal neu wählen.
+
 ## [1.93.1] – 2026-12-29
 
 ### Behoben

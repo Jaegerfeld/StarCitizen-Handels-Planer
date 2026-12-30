@@ -617,9 +617,18 @@ function subDist(pn,tx){let prev=new Array(tx.length+1).fill(0);
   for(let i=1;i<=pn.length;i++){const cur=[i]; for(let j=1;j<=tx.length;j++) cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(pn[i-1]===tx[j-1]?0:1)); prev=cur;}
   return Math.min(...prev);}
 // Known organisation that best matches the read title (at least 75 % of its letters right), else null.
+// Both names count: the English one and the one from the player's language file ("Vereinten Ressourcenarbeiter"
+// when the game runs with a German translation, Robert 30.12.2026).
 function matchOrg(text){const tx=compact(text); if(tx.length<3) return null; let best=null;
-  for(const o of known()){const k=compact(o); const sc=1-subDist(k,tx)/k.length; if(!best||sc>best.sc) best={o,sc};}
+  for(const o of known()) for(const n of [o,OALIAS[o]]){if(!n) continue; const k=compact(n); if(!k) continue;
+    const sc=1-subDist(k,tx)/k.length; if(!best||sc>best.sc) best={o,sc};}
   return best&&best.sc>=0.75?best:null;}
+// Translated organisation names from the language file (loaded folder or picked file), keys from the game data (okeys).
+let OALIAS={}, OALIAS_N=0;
+async function orgAliases(){const ok=(TAB&&TAB.okeys)||{}, out={}; let map=null;
+  try{map=await loadTexts();}catch(e){}
+  if(map) for(const [o,k] of Object.entries(ok)){const v=String(map[k]||'').trim(); if(v&&compact(v)!==compact(o)) out[o]=v;}
+  OALIAS_N=map?Object.keys(ok).filter(o=>map[ok[o]]).length:0; return OALIAS=out;}
 // Which rows are applied by default: newest image per organisation, readable, not applied before.
 function markBatch(){const st=load(), seen=new Set();
   for(const b of BATCH){b.old=false; b.dup=false; if(!b.org){b.ok=false; continue;}
@@ -634,7 +643,7 @@ async function batchRead(files){const st=$r('bstat'), raw=[...files], dir=(raw[0
   files=raw.filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|webp|bmp)$/i.test(f.name)).sort((p,q)=>shotTime(q)-shotTime(p));
   BATCH=[]; BSTOP=false; $r('bres').innerHTML=''; $r('bok').disabled=true;
   if(!files.length){st.textContent=T('Keine Bilder gefunden.','No images found.'); return;}
-  let worker=null, skipped=0;
+  let worker=null, skipped=0; await orgAliases();
   for(let i=0;i<files.length&&!BSTOP;i++){const f=files[i]; st.textContent=T(`Lese Bild ${i+1} von ${files.length} …`,`Reading image ${i+1} of ${files.length} …`);
     let cv; try{cv=await shotCanvas(f);}catch(e){skipped++; continue;}
     const m=measureShot(cv); if(m.err){skipped++; continue;}
@@ -648,7 +657,8 @@ async function batchRead(files){const st=$r('bstat'), raw=[...files], dir=(raw[0
 function batchRow(b,i){const orgs=known().sort((p,q)=>p.localeCompare(q));
   const opts=[`<option value="">${T('– nicht erkannt, bitte wählen –','– not recognised, please choose –')}</option>`,...orgs.map(o=>`<option${o===b.org?' selected':''}>${esc(o)}</option>`)].join('');
   let info, bad=false;
-  if(!b.org){bad=true; info=T('Organisation nicht erkannt','Organisation not recognised')+(b.raw?` (${T('gelesen','read')}: „${esc(b.raw.slice(0,40))}“)`:'');}
+  if(!b.org){bad=true; info=T('Organisation nicht erkannt','Organisation not recognised')+(b.raw?` (${T('gelesen','read')}: „${esc(b.raw.slice(0,40))}“)`:'')
+    +(OALIAS_N?'':' · '+T('Spielst du mit Übersetzung? Wähl unter „Missionstexte anzeigen“ deine Sprachdatei, dann erkennt der Abgleich auch übersetzte Namen.','Playing with a translation? Pick your language file under “Show mission texts”, then the alignment also knows translated names.'));}
   else{const r=interpret(b.org,b.m,b.sc);
     if(r.err){bad=true; info=esc(r.err);}
     else info=(r.below?T(`„Nicht berechtigt“ · ${fmt(r.reached[0])} XP`,`“Not eligible” · ${fmt(r.reached[0])} XP`)
@@ -690,7 +700,7 @@ async function savedGet(){try{const db=await tdb(); return await new Promise(res
 async function savedSet(v){SAVED=v; try{localStorage.setItem(MKEY,JSON.stringify({lang:v.lang,n:Object.keys(v.map).length,t:v.t,saved:v.saved}));}catch(e){}
   try{const db=await tdb(); await new Promise(res=>{const tx=db.transaction('t','readwrite'); tx.objectStore('t').put(v,'map'); tx.oncomplete=res; tx.onerror=res;});}catch(e){}}
 // The needed descriptions out of a global.ini text (only keys of the table).
-function parseIni(txt){const need=new Set(Object.values(TAB.missions).flat().map(e=>e[4])), map={};
+function parseIni(txt){const need=new Set([...Object.values(TAB.missions).flat().map(e=>e[4]),...Object.values(TAB.okeys||{})]), map={};
   for(const line of txt.split(/\r?\n/)){const i=line.indexOf('='); if(i<0) continue; const k=line.slice(0,i).split(',')[0].toLowerCase(); if(need.has(k)) map[k]=line.slice(i+1);}
   return map;}
 const langOf=f=>f._lang||String(f.webkitRelativePath||'').split('/').slice(-2,-1)[0]||'';

@@ -2,6 +2,11 @@
 
 All notable changes to this project. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), versions follow [SemVer](https://semver.org/). German version: [CHANGELOG.md](CHANGELOG.md).
 
+## [1.93.2] – 2026-12-30
+
+### Fixed
+- **Screenshot alignment on the “Reputation” tab recognises translated faction names.** With a German translation the mobiGlas shows “VEREINTEN RESSOURCENARBEITER” instead of “United Resource Workers”; such images stayed “not recognised”. The alignment now also compares with the name from the language file you picked under “Show mission texts” or that sits in the loaded log folder. The text keys of the names are new in `ruf_tabelle.json` (`okeys`, built by `ruf_bauen.py`). Without a language file the “not recognised” row points to this. Pick a previously chosen language file once more.
+
 ## [1.93.1] – 2026-12-29
 
 ### Fixed
