@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.94.0] – 2026-12-30
+
+### Hinzugefügt
+- **Shop-Preise für den Lagerwert direkt von UEX.** Der Bau holt die Kaufpreise der Gegenstände jetzt direkt bei UEX (`items_prices_all`) statt über die Kopie in der Star Citizen Wiki API; je Gegenstand zählt weiter das günstigste Angebot. Die Wiki-API liefert nur noch, welcher Klassenname zu welchem UEX-Eintrag gehört; antwortet sie nicht, kommt das aus ihrem Archiv [scunpacked-data](https://github.com/StarCitizenWiki/scunpacked-data). Antwortet UEX nicht, gelten wie bisher die Angebote aus der Wiki-API, klappt beides nicht, der gespeicherte Stand. Stand 30.12.: 2.755 Gegenstände mit Preis; 3 Preise sind jetzt niedriger (neuere Meldungen), 35 Gegenstände ohne aktuelle Meldung bei UEX verlieren ihren Preis, 16 bekommen einen. Das Bau-Protokoll nennt die Quelle.
+
 ## [1.93.2] – 2026-12-30
 
 ### Behoben

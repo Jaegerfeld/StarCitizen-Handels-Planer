@@ -2,6 +2,11 @@
 
 All notable changes to this project. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), versions follow [SemVer](https://semver.org/). German version: [CHANGELOG.md](CHANGELOG.md).
 
+## [1.94.0] – 2026-12-30
+
+### Added
+- **Shop prices for the stock value straight from UEX.** The build now fetches the purchase prices of items directly from UEX (`items_prices_all`) instead of the copy in the Star Citizen Wiki API; the cheapest offer per item still counts. The Wiki API now only tells which class name belongs to which UEX entry; if it does not answer, that comes from its archive [scunpacked-data](https://github.com/StarCitizenWiki/scunpacked-data). If UEX does not answer, the offers from the Wiki API apply as before; if neither works, the saved state. As of 30 Dec: 2,755 items with a price; 3 prices are now lower (newer reports), 35 items without a current report at UEX lose their price, 16 gain one. The build log names the source.
+
 ## [1.93.2] – 2026-12-30
 
 ### Fixed

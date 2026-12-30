@@ -269,7 +269,7 @@ def _norm(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", s.lower())
 
 
-def build(db, en: dict, de: dict) -> dict:
+def build(db, en: dict, de: dict) -> dict:  # noqa: C901 - ein Durchlauf je Katalogteil, linear
     """Return the catalogue as a dict ready for JSON."""
     def attach(r):
         return _attach(db, r)

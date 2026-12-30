@@ -3,7 +3,7 @@
 # Repository:     https://github.com/Jaegerfeld/StarCitizen-Handels-Planer
 # KI-Unterstützung: Erstellt mit Unterstützung von Claude (Anthropic)
 # Erstellt:       25.10.2026
-# Geändert:       20.11.2026
+# Geändert:       30.12.2026
 # Lizenz:         BSD-3-Clause (siehe LICENSE)
 #
 # Fachliche Funktion:
@@ -207,7 +207,7 @@ def write_katalog(src: pathlib.Path = KATALOG_JSON, out: pathlib.Path = OUT_KATA
     Args:
         src: gegenstaende_katalog.json.
         out: The script to write.
-        use_cache: Take the saved prices instead of asking the Wiki API.
+        use_cache: Take the saved prices instead of asking UEX and the Wiki API.
 
     Returns:
         False if there is no catalogue.
@@ -217,7 +217,10 @@ def write_katalog(src: pathlib.Path = KATALOG_JSON, out: pathlib.Path = OUT_KATA
         return False
     prices, day = gp.load(use_cache)
     text = gp.katalog_mit_preisen(src.read_text(encoding="utf-8"), prices, day)
-    print(f"  Katalog: {len(json.loads(text).get('preise') or {})} Gegenstände mit Shop-Preis (Stand {day or '–'}).")
+    q = {"uex": "UEX", "wiki": "UEX über die Wiki-API", "gespeichert": "gespeicherter Stand"}.get(gp.QUELLE["preise"], "?")
+    if gp.QUELLE["namen"] == "archiv":
+        q += ", Klassennamen aus dem Archiv scunpacked-data"
+    print(f"  Katalog: {len(json.loads(text).get('preise') or {})} Gegenstände mit Shop-Preis (Stand {day or '–'}; {q}).")
     out.write_text("window.SC_KATALOG=" + text + ";\n", encoding="utf-8", newline="\n")
     return True
 
@@ -435,7 +438,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   <footer>
     <p><span class="de">Downloads: </span><span class="en">Downloads: </span><a href="SC_Waren_Handelsuebersicht.xlsx">Excel</a> · <a href="SC_Waren_Top_Handelsrouten.md"><span class="de">Routen</span><span class="en">Routes</span> (Markdown)</a> · <a href="data.json">data.json</a> <span class="de">(nur in der Online-Version)</span><span class="en">(online version only)</span></p>
     <p><span class="de">Marge/SCU = bester Verkaufs- − bester Kaufpreis, ohne Sprit, Zeit und Risiko. Preise sind community-gepflegt und teils Tage alt („Stand"). Illegale Waren nur an versteckten Konsolen; Scan = Verlust + CrimeStat.</span><span class="en">Margin/SCU = best sell − best buy price, excluding fuel, time and risk. Prices are community-maintained and may be days old ("as of"). Illegal goods only at hidden terminals; a scan means loss + CrimeStat.</span></p>
-    <p><span class="de">Quellen: </span><span class="en">Sources: </span><a href="https://star-head.de" target="_blank" rel="noopener">star-head.de</a> · <a href="https://uexcorp.space" target="_blank" rel="noopener">UEX</a> · <a href="https://api.star-citizen.wiki" target="_blank" rel="noopener">Star Citizen Wiki API</a> · <span class="de">Spieldaten von Star Citizen</span><span class="en">Star Citizen game data</span> · <a href="https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/QUELLEN.md" target="_blank" rel="noopener"><span class="de">alle Quellen</span><span class="en">all sources</span></a> · <a href="https://github.com/Jaegerfeld/StarCitizen-Handels-Planer" target="_blank" rel="noopener">GitHub</a></p>
+    <p><span class="de">Quellen: </span><span class="en">Sources: </span><a href="https://star-head.de" target="_blank" rel="noopener">star-head.de</a> · <a href="https://uexcorp.space" target="_blank" rel="noopener">UEX</a> · <a href="https://api.star-citizen.wiki" target="_blank" rel="noopener">Star Citizen Wiki API</a> <span class="de">(fällt sie aus, aus deren Archiv</span><span class="en">(if it is down, from its archive)</span> <a href="https://github.com/StarCitizenWiki/scunpacked-data" target="_blank" rel="noopener">scunpacked-data</a><span class="de">)</span> · <span class="de">Spieldaten von Star Citizen</span><span class="en">Star Citizen game data</span> · <a href="https://github.com/Jaegerfeld/StarCitizen-Handels-Planer/blob/main/QUELLEN.md" target="_blank" rel="noopener"><span class="de">alle Quellen</span><span class="en">all sources</span></a> · <a href="https://github.com/Jaegerfeld/StarCitizen-Handels-Planer" target="_blank" rel="noopener">GitHub</a></p>
     <p><span class="de">This site is not endorsed by or affiliated with the Cloud Imperium or Roberts Space Industries group of companies. All game content and materials are copyright Cloud Imperium Rights LLC and Cloud Imperium Rights Ltd. Star Citizen®, Squadron 42®, Roberts Space Industries®, and Cloud Imperium® are registered trademarks of Cloud Imperium Rights LLC. All rights reserved. Alle Angaben ohne Gewähr.</span><span class="en">This site is not endorsed by or affiliated with the Cloud Imperium or Roberts Space Industries group of companies. All game content and materials are copyright Cloud Imperium Rights LLC and Cloud Imperium Rights Ltd. Star Citizen®, Squadron 42®, Roberts Space Industries®, and Cloud Imperium® are registered trademarks of Cloud Imperium Rights LLC. All rights reserved. No guarantee.</span></p>
   </footer>
 </div>
