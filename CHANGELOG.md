@@ -2,6 +2,14 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.96.0] – 2027-01-02
+
+### Geändert
+- **Fracht einbuchen: Die Anzahl startet bei 0 statt 1.** So ergibt **+5** genau 5 und **+10** genau 10. „Anzahl mindestens 1.“ erscheint erst, wenn du mit 0 einbuchen willst.
+
+### Hinzugefügt
+- **Fracht einbuchen: mit der Alt-Taste abziehen.** Solange du **Alt** gedrückt hältst, heißen die Knöpfe **−1**, **−5**, **−10** und **−50** und ziehen vom Feld ab, nie unter 0. Ein Hinweis unter den Knöpfen nennt das.
+
 ## [1.95.0] – 2027-01-02
 
 ### Hinzugefügt

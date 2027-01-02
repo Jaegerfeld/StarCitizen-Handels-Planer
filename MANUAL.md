@@ -68,7 +68,7 @@ Goal: you add your cargo ship, book in the commodity you bought and move it to a
 3. Type the name in **Ship type** and pick it from the list. The list only contains ships with cargo space. You can give it a name under **Own name (optional)**. The ship belongs to your shared fleet: online it also appears with the same name in the **Components** tab of the Ship Purchase Planner, and ships from there (with cargo space) appear here.
 4. To track cargo outside the cargo grid, tick **Allow overload (cargo outside the cargo grid)**. The field **Overload up to (% above cargo space)** is set to 33. Then click **Add**.
 5. The new ship is selected. In the middle, click **+ Book cargo in**.
-6. Choose the **Commodity** from the list, the **Container size** and the **Count**. The buttons **+1**, **+5**, **+10** and **+50** beside the count raise it by click (from 1.95.0). You can enter the **Buy price per SCU**; the ledger then estimates your profit. Click **Book in**.
+6. Choose the **Commodity** from the list, the **Container size** and the **Count**. The buttons **+1**, **+5**, **+10** and **+50** beside the count raise it by click; the count starts at 0. While you hold **Alt**, the buttons subtract (−1, −5, −10, −50; from 1.96.0). You can enter the **Buy price per SCU**; the ledger then estimates your profit. Click **Book in**.
 7. The cargo appears as a post (e.g. "32 SCU × 4") with its value and best sell place. The ship's fill bar shows how full it is.
 8. To move it, drag the post onto a place on the right under **Places** or onto another ship. Or click the post and choose the target in **To**.
 9. Enter the amount in the dialog, as **Containers** or in **SCU**, and click **Move**. Remove sold cargo with **Book out**.

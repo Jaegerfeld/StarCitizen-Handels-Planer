@@ -51,7 +51,9 @@
 #   einer Ware nur diese Sorte (sofort, Rückgängig holt sie zurück). Gedacht zum
 #   Aufräumen, wenn das Log einen Verkauf oder Schiffswechsel nicht erkannt hat.
 #   Einbuchen (seit 1.95.0): Knöpfe +1, +5, +10, +50 neben „Anzahl“ zählen die
-#   Zahl im Feld per Klick hoch (Roberts Entwurf vom 02.01.2027).
+#   Zahl im Feld per Klick hoch (Roberts Entwurf vom 02.01.2027). Seit 1.96.0
+#   startet die Anzahl bei 0, und mit gehaltener Alt-Taste ziehen die Knöpfe ab
+#   (Beschriftung −1, −5 …), nie unter 0.
 # =============================================================================
 """HTML, CSS and JS fragments of the "Fracht-Logbuch" tab, inserted by the page builder."""
 from einzelstuecke_seite import ES_CSS, ES_JS
@@ -306,6 +308,8 @@ LB_CSS = r"""
   .lb-dlg .lb-step{display:flex;gap:6px;flex-wrap:wrap;align-self:flex-end;margin:0 0 10px}
   .lb-stepb{font:inherit;font-family:var(--disp);font-weight:700;font-size:14px;min-width:40px;min-height:40px;padding:0 6px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);cursor:pointer}
   .lb-stepb:hover,.lb-stepb:focus-visible{border-color:var(--accent);color:var(--accent)}
+  .lb-stepb.minus,.lb-stepb.minus:hover,.lb-stepb.minus:focus-visible{border-color:var(--bad);color:var(--bad)}
+  @media (hover:none){.lb-dlg .lb-althint{display:none}}
   .lb-dlg fieldset{border:1px solid var(--line);border-radius:8px;margin:0 0 10px;padding:4px 10px;display:flex;gap:14px}
   .lb-dlg fieldset label{flex-direction:row;align-items:center;gap:6px;font-size:14px;color:var(--ink);margin:0;min-height:40px}
   .lb-dlg .lb-hint{font-size:12.5px;color:var(--muted);margin:-4px 0 10px}
@@ -1250,19 +1254,22 @@ function openIn(){const loc=S.sel, mb=maxBox(loc);
   const body=`<p class="lb-hint">${T('Nach','To')} ${esc(locName(loc))}</p>
     <label>${T('Ware','Commodity')}<input id="lb-iw" list="lb-wlist" autocomplete="off" placeholder="${T('z. B. Laranite','e.g. Laranite')}"></label>
     <div class="lb-row"><label>${T('Containergröße','Container size')}<select id="lb-iz">${M.sizes.map(z=>`<option value="${z}"${z===Math.min(32,mb)?' selected':''}>${z} SCU</option>`).join('')}</select></label>
-    <label class="lb-cnt">${T('Anzahl','Count')}<input type="number" id="lb-in" min="1" value="1" inputmode="numeric"></label>
-    <div class="lb-step" role="group" aria-label="${T('Anzahl erhöhen','Increase the count')}">${[1,5,10,50].map(k=>`<button type="button" class="lb-stepb" data-step="${k}" data-for="in" title="${T(`Anzahl um ${k} erhöhen`,`Increase the count by ${k}`)}">+${k}</button>`).join('')}</div></div>
+    <label class="lb-cnt">${T('Anzahl','Count')}<input type="number" id="lb-in" min="0" value="0" inputmode="numeric"></label>
+    <div class="lb-step" role="group" aria-label="${T('Anzahl erhöhen, mit Alt-Taste verringern','Increase the count, with the Alt key decrease it')}">${[1,5,10,50].map(k=>`<button type="button" class="lb-stepb" data-step="${k}" data-for="in" title="${T(`Anzahl um ${k} erhöhen · mit Alt-Taste um ${k} verringern`,`Increase the count by ${k} · with the Alt key decrease it by ${k}`)}">+${k}</button>`).join('')}</div></div>
+    <p class="lb-hint lb-althint">${T('Alt gedrückt halten: Die Knöpfe ziehen ab statt zu addieren.','Hold Alt: the buttons subtract instead of adding.')}</p>
     <label>${T('Einkaufspreis je SCU in aUEC (optional, für die Gewinn-Schätzung)','Buy price per SCU in aUEC (optional, for the profit estimate)')}<input id="lb-ip" inputmode="decimal" autocomplete="off" placeholder="${T('z. B. 6.840','e.g. 6,840')}"></label>`;
   const ware=()=>{const v=($l('iw').value||'').trim().toLowerCase(); return M.wares.find(w=>w.n.toLowerCase()===v)||null;};
+  // The count starts at 0, so "at least 1" shows only after a try to book in (or for a negative number).
+  let tried=false;
   dialog(T('Fracht einbuchen','Book cargo in'),body,[{id:'ok',label:T('Einbuchen','Book in'),cls:'pri'},{id:'cx',label:T('Abbrechen','Cancel')}],()=>{
     const w=ware(), z=+$l('iz').value, n=Math.floor(+$l('in').value||0); const out=[];
     if(($l('iw').value||'').trim()&&!w) out.push(T('Ware nicht gefunden: bitte aus der Liste wählen.','Commodity not found: please pick from the list.'));
-    if(n<1) out.push(T('Anzahl mindestens 1.','Count at least 1.'));
+    if(n<1&&(tried||n<0)) out.push(T('Anzahl mindestens 1.','Count at least 1.'));
     if(Number.isNaN(parsePrice($l('ip').value))) out.push(T('Einkaufspreis nicht lesbar: nur eine Zahl, z. B. 6840.','Buy price not readable: a number only, e.g. 6840.'));
     const si=w?sell(w.id):null; if(si&&n>=1) out.push({i:T(`Wert ≈ ${nf(Math.round(si.p*z*n))} aUEC (${nf(si.p)} aUEC/SCU)`,`Value ≈ ${nf(Math.round(si.p*z*n))} aUEC (${nf(si.p)} aUEC/SCU)`)});
     return out.concat(w&&n>=1?warnings(loc,w.id,z,z*n):[]);});
   dlgAct=b=>{if(b==='cx'){closeDlg();return;} const w=ware(), z=+$l('iz').value, n=Math.floor(+$l('in').value||0);
-    if(!w){$l('iw').focus();return;} if(n<1){$l('in').focus();return;}
+    if(!w){$l('iw').focus();return;} if(n<1){tried=true; $l('in').dispatchEvent(new Event('input',{bubbles:true})); $l('in').focus();return;}
     const bp=parsePrice($l('ip').value); if(Number.isNaN(bp)){$l('ip').focus();return;}
     const at=bp!=null?T(` zu ${nf(bp)} aUEC/SCU`,` at ${nf(bp)} aUEC/SCU`):'';
     snap(); put(loc,w.id,z,n,bp??undefined); closeDlg(); commit(T(`Eingebucht: ${w.n} ${z} SCU × ${n} in ${locName(loc)}${at}`,`Booked in: ${w.n} ${z} SCU × ${n} at ${locName(loc)}${at}`));};}
@@ -1561,7 +1568,12 @@ $l('dbtn').addEventListener('click',e=>{const b=e.target.closest('[data-b]'); if
 // Step buttons beside a number field of a dialog (+1, +5, +10, +50): add to what the field holds; the input
 // event lets the dialog refresh its value line and warnings.
 $l('db').addEventListener('click',e=>{const b=e.target.closest('[data-step]'), f=b&&$l(b.dataset.for); if(!f) return;
-  f.value=Math.max(0,Math.floor(+f.value||0))+(+b.dataset.step); f.dispatchEvent(new Event('input',{bubbles:true}));});
+  f.value=Math.max(0,Math.max(0,Math.floor(+f.value||0))+(e.altKey?-1:1)*(+b.dataset.step)); f.dispatchEvent(new Event('input',{bubbles:true}));});
+// While Alt is held the step buttons read −1, −5 … and subtract (never below 0); the click itself goes by
+// e.altKey. preventDefault keeps a lone Alt from moving the focus to the browser menu.
+function stepSign(minus){$l('db').querySelectorAll('[data-step]').forEach(b=>{b.textContent=(minus?'−':'+')+b.dataset.step; b.classList.toggle('minus',minus);});}
+for(const ev of ['keydown','keyup']) $l('dlg').addEventListener(ev,e=>{if(e.key!=='Alt'||!$l('db').querySelector('[data-step]')) return; e.preventDefault(); stepSign(ev==='keydown');});
+window.addEventListener('blur',()=>stepSign(false));
 $l('form').addEventListener('submit',e=>{e.preventDefault(); if(dlgAct) dlgAct(dlgOk?.[0]?.id);});
 // Drag a post chip onto a ship or place; the drop opens the move dialog with that target.
 view.addEventListener('dragstart',e=>{const c=e.target.closest('.lb-chip'); if(!c) return; e.dataTransfer.setData('text/plain',c.dataset.i); e.dataTransfer.effectAllowed='move';});

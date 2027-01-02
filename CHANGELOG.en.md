@@ -2,6 +2,14 @@
 
 All notable changes to this project. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), versions follow [SemVer](https://semver.org/). German version: [CHANGELOG.md](CHANGELOG.md).
 
+## [1.96.0] – 2027-01-02
+
+### Changed
+- **Book cargo in: the count starts at 0 instead of 1.** So **+5** gives exactly 5 and **+10** exactly 10. "Count at least 1." only shows when you try to book in with 0.
+
+### Added
+- **Book cargo in: subtract with the Alt key.** While you hold **Alt**, the buttons read **−1**, **−5**, **−10** and **−50** and subtract from the field, never below 0. A note under the buttons says so.
+
 ## [1.95.0] – 2027-01-02
 
 ### Added
