@@ -90,6 +90,7 @@ Goal: you add your cargo ship, book in the commodity you bought and move it to a
 - Back up your ledger with **Export JSON** and read it back with **Import JSON**. **Export XLSX** creates an Excel file.
 - In Chrome and Edge, **Storage …** also keeps the ledger in a file, e.g. on a USB stick.
 - **Zero point in the inventory:** in the “Recognised in the log” box, **⏱ Set zero point …** sets a point in time (default now); older log events are no longer offered, without dropping each one. **Take back zero point** brings them back. When turning on, **Turn on from now** skips the last 24 hours right away.
+- **Emptying a ship or a place** (from 1.95.0): on the selected ship, **🗑 Empty the hold …**, on the selected place **🗑 Empty the storage …** books out all cargo there; a dialog asks first. The bin **🗑** on the right of a commodity books out only that commodity, without asking. You can undo while the page stays open. Meant for tidying when the log missed a sale or a change of ship.
 - **🗑 Cargo: delete all …** or **🗑 Inventory: delete all …** (depending on the mode) empties all cargo or the whole inventory. A dialog asks first. You can undo while the page stays open; back up with **Export JSON** first.
 - **☆ Add to favourites** puts a place right after the home base in all place lists.
 - **🚀 Ships here** at the selected place: **Park a ship here** remembers where a ship stands (any ship of the fleet); for cargo ships this also works in their own view under **Parked at**.

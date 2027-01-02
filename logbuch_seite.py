@@ -3,7 +3,7 @@
 # Repository:     https://github.com/Jaegerfeld/StarCitizen-Handels-Planer
 # KI-Unterstützung: Erstellt mit Unterstützung von Claude (Anthropic)
 # Erstellt:       18.11.2026
-# Geändert:       07.12.2026
+# Geändert:       02.01.2027
 # Lizenz:         BSD-3-Clause (siehe LICENSE)
 #
 # Fachliche Funktion:
@@ -46,6 +46,10 @@
 #   das Merkmal Wikelo; ersetzt den Schalter „nur Wichtiges“. Auslagern zählt
 #   nach Bestand, gemischte Ereignisse übernehmen nur den überwachten Teil.
 #   Konzept: Hilfe + Tipps/Fracht-Logbuch/Konzept_Inventar_Ueberwachung.md.
+#   Leeren (seit 1.95.0): Am gewählten Schiff oder Ort bucht „Laderaum leeren“
+#   bzw. „Lager leeren“ alle Fracht dort aus (mit Rückfrage), der Papierkorb an
+#   einer Ware nur diese Sorte (sofort, Rückgängig holt sie zurück). Gedacht zum
+#   Aufräumen, wenn das Log einen Verkauf oder Schiffswechsel nicht erkannt hat.
 # =============================================================================
 """HTML, CSS and JS fragments of the "Fracht-Logbuch" tab, inserted by the page builder."""
 from einzelstuecke_seite import ES_CSS, ES_JS
@@ -268,6 +272,9 @@ LB_CSS = r"""
   .lb-acts{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
   .lb-acts .btn{min-height:44px}
   .lb-acts .btn.pri{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+  .lb-acts .btn.danger{margin-left:auto}
+  .lb-wdel{font:inherit;min-width:44px;min-height:36px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer}
+  .lb-wdel:hover,.lb-wdel:focus-visible{border-color:var(--bad);color:var(--bad)}
   .lb-ware{border-top:1px solid var(--line);padding:10px 0 6px}
   .lb-ware:first-of-type{border-top:0}
   .lb-wh{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
@@ -608,14 +615,14 @@ function renderMid0(){if(MODE==='items'){renderMidItems(); return;} const box=$l
   const wv=worth(posts);
   let html=`<h2>${isHome(loc)?'🏠 ':isFav(loc)?'★ ':''}${esc(isShip?s.n:p.n)}</h2><div class="lb-meta">${meta}</div>${isShip?fillBar(s,loc):''}
     ${wv.known?`<div class="lb-val">${T('Lagerwert','Cargo value')} ≈ ${nf(wv.v)} aUEC${wv.hasBp?` · ${T('Gewinn','profit')} ≈ ${profitTxt(wv.pr)}`:''}${missTxt(wv.unknown)}</div>`:''}
-    <div class="lb-acts"><button type="button" class="btn pri" data-act="in">+ ${T('Fracht einbuchen','Book cargo in')}</button>${isShip?`<button type="button" class="btn" data-act="editship">✎ ${T('Schiff bearbeiten','Edit ship')}</button>`:homeBtn(loc)}</div>${isShip?atHtml(s.id):''}`;
+    <div class="lb-acts"><button type="button" class="btn pri" data-act="in">+ ${T('Fracht einbuchen','Book cargo in')}</button>${isShip?`<button type="button" class="btn" data-act="editship">✎ ${T('Schiff bearbeiten','Edit ship')}</button>`:homeBtn(loc)}${posts.length?`<button type="button" class="btn danger" data-act="clearloc">🗑 ${isShip?T('Laderaum leeren …','Empty the hold …'):T('Lager leeren …','Empty the storage …')}</button>`:''}</div>${isShip?atHtml(s.id):''}`;
   const ws=Object.keys(byW).sort((a,b)=>(WA[a]?.n||'').localeCompare(WA[b]?.n||''));
   if(!ws.length) html+=`<p class="lb-empty">${T('Hier liegt nichts. Buche Fracht ein oder ziehe einen Posten von einem anderen Ort hierher.','Nothing here. Book cargo in or drag a post here from another place.')}</p>`;
   for(const w of ws){const list=byW[w].sort((a,b)=>b.z-a.z||(a.bp??-1)-(b.bp??-1)), tot=list.reduce((a,q)=>a+q.z*q.n,0), si=sell(+w), ww=worth(list);
     const sellTxt=si?(si.src==='sh'?`${T('Bester Verkauf','Best sell')}: ${esc(si.at)}${si.sys?` (${esc(si.sys)})`:''} · ${nf(si.p)} aUEC/SCU`
       :`${T('UEX-Durchschnittspreis','UEX average price')} ${nf(si.p)} aUEC/SCU`):T('Kein Verkaufspreis bekannt.','No sell price known.');
     const wn=si?.src==='sh'&&si.name?si.name:wareLinkName(WA[w]?.n);
-    html+=`<div class="lb-ware"><div class="lb-wh">${wn?`<button type="button" class="lb-wname" data-wares="${esc(wn)}" title="${esc(T(`Alle Kauf- und Verkaufsorte von ${wn}`,`All buy and sell places of ${wn}`))}">${esc(WA[w]?.n||wn)}</button>`:`<b>${esc(WA[w]?.n||'?')}</b>`}${wTags(WA[w])}<span class="lb-tot">${nf(tot)} SCU${si?` · ≈ ${nf(ww.v)} aUEC`:''}</span></div>
+    html+=`<div class="lb-ware"><div class="lb-wh">${wn?`<button type="button" class="lb-wname" data-wares="${esc(wn)}" title="${esc(T(`Alle Kauf- und Verkaufsorte von ${wn}`,`All buy and sell places of ${wn}`))}">${esc(WA[w]?.n||wn)}</button>`:`<b>${esc(WA[w]?.n||'?')}</b>`}${wTags(WA[w])}<span class="lb-tot">${nf(tot)} SCU${si?` · ≈ ${nf(ww.v)} aUEC`:''}</span><button type="button" class="lb-wdel" data-clearw="${esc(w)}" title="${esc(T(`${WA[w]?.n||'?'}: alles hier ausbuchen (${nf(tot)} SCU)`,`${WA[w]?.n||'?'}: book out all of it here (${nf(tot)} SCU)`))}" aria-label="${esc(T(`${WA[w]?.n||'?'}: alles hier ausbuchen`,`${WA[w]?.n||'?'}: book out all of it here`))}">🗑</button></div>
       <div class="lb-sell">${sellTxt}${ww.hasBp?` · ${T('Gewinn','profit')} ≈ ${profitTxt(ww.pr)}`:''}${si?.src==='sh'?` <button type="button" class="lb-link" data-wares="${esc(si.name)}">${T('alle Verkaufsorte ↗','all sell places ↗')}</button>`:''}</div>
       <div class="lb-chips">${list.map(q=>
       `<button type="button" class="lb-chip" draggable="true" data-i="${S.stock.indexOf(q)}" title="${T('Klicken: verschieben oder ausbuchen · Ziehen: auf ein Schiff oder einen Ort','Click: move or book out · Drag: onto a ship or place')}">${q.z} SCU × ${q.n}<small>= ${nf(q.z*q.n)}${q.bp!=null?` · ${T('à','at')} ${nf(q.bp)}`:''}</small></button>`).join('')}</div></div>`;}
@@ -1165,6 +1172,25 @@ function openWipe(){const it=MODE==='items', list=it?S.items:S.stock, n=list.len
   dlgAct=b=>{closeDlg(); if(b!=='go') return; snap();
     if(it){S.items=[]; IEDIT=null; IKEEP=false; commit(T(`Inventar geleert: ${n} ${n===1?'Eintrag':'Einträge'} an ${locs} ${pl?'Ort':'Orten'} gelöscht`,`Inventory emptied: ${n} ${n===1?'entry':'entries'} at ${locs} ${pl?'place':'places'} deleted`));}
     else{S.stock=[]; commit(T(`Alle Fracht gelöscht: ${n} Posten an ${locs} ${pl?'Ort':'Orten'}`,`All cargo deleted: ${n} ${n===1?'post':'posts'} at ${locs} ${pl?'place':'places'}`));}};}
+// Tidy up one ship or place when the log missed a sale or a change of ship: one commodity goes at once
+// (undo brings it back), all cargo there only after a confirmation. Ship, place, notes and inventory stay.
+const scuOf=list=>list.reduce((a,q)=>a+q.z*q.n,0);
+function clearWare(loc,w){const list=S.stock.filter(q=>q.l===loc&&String(q.w)===String(w)), n=list.length; if(!loc||!n) return;
+  const scu=scuOf(list), name=WA[w]?.n||'?'; snap(); S.stock=S.stock.filter(q=>!list.includes(q));
+  commit(T(`Sorte geleert: ${name}, ${nf(scu)} SCU in ${n} Posten aus ${locName(loc)}`,`Commodity emptied: ${name}, ${nf(scu)} SCU in ${n} ${n===1?'post':'posts'} from ${locName(loc)}`));}
+function openClearLoc(){const loc=S.sel, list=loc?S.stock.filter(q=>q.l===loc):[], n=list.length; if(!n) return;
+  const isShip=loc[0]==='s', scu=scuOf(list), names=[...new Set(list.map(q=>WA[q.w]?.n||'?'))].sort((a,b)=>a.localeCompare(b)), k=names.length;
+  const shown=names.slice(0,8).map(esc).join(', ')+(k>8?T(` und ${k-8} weitere`,` and ${k-8} more`):'');
+  const what=T(`Das bucht <b>alle Fracht</b> aus <b>${esc(locName(loc))}</b> aus: ${nf(scu)} SCU in ${nf(n)} Posten, ${k} ${k===1?'Sorte':'Sorten'} (${shown}).`,
+    `This books out <b>all cargo</b> from <b>${esc(locName(loc))}</b>: ${nf(scu)} SCU in ${nf(n)} ${n===1?'post':'posts'}, ${k} ${k===1?'commodity':'commodities'} (${shown}).`);
+  const keep=isShip?T('Das Schiff, sein Standort, die Notiz und das Inventar bleiben.','The ship, where it is parked, its note and the inventory stay.')
+    :T('Der Ort, abgestellte Schiffe, die Notiz und das Inventar bleiben.','The place, ships parked there, its note and the inventory stay.');
+  const back=T('Rückgängig geht, solange diese Seite offen bleibt (↶ Rückgängig oder Strg+Z).','You can undo while this page stays open (↶ Undo or Ctrl+Z).');
+  dialog(isShip?T('Laderaum leeren?','Empty the hold?'):T('Lager leeren?','Empty the storage?'),`<p class="lb-info">${what}</p><p class="lb-info">${keep}</p><p class="lb-hint">${back}</p>`,
+    [{id:'cx',label:T('Abbrechen','Cancel')},{id:'go',label:T('Ja, leeren','Yes, empty it'),cls:'danger'}]);
+  const cx=$l('dbtn').querySelector('[data-b="cx"]'); if(cx) cx.focus();
+  dlgAct=b=>{closeDlg(); if(b!=='go') return; snap(); S.stock=S.stock.filter(q=>q.l!==loc);
+    commit(T(`Geleert: ${locName(loc)} – ${nf(scu)} SCU in ${n} Posten ausgebucht`,`Emptied: ${locName(loc)} – ${nf(scu)} SCU in ${n} ${n===1?'post':'posts'} booked out`));};}
 // Targets of a move: my ships, then the home base, the favourites, then all places by system.
 function targetOptions(except){const hp=S.home?PL[S.home.slice(2)]:null, fv=favList(), top=new Set([hp,...fv]); const sh=S.ships.map(s=>`<option value="s:${s.id}"${'s:'+s.id===except?' disabled':''}>${esc(s.n)}</option>`).join('');
   let pl='',ls=''; for(const p of M.places){if(top.has(p)) continue; if(p.sys!==ls){pl+=(ls?'</optgroup>':'')+`<optgroup label="${esc(p.sys)}">`; ls=p.sys;} pl+=`<option value="p:${esc(p.id)}"${'p:'+p.id===except?' disabled':''}>${esc(p.n)}${p.body?' · '+esc(p.body):''}</option>`;}
@@ -1486,7 +1512,8 @@ async function waresJump(root,name){const q=root.querySelector('#wQ'); if(!q) re
 view.addEventListener('click',e=>{const wl=e.target.closest('[data-wares]');
   // A commodity's name (and "all sell places"): all its buy and sell places in "All commodities".
   if(wl){if(typeof openWares==='function') openWares(wl.dataset.wares); else waresJump(document,wl.dataset.wares); return;}
-  const a=e.target.closest('[data-act]'); if(a){({in:openIn,addship:()=>openShip(false),editship:()=>openShip(true),home:()=>setHome(S.sel),unhome:()=>setHome(null),fav:()=>setFav(S.sel,true),unfav:()=>setFav(S.sel,false)})[a.dataset.act](); return;}
+  const cw=e.target.closest('[data-clearw]'); if(cw){clearWare(S.sel,cw.dataset.clearw); return;}
+  const a=e.target.closest('[data-act]'); if(a){({in:openIn,clearloc:openClearLoc,addship:()=>openShip(false),editship:()=>openShip(true),home:()=>setHome(S.sel),unhome:()=>setHome(null),fav:()=>setFav(S.sel,true),unfav:()=>setFav(S.sel,false)})[a.dataset.act](); return;}
   const c=e.target.closest('.lb-chip'); if(c){openMove(+c.dataset.i); return;}
   // Only buttons open a place: the forms of a place carry data-loc too, and a click into their
   // select or input must not redraw the view (the open choice would close at once).
