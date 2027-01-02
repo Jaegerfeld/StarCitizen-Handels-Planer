@@ -68,7 +68,7 @@ Ziel: Du trägst dein Frachtschiff ein, buchst gekaufte Ware ein und verschiebst
 3. Tipp bei **Schiffstyp** den Namen und wähle ihn aus der Liste. Die Liste enthält nur Schiffe mit Laderaum. Einen Namen kannst du unter **Eigener Name (optional)** vergeben. Das Schiff gehört zu deiner gemeinsamen Flotte: Online steht es mit demselben Namen auch im Reiter **Komponenten** des Schiffskauf-Planers, und Schiffe von dort (mit Laderaum) erscheinen hier.
 4. Willst du Fracht außerhalb des Frachtgitters erfassen, setz den Haken bei **Überladen erlauben (Fracht außerhalb des Frachtgitters)**. Das Feld **Überladen bis (% über Laderaum)** steht auf 33. Klick dann **Hinzufügen**.
 5. Das neue Schiff ist ausgewählt. Klick in der Mitte auf **+ Fracht einbuchen**.
-6. Wähle die **Ware** aus der Liste, die **Containergröße** und die **Anzahl**. Den **Einkaufspreis je SCU** kannst du eintragen, dann schätzt das Logbuch deinen Gewinn. Klick **Einbuchen**.
+6. Wähle die **Ware** aus der Liste, die **Containergröße** und die **Anzahl**. Die Knöpfe **+1**, **+5**, **+10** und **+50** neben der Anzahl zählen sie per Klick hoch (ab 1.95.0). Den **Einkaufspreis je SCU** kannst du eintragen, dann schätzt das Logbuch deinen Gewinn. Klick **Einbuchen**.
 7. Die Fracht erscheint als Posten (z. B. „32 SCU × 4“) mit Lagerwert und bestem Verkaufsort. Der Füllbalken des Schiffs zeigt, wie voll es ist.
 8. Zum Verschieben zieh den Posten auf einen Ort rechts unter **Orte** oder auf ein anderes Schiff. Oder klick den Posten an und wähle das Ziel bei **Nach**.
 9. Gib im Fenster die Menge an, als **Container** oder in **SCU**, und klick **Verschieben**. Verkaufte Ware entfernst du mit **Ausbuchen**.
@@ -103,6 +103,7 @@ Kurz und mit Schema: [Guide „Telemetrie & Fracht-Logbuch“](https://jaegerfel
 - Sichere dein Logbuch mit **Export JSON** und lies es mit **JSON einlesen** wieder ein. **Export XLSX** erzeugt eine Excel-Datei.
 - In Chrome und Edge legt **Speicherort …** das Logbuch zusätzlich in eine Datei, z. B. auf einem USB-Stick.
 - **Nullpunkt im Inventar:** Im Feld „Aus dem Log erkannt“ setzt **⏱ Nullpunkt setzen …** einen Zeitpunkt (Vorgabe jetzt); ältere Log-Ereignisse werden nicht mehr angeboten, ohne dass du sie einzeln verwirfst. **Nullpunkt zurücknehmen** holt sie zurück. Beim Einschalten überspringt **Ab jetzt einschalten** die letzten 24 Stunden gleich.
+- **Ein Schiff oder einen Ort leeren** (ab 1.95.0): Am gewählten Schiff bucht **🗑 Laderaum leeren …**, am gewählten Ort **🗑 Lager leeren …** alle Fracht dort aus; ein Dialog fragt vorher nach. Der Papierkorb **🗑** rechts an einer Ware bucht nur diese Sorte aus, ohne Rückfrage. Rückgängig geht, solange die Seite offen bleibt. Gedacht zum Aufräumen, wenn das Log einen Verkauf oder Schiffswechsel nicht erkannt hat.
 - **🗑 Fracht: alles löschen …** bzw. **🗑 Inventar: alles löschen …** (je nach Modus) leert die ganze Fracht oder das ganze Inventar. Ein Dialog fragt vorher nach. Rückgängig geht, solange die Seite offen bleibt; sichere vorher mit **Export JSON**.
 - **☆ Als Favorit merken** stellt einen Ort direkt nach der Homebase in alle Ortslisten.
 - **🚀 Schiffe hier** am gewählten Ort: Mit **Schiff hier abstellen** merkst du dir, wo ein Schiff steht (jedes Schiff der Flotte); bei Frachtschiffen geht das auch in ihrer Ansicht unter **Steht an**.

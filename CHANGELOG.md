@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.95.0] – 2027-01-02
+
+### Hinzugefügt
+- **Fracht-Logbuch: Fracht an einem Schiff oder Ort per Knopf leeren.** Am gewählten Schiff bucht **🗑 Laderaum leeren …**, am gewählten Ort **🗑 Lager leeren …** alle Fracht dort aus; ein Dialog nennt vorher Menge, Posten und Sorten. Der Papierkorb **🗑** rechts an einer Ware bucht nur diese Sorte aus, ohne Rückfrage. Beides lässt sich zurücknehmen, solange die Seite offen bleibt (↶ Rückgängig oder Strg+Z), und steht im Journal. Gedacht zum schnellen Aufräumen, wenn das Log einen Verkauf oder einen Schiffswechsel nicht erkannt hat. Schiff, Ort, Notizen und Inventar bleiben.
+- **Fracht einbuchen: Anzahl per Klick hochzählen.** Neben dem Feld **Anzahl** stehen die Knöpfe **+1**, **+5**, **+10** und **+50**. Jeder Klick zählt die Zahl im Feld um diesen Schritt hoch; Wert und Warnungen im Dialog rechnen sofort mit. Tippen geht weiter.
+
 ## [1.94.0] – 2026-12-30
 
 ### Hinzugefügt
