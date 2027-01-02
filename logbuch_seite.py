@@ -50,6 +50,8 @@
 #   bzw. „Lager leeren“ alle Fracht dort aus (mit Rückfrage), der Papierkorb an
 #   einer Ware nur diese Sorte (sofort, Rückgängig holt sie zurück). Gedacht zum
 #   Aufräumen, wenn das Log einen Verkauf oder Schiffswechsel nicht erkannt hat.
+#   Einbuchen (seit 1.95.0): Knöpfe +1, +5, +10, +50 neben „Anzahl“ zählen die
+#   Zahl im Feld per Klick hoch (Roberts Entwurf vom 02.01.2027).
 # =============================================================================
 """HTML, CSS and JS fragments of the "Fracht-Logbuch" tab, inserted by the page builder."""
 from einzelstuecke_seite import ES_CSS, ES_JS
@@ -299,6 +301,11 @@ LB_CSS = r"""
   .lb-dlg label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted);margin:0 0 10px}
   .lb-dlg .lb-row{display:flex;gap:10px;flex-wrap:wrap}
   .lb-dlg .lb-row>label{flex:1 1 120px}
+  .lb-dlg .lb-row>label.lb-cnt{flex:0 1 84px;min-width:0}
+  .lb-dlg .lb-cnt input{width:100%;min-width:0}
+  .lb-dlg .lb-step{display:flex;gap:6px;flex-wrap:wrap;align-self:flex-end;margin:0 0 10px}
+  .lb-stepb{font:inherit;font-family:var(--disp);font-weight:700;font-size:14px;min-width:40px;min-height:40px;padding:0 6px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);cursor:pointer}
+  .lb-stepb:hover,.lb-stepb:focus-visible{border-color:var(--accent);color:var(--accent)}
   .lb-dlg fieldset{border:1px solid var(--line);border-radius:8px;margin:0 0 10px;padding:4px 10px;display:flex;gap:14px}
   .lb-dlg fieldset label{flex-direction:row;align-items:center;gap:6px;font-size:14px;color:var(--ink);margin:0;min-height:40px}
   .lb-dlg .lb-hint{font-size:12.5px;color:var(--muted);margin:-4px 0 10px}
@@ -1243,7 +1250,8 @@ function openIn(){const loc=S.sel, mb=maxBox(loc);
   const body=`<p class="lb-hint">${T('Nach','To')} ${esc(locName(loc))}</p>
     <label>${T('Ware','Commodity')}<input id="lb-iw" list="lb-wlist" autocomplete="off" placeholder="${T('z. B. Laranite','e.g. Laranite')}"></label>
     <div class="lb-row"><label>${T('Containergröße','Container size')}<select id="lb-iz">${M.sizes.map(z=>`<option value="${z}"${z===Math.min(32,mb)?' selected':''}>${z} SCU</option>`).join('')}</select></label>
-    <label>${T('Anzahl','Count')}<input type="number" id="lb-in" min="1" value="1" inputmode="numeric"></label></div>
+    <label class="lb-cnt">${T('Anzahl','Count')}<input type="number" id="lb-in" min="1" value="1" inputmode="numeric"></label>
+    <div class="lb-step" role="group" aria-label="${T('Anzahl erhöhen','Increase the count')}">${[1,5,10,50].map(k=>`<button type="button" class="lb-stepb" data-step="${k}" data-for="in" title="${T(`Anzahl um ${k} erhöhen`,`Increase the count by ${k}`)}">+${k}</button>`).join('')}</div></div>
     <label>${T('Einkaufspreis je SCU in aUEC (optional, für die Gewinn-Schätzung)','Buy price per SCU in aUEC (optional, for the profit estimate)')}<input id="lb-ip" inputmode="decimal" autocomplete="off" placeholder="${T('z. B. 6.840','e.g. 6,840')}"></label>`;
   const ware=()=>{const v=($l('iw').value||'').trim().toLowerCase(); return M.wares.find(w=>w.n.toLowerCase()===v)||null;};
   dialog(T('Fracht einbuchen','Book cargo in'),body,[{id:'ok',label:T('Einbuchen','Book in'),cls:'pri'},{id:'cx',label:T('Abbrechen','Cancel')}],()=>{
@@ -1550,6 +1558,10 @@ $l('wipe').addEventListener('click',openWipe);
 $l('storeinfo').addEventListener('click',e=>{const b=e.target.closest('[data-fs]'); if(!b) return; const a=b.dataset.fs;
   if(a==='re') fsReconnect(); else if(a==='over'){writeFile(true);} else if(a==='load'){(async()=>{try{const {o,mod}=await readFile(FH); FLAST=mod; if(o){snap(true); applyData(o); log(T(`Aus Datei geladen: ${FH.name}`,`Loaded from file: ${FH.name}`)); try{localStorage.setItem(KEY,JSON.stringify(S));}catch(x){}} FSTATE=''; render(); storeInfo();}catch(x){FSTATE='err'; storeInfo();}})();}});
 $l('dbtn').addEventListener('click',e=>{const b=e.target.closest('[data-b]'); if(b&&dlgAct) dlgAct(b.dataset.b);});
+// Step buttons beside a number field of a dialog (+1, +5, +10, +50): add to what the field holds; the input
+// event lets the dialog refresh its value line and warnings.
+$l('db').addEventListener('click',e=>{const b=e.target.closest('[data-step]'), f=b&&$l(b.dataset.for); if(!f) return;
+  f.value=Math.max(0,Math.floor(+f.value||0))+(+b.dataset.step); f.dispatchEvent(new Event('input',{bubbles:true}));});
 $l('form').addEventListener('submit',e=>{e.preventDefault(); if(dlgAct) dlgAct(dlgOk?.[0]?.id);});
 // Drag a post chip onto a ship or place; the drop opens the move dialog with that target.
 view.addEventListener('dragstart',e=>{const c=e.target.closest('.lb-chip'); if(!c) return; e.dataTransfer.setData('text/plain',c.dataset.i); e.dataTransfer.effectAllowed='move';});

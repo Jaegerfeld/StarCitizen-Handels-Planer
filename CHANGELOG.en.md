@@ -6,6 +6,7 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ### Added
 - **Cargo ledger: empty the cargo of a ship or place with one button.** On the selected ship, **🗑 Empty the hold …**, on the selected place **🗑 Empty the storage …** books out all cargo there; a dialog first names amount, posts and commodities. The bin **🗑** on the right of a commodity books out only that commodity, without asking. Both can be undone while the page stays open (↶ Undo or Ctrl+Z) and appear in the journal. Meant for quick tidying when the log missed a sale or a change of ship. Ship, place, notes and inventory stay.
+- **Book cargo in: raise the count by click.** Beside the **Count** field there are the buttons **+1**, **+5**, **+10** and **+50**. Each click raises the number in the field by that step; value and warnings in the dialog follow at once. Typing still works.
 
 ## [1.94.0] – 2026-12-30
 
